@@ -38,11 +38,18 @@ substituídas abruptamente por ele.
   corporativas **realizadas dentro da AV**, atribuições, transferências,
   custos, riscos e histórico operacional. Isso não inclui contas pessoais
   externas dos funcionários — ver `docs/DOMAIN.md` seção 3 e
-  `docs/RISKS.md` R-04.
-- Gestores possuem código numérico único e imutável de **três algarismos**
-  (Caio é `001`). A capacidade segura de carteira por gestor é de
-  aproximadamente 15–18 clientes sem editor dedicado, ou 20–25 com editor
-  (ver `docs/RISKS.md` R-29).
+  `docs/RISKS.md` R-04. Toda ação administrativa sensível de Rosa é
+  auditada (ver `docs/DOMAIN.md` seção 5.12 — decisão confirmada).
+- Gestores possuem código numérico único e imutável de **três algarismos**,
+  gerado automaticamente e nunca reutilizado (Caio é `001`, reservado
+  permanentemente). Projetos possuem código de **cinco algarismos** com a
+  mesma regra, mais um UUID interno não exibido ao usuário. A capacidade
+  segura de carteira por gestor é de aproximadamente 15–18 clientes sem
+  editor dedicado, ou 20–25 com editor (ver `docs/RISKS.md` R-29).
+- Proprietário, administrador, vendedor, gestor e operacional são papéis
+  do sistema; **um usuário pode acumular mais de um papel** (decisão
+  confirmada — ver `docs/DOMAIN.md` seção 3.1). O código de gestor
+  identifica a pessoa, não cada papel individualmente.
 
 ## Princípios do produto
 
@@ -87,16 +94,19 @@ produto e, se vier a existir, será um produto separado.
 
 ## Escopo do MVP
 
-O MVP tem referência de **21 dias úteis** e cobre identidade/acesso, Rosa
-administrativa, clientes/projetos, onboarding, chat com IA, geração de
-roteiros/imagens, campanhas (protocolo conceitual), relatórios, memória,
-capacidade/custos e auditoria — com o banco de dados da AV como fonte da
-verdade. Lista completa incluído/fora do MVP/pós-MVP em
+O MVP segue o **cronograma oficial de 21 dias úteis** (3 sessões por dia,
+63 sessões no total — ver `docs/MODULES.md`) e cobre identidade/acesso,
+Rosa administrativa, clientes/projetos, onboarding, chat com IA, geração
+de roteiros/imagens, campanhas (protocolo conceitual), entrada de leads
+do Cremona por webhook, relatórios, memória, capacidade/custos e
+auditoria — com o banco de dados da AV como fonte da verdade. Lista
+completa incluído/fora do MVP/pós-MVP em
 [`docs/SCOPE.md`](./docs/SCOPE.md).
 
 Nesta sessão (Dia 1) nada do MVP foi implementado — apenas a fundação
-técnica (Sessão 1) e o domínio/escopo (Sessão 2, este conjunto de
-documentos) foram produzidos.
+técnica (Sessão 1), o domínio/escopo (Sessão 2) e a integração/consolidação
+de decisões, CI local e convenções de desenvolvimento (Sessão 3, este
+conjunto de documentos) foram produzidos.
 
 ## Fora do MVP
 

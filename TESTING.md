@@ -54,6 +54,21 @@ npm run test        # roda a suíte uma vez
 npm run test:watch  # roda em modo observador durante o desenvolvimento
 ```
 
+## Integração contínua
+
+`.github/workflows/ci.yml` roda a mesma sequência de verificação
+(`format:check`, `lint`, `typecheck`, `test`, `build`) em `pull_request`,
+em `push` para `main` e sob `workflow_dispatch`, com Node.js 24 e
+permissões mínimas (`contents: read`). Não acessa secrets, Supabase, nem
+faz deploy.
+
+**Importante:** a CI foi criada e validada localmente nesta sessão — os
+comandos que ela chama existem e passam no ambiente local — mas **ainda
+não foi executada no GitHub**, porque este repositório não tem remote
+configurado. Validação local não é equivalente a uma execução real de CI;
+a primeira execução real só ocorre quando o repositório for publicado e
+um `pull_request`/`push` disparar o workflow.
+
 ## Critério para uma sessão ser considerada concluída
 
 Uma sessão só é considerada concluída quando, localmente:
@@ -66,4 +81,6 @@ npm run test
 npm run build
 ```
 
-todos executam com sucesso, sem etapas puladas ou ignoradas.
+todos executam com sucesso, sem etapas puladas ou ignoradas. Critérios
+mais detalhados por tipo de entrega estão em
+[`docs/DEFINITION_OF_DONE.md`](./docs/DEFINITION_OF_DONE.md).

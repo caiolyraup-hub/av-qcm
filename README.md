@@ -8,14 +8,18 @@ não têm acesso a esta aplicação. Veja o produto em detalhe em
 
 ## Estado atual do projeto
 
-**Dia 1, Sessão 2 — Domínio, fluxos, módulos, escopo e riscos concluídos.**
+**Dia 1, Sessão 3 — Integração, decisões, CI e definição de pronto
+concluídas.**
 
 A fundação técnica (Sessão 1) está pronta: projeto Next.js executável,
 página inicial, rota de verificação de saúde (`/api/health`), padrões de
 código e documentação inicial. A Sessão 2 formalizou o domínio de negócio
-completo, sem implementar nenhuma funcionalidade nova — nenhuma
-autenticação, banco de dados ou integração externa foi implementada ainda.
-Veja o quadro completo em [`TASKS.md`](./TASKS.md).
+completo. A Sessão 3 integrou as duas, corrigiu inconsistências (cronograma
+de 21 dias, fuso horário), consolidou decisões pendentes do Plano Mestre,
+criou a CI local e formalizou convenções de desenvolvimento — sem
+implementar nenhuma funcionalidade nova: nenhuma autenticação, banco de
+dados ou integração externa foi implementada ainda. Veja o quadro completo
+em [`TASKS.md`](./TASKS.md).
 
 ## Requisitos locais
 
@@ -91,7 +95,7 @@ Cremona, Meta Ads), deploy e CI/CD. Veja a lista normativa completa em
 - [`docs/DOMAIN.md`](./docs/DOMAIN.md) — glossário, personas, regras de
   negócio, eventos, estados e invariantes
 - [`docs/MODULES.md`](./docs/MODULES.md) — mapa dos 21 módulos da
-  aplicação
+  aplicação, com o cronograma oficial de 21 dias
 - [`docs/FLOWS.md`](./docs/FLOWS.md) — 20 fluxos operacionais ponta a
   ponta, com diagramas
 - [`docs/SCOPE.md`](./docs/SCOPE.md) — escopo do MVP, fora do MVP e
@@ -101,3 +105,14 @@ Cremona, Meta Ads), deploy e CI/CD. Veja a lista normativa completa em
   e ambiguidades
 - [`docs/TRACEABILITY.md`](./docs/TRACEABILITY.md) — rastreabilidade de
   requisitos
+
+### Engenharia e processo
+
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — convenções de contribuição
+- [`docs/DEVELOPMENT_WORKFLOW.md`](./docs/DEVELOPMENT_WORKFLOW.md) —
+  regra das três sessões, paralelismo, branches e worktrees
+- [`docs/DEFINITION_OF_DONE.md`](./docs/DEFINITION_OF_DONE.md) —
+  definição de pronto (sessão, funcionalidade, integração, IA, banco,
+  produção)
+- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — integração
+  contínua local (format, lint, typecheck, test, build)

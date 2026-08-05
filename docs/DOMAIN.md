@@ -105,19 +105,22 @@ e nos fluxos. Resumo:
   documentos, WhatsApp) e aprova materiais por esses canais, sob condução
   do gestor.
 
-### 3.1 Sobreposição Gestor/Operacional
+### 3.1 Papéis acumuláveis (decisão confirmada na Sessão 3)
 
-O prompt de negócio usa "Gestor" e "Operacional" para o mesmo conjunto de
-responsabilidades na maior parte dos casos, mas também os separa como
-papéis distintos (seção 9 de módulos: "Identidade e acesso" cobre Gestor
-como código organizacional; "Operacional" aparece como persona de
-execução). **Hipótese de trabalho**: no MVP, uma única pessoa acumula os
-dois papéis (o código de gestor de 3 dígitos identifica a pessoa
-responsável pela carteira, e essa mesma pessoa executa a operação diária).
-A separação formal entre "gestor" (dono da carteira/código) e
-"operacional" (executor do dia a dia) só se torna necessária quando a
-equipe crescer. Isso é uma hipótese, não uma decisão confirmada — ver
-`OPEN_QUESTIONS.md` (Q-ORG-01).
+> Substitui a hipótese de trabalho da Sessão 2 e a questão aberta
+> Q-ORG-01 — ver `DECISIONS.md`.
+
+Proprietário, administrador, vendedor, gestor e operacional são **papéis
+do sistema**, não pessoas. Um usuário pode acumular mais de um papel. No
+início da operação, o gestor também pode executar funções operacionais e
+edição de vídeos (ver `DOMAIN.md` seção 5.8/`MODULES.md` módulo 14).
+Futuramente, a atividade de edição pode ser transferida para um papel de
+Editor ou operacional separado (ver `OPEN_QUESTIONS.md` Q-EDT-01 para o
+momento dessa transição).
+
+O **código de gestor de 3 algarismos identifica a pessoa**, não cada
+papel individualmente — um usuário com múltiplos papéis mantém um único
+código pessoal (ver seção 5.1).
 
 ## 4. Entidades conceituais
 
@@ -143,17 +146,32 @@ Modelo apenas conceitual — sem schema físico (ver `DATA_MODEL.md`).
 
 ### 5.1 Identificação
 
-- Código de gestor: exatamente 3 algarismos, único, imutável após criação.
-  Caio possui o código reservado `001`.
-- Código de projeto: exatamente 5 algarismos, único, imutável após
-  criação; não muda quando o projeto é transferido entre gestores.
+> **Decisão confirmada na Sessão 3** (Plano Mestre — ver `DECISIONS.md`):
+> o mecanismo de geração dos códigos deixou de ser uma questão aberta.
+
+- Código de gestor: gerado **automaticamente** pelo sistema; exatamente 3
+  algarismos; faixa operacional planejada `001`–`999`; `001` reservado
+  permanentemente para Caio; único; imutável; **nunca reutilizado**, mesmo
+  após o gestor ser desativado ou mudar de função — o código permanece
+  associado ao histórico. Um usuário que acumule mais de um papel mantém
+  um único código pessoal (ver seção 3.1).
+- Código de projeto: gerado **automaticamente** pelo sistema; exatamente
+  5 algarismos; faixa operacional planejada `00001`–`99999`; único;
+  imutável; **nunca reutilizado**; mantido durante transferência, pausa,
+  encerramento ou arquivamento. O projeto também possui um UUID interno
+  não exibido ao usuário (ver `DATA_MODEL.md`).
 - Nome da empresa e nome do decisor são mutáveis.
 - Identificação visual do projeto: `Nome da empresa — Nome do decisor —
 Código do projeto` (ex.: `Barbearia Exemplo — João Silva — 04217`).
 - Relação operacional exibível como `Gestor 001 · Projeto 04217`.
-- Mecanismo exato de geração dos códigos (manual vs. automático,
-  sequencial vs. aleatório) **não está definido** — ver `OPEN_QUESTIONS.md`
-  (Q-ID-01, Q-ID-02, Q-ID-03).
+- Estratégia técnica preparada para o Dia 2 (não implementada nesta
+  sessão): UUID como chave primária interna; código numérico como
+  identificador humano; geração protegida contra concorrência no banco;
+  restrição única (`UNIQUE`); formatação com zeros à esquerda na
+  apresentação; histórico preservado por desativação/arquivamento, nunca
+  por reutilização de código; falha controlada em eventual esgotamento do
+  espaço de códigos. O Dia 2 decide o mecanismo físico exato (sequence,
+  função transacional etc.), mas não pode violar essas invariantes.
 
 ### 5.2 Onboarding
 
@@ -167,9 +185,10 @@ Código do projeto` (ex.: `Barbearia Exemplo — João Silva — 04217`).
   futuro) 5 roteiros e 5 imagens.
 - Geração automática nunca elimina revisão humana; nenhuma campanha é
   enviada para aprovação ou publicada pela IA sem supervisão (ver seção 9).
-- O que exatamente torna o onboarding "preenchido" e o formulário de
-  design "completo" **não está definido em nível de campo** — ver
-  `OPEN_QUESTIONS.md` (Q-ONB-01, Q-ONB-02).
+- O contrato mínimo de campos que tornam o onboarding "preenchido" (26
+  campos) e o formulário de design "completo" (17 campos) está definido
+  em `DATA_MODEL.md` (decisão confirmada na Sessão 3, substitui Q-ONB-01/
+  Q-ONB-02) — não implementado nesta sessão.
 
 ### 5.3 Declaração de lançamento
 
@@ -286,6 +305,42 @@ A correspondência entre termos conceituais usados aqui ("incrementalidade",
 Meta Ads **não foi validada** e não deve ser alterada silenciosamente — ver
 `OPEN_QUESTIONS.md` (Q-CMP-01). O orçamento mínimo que habilita 2+
 conjuntos também não está definido (Q-CMP-02).
+
+### 5.12 Rosa e auditoria administrativa
+
+> **Decisão confirmada na Sessão 3** (Plano Mestre — ver `DECISIONS.md`).
+> Substitui a questão aberta Q-SEC-01 da Sessão 2.
+
+- Rosa é a AV proprietária de Caio, com acesso administrativo à
+  organização.
+- Rosa pode visualizar todos os projetos, gestores, dados e **conversas
+  corporativas realizadas dentro da AV**.
+- A interface informa explicitamente aos funcionários que as conversas
+  com a AV são registros corporativos da QCM — nunca devem ser usadas
+  para assuntos particulares.
+- Funcionários comuns podem **arquivar** conversas conforme permissão,
+  mas não podem **apagá-las definitivamente**.
+- Rosa pode: atribuir e transferir projetos; criar, alterar e desativar
+  usuários; modificar papéis e permissões; visualizar capacidade, custos,
+  riscos e falhas.
+- Futuramente, Rosa poderá usar um modo de visualização "como outro
+  usuário", inicialmente somente leitura.
+- **Limite explícito:** isso não autoriza acesso irrestrito a WhatsApp
+  pessoal, e-mail pessoal ou contas externas não conectadas e não
+  autorizadas (ver `RISKS.md` R-04).
+
+**Auditoria administrativa (obrigatória, decisão confirmada).** Toda ação
+administrativa sensível deve futuramente registrar: ator, assistente
+utilizada, data e hora, tipo da ação, objeto afetado, projeto ou usuário
+relacionado, valor anterior, valor novo, resultado, identificador de
+correlação da operação e justificativa (quando a ação exigir exceção).
+
+A abertura ou exportação de conversas corporativas pela Rosa deve ser
+auditável — não é necessário registrar cada rolagem ou mensagem
+renderizada, mas acessos relevantes, exportações e ações administrativas
+devem deixar evidência. **O log de auditoria não pode ser apagado pela
+interface operacional comum.** Detalhes de RLS (quem pode consultar o
+próprio log, retenção, etc.) são tratados nos Dias 2 e 3.
 
 ## 6. Eventos importantes
 
@@ -410,12 +465,24 @@ falha` cobre erro ativo de chamada.
 
 ## 11. Regras temporais
 
-- Onboarding: referência de 10 dias úteis; publicação de campanhas nos 3
-  últimos dias úteis dessa janela.
-- Operação diária: mensagem de bom-dia gerada em cada dia útil.
+> **Fuso e persistência (decisão confirmada na Sessão 3 — ver
+> `DECISIONS.md`):** o fuso operacional oficial da aplicação é
+> `America/Maceio`. Datas persistidas usam **UTC**; cálculos e exibição
+> operacional (dias úteis, horários padrão, prazos) usam
+> **`America/Maceio`**. `America/Sao_Paulo` foi removido como hipótese —
+> mesmo operando hoje em UTC−3 igual a Maceió, o identificador de fuso
+> correto para a localização operacional da QCM é `America/Maceio`.
+> **Nenhum cálculo de data pode depender do fuso local da máquina que
+> executa o código** (servidor de desenvolvimento, CI, etc.).
+
+- Onboarding: referência de 10 dias úteis, **configurável pela Rosa**;
+  publicação de campanhas nos 3 últimos dias úteis dessa janela.
+- Operação diária: mensagem de bom-dia gerada em cada dia útil, horário
+  inicial de referência **07h30** (`America/Maceio`, configurável); agenda
+  diária gerada com horário inicial de referência **08h00** (configurável).
 - Operação semanal: agenda apresentada toda segunda-feira; planilha de
-  métricas obrigatória semanalmente (horário-limite exato não definido —
-  Q-OPS-01).
+  métricas obrigatória semanalmente, com prazo inicial de referência
+  **12h de segunda-feira** (`America/Maceio`, configurável).
 - Ciclo mensal: avaliação parcial entre os dias 25 e 31; produção entre os
   dias 1 e 7; relatório mensal entregue até o dia 7.
 - Primeiros 90 dias: avaliação parcial revisada obrigatória para liberar o
@@ -425,8 +492,11 @@ falha` cobre erro ativo de chamada.
 - Memória: consolidação ao final de cada trimestre; consolidação anual ao
   final do ano civil (calendário exato — civil vs. fiscal — não
   confirmado, mas assumido civil por padrão).
-- Cálculo de dias úteis e feriados considerados **não está definido** —
-  ver `OPEN_QUESTIONS.md` (Q-OPS-02).
+- Calendário de dias úteis: segunda a sexta, mais uma **fonte configurável
+  de feriados**. A lista exata de feriados considerados ainda não está
+  definida (`OPEN_QUESTIONS.md` Q-OPS-02, não bloqueadora do Dia 2) — a
+  estratégia definitiva de feriados será implementada quando as rotinas
+  temporais forem desenvolvidas (principalmente Dias 11, 13 e 14).
 
 ## 12. Regras de aprovação humana
 
@@ -437,17 +507,17 @@ de auditoria — nunca uma aprovação implícita ou automática por IA.
 
 ## 13. Origem e destino das informações
 
-| Informação                                        | Origem                                                  | Destino/uso                                            |
-| ------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
-| Dados iniciais do cliente/decisor                 | Vendedor (registro manual)                              | Cadastro do projeto na AV                              |
-| Respostas do formulário de design                 | Google Forms                                            | Cadastro do projeto; gatilho de produção inicial       |
-| Transcrições                                      | Google Meet (gravação) → processamento                  | Memória do projeto; relatórios                         |
-| Planilha de métricas                              | Meta Ads (exportação manual) → upload na AV             | Relatórios semanais/mensais; consolidações             |
-| Tarefas                                           | AV (fonte da verdade)                                   | Espelhadas no Trello                                   |
-| Arquivos de cliente (imagens, vídeos, documentos) | AV / cliente                                            | Armazenados no Google Drive                            |
-| Leads/dados de contas selecionadas                | Cremona (API, webhook ou landing pages conectadas)      | Entrada de leads/projetos na AV                        |
-| Declaração de lançamento                          | Gestor (confirmação manual na AV)                       | Estado do projeto; relatórios; auditoria               |
-| Aprovações                                        | Decisor (cliente, externamente) e gestor (internamente) | Registro de auditoria; transição de estado do conteúdo |
+| Informação                                        | Origem                                                  | Destino/uso                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dados iniciais do cliente/decisor                 | Vendedor (registro manual)                              | Cadastro do projeto na AV                                                                                                                     |
+| Respostas do formulário de design                 | Google Forms                                            | Cadastro do projeto; gatilho de produção inicial                                                                                              |
+| Transcrições                                      | Google Meet (gravação) → processamento                  | Memória do projeto; relatórios                                                                                                                |
+| Planilha de métricas                              | Meta Ads (exportação manual) → upload na AV             | Relatórios semanais/mensais; consolidações                                                                                                    |
+| Tarefas                                           | AV (fonte da verdade)                                   | Espelhadas no Trello                                                                                                                          |
+| Arquivos de cliente (imagens, vídeos, documentos) | AV / cliente                                            | Armazenados no Google Drive                                                                                                                   |
+| Leads de landing page                             | Landing Page → webhook da AV                            | Validação e armazenamento na AV; encaminhamento ao Cremona (correção da Sessão 3 — a direção é Landing Page → AV → Cremona, não Cremona → AV) |
+| Declaração de lançamento                          | Gestor (confirmação manual na AV)                       | Estado do projeto; relatórios; auditoria                                                                                                      |
+| Aprovações                                        | Decisor (cliente, externamente) e gestor (internamente) | Registro de auditoria; transição de estado do conteúdo                                                                                        |
 
 O banco da AV é sempre o destino final de consolidação; nenhuma dessas
 origens externas é tratada como fonte de verdade paralela (ver

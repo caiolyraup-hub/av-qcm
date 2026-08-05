@@ -80,7 +80,10 @@ declare uma tarefa concluída com verificação falhando ou pulando etapas
 
 ## 7. Definição de pronto
 
-Uma tarefa está pronta quando:
+Critérios detalhados e específicos por tipo de entrega (sessão,
+funcionalidade, integração, geração de IA, banco/segurança, produção)
+vivem em [`docs/DEFINITION_OF_DONE.md`](./docs/DEFINITION_OF_DONE.md).
+Resumo mínimo válido para qualquer tarefa:
 
 - O código compila e passa em todas as verificações da seção 5.
 - A funcionalidade foi testada manualmente (quando houver interface) ou por
@@ -103,7 +106,13 @@ Uma tarefa está pronta quando:
 
 - Trabalhe em uma branch isolada por sessão/tarefa quando o repositório
   ainda não estiver em uma. Nomes de branch devem ser neutros, descrevendo o
-  trabalho, não a ferramenta que o executou.
+  trabalho, não a ferramenta que o executou (padrão
+  `d{dia}-s{sessão}-{descrição}` — ver
+  [`docs/DEVELOPMENT_WORKFLOW.md`](./docs/DEVELOPMENT_WORKFLOW.md)).
+- Quando houver sessões paralelas no mesmo dia, cada uma roda em seu
+  próprio worktree, com propriedade de arquivos declarada explicitamente.
+  Nunca execute dois agentes no mesmo diretório de trabalho ao mesmo
+  tempo.
 - Mensagens de commit devem ser objetivas e descrever a motivação da
   mudança, não apenas o que mudou.
 - Nunca faça `push`, `force push` ou deploy sem autorização explícita do

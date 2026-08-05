@@ -96,14 +96,14 @@ existe nesta sessão.
 
 ## Integrações planejadas
 
-| Sistema      | Papel na arquitetura                                                                                      |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| Google Drive | Armazenamento operacional dos arquivos dos clientes                                                       |
-| Trello       | Projeção operacional de tarefas (não é fonte da verdade)                                                  |
-| Google Forms | Captura de dados de onboarding                                                                            |
-| Google Meet  | Reuniões e transcrições                                                                                   |
-| Cremona      | Entrada de leads selecionados (fora do MVP — ver `docs/SCOPE.md`)                                         |
-| Meta Ads     | Planilhas exportadas, importadas para métricas na AV; protocolo conceitual em `docs/DOMAIN.md` seção 5.11 |
+| Sistema      | Papel na arquitetura                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Google Drive | Armazenamento operacional dos arquivos dos clientes                                                                           |
+| Trello       | Projeção operacional de tarefas (não é fonte da verdade)                                                                      |
+| Google Forms | Captura de dados de onboarding                                                                                                |
+| Google Meet  | Reuniões e transcrições                                                                                                       |
+| Cremona      | Entrada de leads via webhook orientado a eventos, incluída no MVP (ver `docs/SCOPE.md`); integração mais profunda fora do MVP |
+| Meta Ads     | Planilhas exportadas, importadas para métricas na AV; protocolo conceitual em `docs/DOMAIN.md` seção 5.11                     |
 
 Detalhamento de responsabilidade por integração (entradas, saídas, falhas
 esperadas) vive em `docs/MODULES.md`, módulos 8 a 10 e 16.
@@ -118,8 +118,34 @@ Essa regra vale desde a primeira integração implementada.
 
 - Um único ambiente local de desenvolvimento nesta sessão (`development`),
   identificado por `APP_ENV` (ver `.env.example`).
+- Fuso operacional oficial: `America/Maceio`. Persistência de instantes em
+  UTC; exibição e regras operacionais em `America/Maceio` (decisão
+  confirmada — ver `docs/DOMAIN.md` seção 11 e `DECISIONS.md`).
 - Ambientes de `staging` e `production` serão configurados quando o deploy
   for autorizado, em sessão futura.
+
+## Integração contínua (local, sem deploy)
+
+- `.github/workflows/ci.yml` roda em `pull_request`, em `push` para
+  `main` e sob `workflow_dispatch`, com permissões mínimas
+  (`contents: read`), Node.js 24 e cache de `npm`.
+- Sequência: checkout → setup do Node → `npm ci` → `format:check` →
+  `lint` → `typecheck` → `test` → `build`.
+- Não acessa secrets, não acessa Supabase, não faz deploy, não altera
+  banco, não publica artefatos externos.
+- Validada localmente nesta sessão (comandos existem e passam); **ainda
+  não foi executada no GitHub**, pois nenhum remote está configurado.
+
+## Estratégia de desenvolvimento paralelo
+
+- A partir do Dia 2, dias com múltiplas sessões seguem a regra das três
+  sessões (implementação principal, módulo independente/paralelo,
+  integração) com branches `d{dia}-s{sessão}-{descrição}` e worktrees
+  separados por sessão paralela. Detalhes completos em
+  [`docs/DEVELOPMENT_WORKFLOW.md`](./docs/DEVELOPMENT_WORKFLOW.md).
+- Arquivos compartilhados (`package.json`, lockfile, migrations centrais,
+  documentação principal, configuração global) têm um único proprietário
+  por sessão — normalmente a sessão de integração.
 
 ## Decisões ainda a implementar em sessões futuras
 
@@ -127,7 +153,7 @@ Essa regra vale desde a primeira integração implementada.
 - Schema físico do banco (migrations) e políticas de acesso (RLS).
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
-- Pipeline de deploy e CI.
+- Pipeline de deploy (a CI local já existe; deploy continua fora de
+  escopo).
 
-Ver `DECISIONS.md` para o registro formal de decisões já tomadas nesta
-sessão.
+Ver `DECISIONS.md` para o registro formal de decisões já tomadas.

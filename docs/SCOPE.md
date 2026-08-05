@@ -43,6 +43,11 @@
 - Revisão e aprovação humana em cada ponto definido em `DOMAIN.md`.
 - Protocolo conceitual das campanhas (registro, não automação de
   publicação).
+- Entrada de leads do Cremona orientada a eventos: `Landing Page →
+webhook da AV → validação e armazenamento → encaminhamento ao Cremona`,
+  com registro de recebimento, validação, tentativas, repetições,
+  encaminhamento, resultado, falha e correlação com projeto/origem quando
+  disponível (correção da Sessão 3 — ver seção 2 abaixo e `DECISIONS.md`).
 - Alertas de risco.
 - Capacidade, custo de IA e carteira.
 - Consolidação trimestral e anual.
@@ -68,12 +73,19 @@
 - Marketplace de integrações.
 - Autonomia da IA para publicar campanhas, enviar relatórios/mensagens ou
   aumentar verba sem aprovação humana.
-- Integração automatizada de entrada de leads via Cremona (módulo 10 de
-  `MODULES.md`) — o MVP assume entrada de cliente pelo vendedor; a entrada
-  via Cremona é avaliada como evolução posterior, salvo repriorização
-  explícita.
+- Leitura histórica ampla do Cremona quando não existir API oficial para
+  isso.
+- Sincronização bidirecional completa entre a AV e o Cremona.
+- Substituição integral do Cremona pela AV.
+- Automação profunda do playbook comercial dentro do próprio Cremona.
 - Papel de Editor como fluxo completo e separado (o gestor edita vídeos
   no MVP, conforme `DOMAIN.md`).
+
+> **Correção da Sessão 3:** a Sessão 2 havia colocado _toda_ a entrada de
+> leads via Cremona fora do MVP. Isso estava incorreto — o fluxo
+> orientado a eventos (webhook de landing page) está incluído no MVP (ver
+> seção 1 acima). Apenas os itens de integração profunda listados nesta
+> seção permanecem fora do MVP.
 
 ## 3. Evoluções posteriores (pós-MVP)
 
@@ -85,8 +97,9 @@
 - Aplicativo móvel.
 - Novos provedores de IA além de OpenAI/Anthropic.
 - Automação de edição de vídeo.
-- Mais integrações com CRMs (incluindo possivelmente Cremona via
-  API/webhook direto, hoje fora do MVP).
+- Mais integrações com CRMs, incluindo evolução do fluxo com o Cremona
+  para leitura histórica e/ou sincronização bidirecional (o fluxo básico
+  de entrada via webhook já está no MVP — ver seção 1).
 - Portal externo para clientes, apenas se futuramente aprovado
   explicitamente — contraria por padrão o princípio de exclusão de
   acesso definido em `PRODUCT.md`.
@@ -94,8 +107,9 @@
 
 ## 4. Relação com o cronograma
 
-O MVP é referenciado como "21 dias úteis", mas nenhum cronograma dia-a-dia
-detalhado existe até esta sessão. `MODULES.md` usa uma convenção de fases
-(Fase 1 a Fase 4) em vez de números de dia exatos. A tradução entre fases e
-dias úteis específicos é uma decisão pendente — ver `OPEN_QUESTIONS.md`
-(Q-SCP-01).
+O MVP segue o **cronograma oficial de 21 dias úteis** definido no Plano
+Mestre (3 sessões por dia, 63 sessões no total). O mapeamento completo,
+dia a dia, com tema e saída principal, vive em `docs/MODULES.md`. Cada
+módulo deste documento aponta seu dia principal, dependências e dia de
+validação final ali. Esta correção substitui a convenção de fases
+genéricas usada na Sessão 2 (ver `DECISIONS.md`).

@@ -162,16 +162,191 @@ não viram decisão apenas por estarem escritas aqui.
   único ponto de entrada de cliente no MVP. Ver `docs/SCOPE.md` seção 2 e
   `docs/OPEN_QUESTIONS.md` Q-INT-01.
 
+> **Nota da Sessão 3:** as quatro hipóteses acima foram revisadas — a
+> primeira e a última viraram decisão confirmada (ver seção "Sessão 3"
+> abaixo); a segunda foi corrigida (fuso oficial é `America/Maceio`, não
+> `America/Sao_Paulo`); a terceira (ano civil) permanece hipótese, não
+> tratada nesta sessão.
+
 ### Recomendações pendentes de decisão do Proprietário
 
-Todas as recomendações preliminares desta sessão (mecanismo de geração de
-código, teto de custo de IA, horário-limite de planilha, trava de 14 dias
-etc.) estão registradas com sua opção recomendada em
+Todas as recomendações preliminares desta sessão (teto de custo de IA,
+trava de 14 dias, confirmação técnica de reunião no Meet, etc.) estão
+registradas com sua opção recomendada em
 [`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) — não são repetidas
 aqui para evitar que uma recomendação seja lida como decisão já tomada.
 
 ### Questões abertas
 
 Ver lista completa e priorizada em
-[`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) (24 questões, IDs
-`Q-*`).
+[`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md). Após a Sessão 3, 13
+das 24 questões originais foram resolvidas; nenhuma questão remanescente
+bloqueia o Dia 2.
+
+---
+
+## Sessão 3 — Integração, decisões, CI e definição de pronto
+
+Decisões confirmadas pelo Plano Mestre de Caio, consolidadas nesta
+sessão. Cada uma corrige ou resolve um item da Sessão 2 (ver
+`docs/OPEN_QUESTIONS.md` para o histórico completo de cada questão
+resolvida).
+
+### Fuso horário oficial: `America/Maceio`
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 havia assumido `America/Sao_Paulo` como
+  hipótese para cálculo de dias úteis. O Plano Mestre define o fuso
+  oficial da aplicação de forma explícita.
+- **Decisão:** o fuso operacional é `America/Maceio`. Datas persistidas
+  usam UTC; cálculos e exibição operacional usam `America/Maceio`.
+  Nenhum cálculo de data pode depender do fuso local da máquina que
+  executa o código.
+- **Consequência:** toda lógica de data/hora implementada a partir do
+  Dia 6 (e usada plenamente nos Dias 11, 13 e 14) deve referenciar
+  `America/Maceio` explicitamente, nunca o fuso padrão do ambiente de
+  execução.
+
+### Cronograma oficial de 21 dias úteis
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 não tinha cronograma dia-a-dia e usava uma
+  convenção de fases genéricas.
+- **Decisão:** o MVP segue um cronograma de 21 dias úteis, 3 sessões por
+  dia (63 sessões), com tema e saída principal definidos por dia (ver
+  `docs/MODULES.md`).
+- **Consequência:** todo módulo, risco e requisito passa a apontar dia
+  principal, dependências e dia de validação final, substituindo as
+  referências a "Fase X" em `docs/MODULES.md`, `docs/RISKS.md`,
+  `docs/TRACEABILITY.md`, `TASKS.md` e `PRODUCT.md`.
+
+### Códigos de gestor e projeto: automáticos, únicos, imutáveis, não reutilizáveis
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 deixou em aberto o mecanismo de geração dos
+  códigos (Q-ID-01/02/03).
+- **Decisão:** ambos os códigos são gerados automaticamente pelo
+  sistema; código de gestor com 3 algarismos (faixa `001`–`999`, `001`
+  reservado para Caio); código de projeto com 5 algarismos (faixa
+  `00001`–`99999`); ambos únicos, imutáveis e nunca reutilizados, mesmo
+  após desativação, transferência, pausa, encerramento ou arquivamento.
+- **Consequência:** o schema físico do Dia 2 implementa geração
+  protegida contra concorrência, com restrição `UNIQUE` e falha
+  controlada em caso de esgotamento do espaço de códigos.
+
+### UUID interno dos projetos
+
+- **Data:** 2026-08-05
+- **Contexto:** o código de 5 algarismos é o identificador humano, mas
+  o schema físico precisa de uma chave primária estável e não
+  ressequenciável.
+- **Decisão:** todo projeto tem um UUID interno, não exibido ao usuário,
+  como chave primária; o código de 5 algarismos é o identificador
+  humano exposto na interface.
+- **Consequência:** referências entre tabelas usam o UUID; o código de
+  5 algarismos é apenas exibido/consultado, nunca usado como chave
+  estrangeira.
+
+### Papéis acumuláveis
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 registrou como hipótese que Gestor e
+  Operacional seriam o mesmo papel no MVP (Q-ORG-01).
+- **Decisão:** Proprietário, administrador, vendedor, gestor e
+  operacional são papéis do sistema; um usuário pode acumular mais de
+  um papel; o código de 3 algarismos identifica a pessoa, não cada
+  papel individualmente.
+- **Consequência:** o modelo de permissões do Dia 2/3 é desenhado como
+  atribuição de papéis (N papéis por usuário), não como um campo único
+  de "tipo de usuário".
+
+### Conversas corporativas da AV acessíveis à Rosa, com auditoria obrigatória
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 deixou em aberto o escopo exato do acesso da
+  Rosa a conversas internas (Q-SEC-01, risco R-03).
+- **Decisão:** Rosa visualiza todas as conversas corporativas realizadas
+  dentro da AV; a interface informa que essas conversas são registros
+  corporativos da QCM; funcionários podem arquivar, não apagar
+  definitivamente; toda ação administrativa sensível registra ator,
+  assistente utilizada, data/hora, tipo, objeto afetado,
+  projeto/usuário relacionado, valor anterior/novo, resultado, ID de
+  correlação e justificativa quando exigir exceção; abertura/exportação
+  de conversas pela Rosa é auditável; o log de auditoria não pode ser
+  apagado pela interface operacional comum. Isso não autoriza acesso a
+  WhatsApp pessoal, e-mail pessoal ou contas externas não conectadas e
+  não autorizadas.
+- **Consequência:** o modelo de auditoria do Dia 2 precisa suportar os
+  onze campos de evento listados acima desde o início, não como
+  evolução posterior.
+
+### Cremona orientado a eventos, incluído no MVP
+
+- **Data:** 2026-08-05
+- **Contexto:** a Sessão 2 havia colocado toda a entrada de leads via
+  Cremona fora do MVP. Isso estava incorreto.
+- **Decisão:** o fluxo `Landing Page → webhook da AV → validação e
+armazenamento → encaminhamento ao Cremona` está incluído no MVP, com
+  registro de recebimento, validação, tentativas, repetições,
+  encaminhamento, resultado, falha e correlação com projeto/origem
+  quando disponível. Leitura histórica ampla, sincronização
+  bidirecional completa, substituição integral do Cremona e automação
+  do playbook comercial dentro do Cremona continuam fora do MVP.
+- **Consequência:** `docs/SCOPE.md`, `docs/MODULES.md` (módulo 10) e
+  `ARCHITECTURE.md` foram corrigidos para refletir essa direção de
+  fluxo (AV → Cremona, não Cremona → AV).
+
+### Contrato inicial de onboarding completo
+
+- **Data:** 2026-08-05
+- **Contexto:** o gatilho de produção do Dia 12 e o schema do Dia 2
+  precisavam de uma definição de campo do que torna o onboarding
+  "preenchido" (Q-ONB-01).
+- **Decisão:** onboarding é considerado preenchido com 26 campos
+  definidos (ver `DATA_MODEL.md`), usando estados explícitos (`Não
+informado`, `Não se aplica`, `Aguardando cliente`, `Aguardando
+validação`) para informação opcional/desconhecida. Campos essenciais
+  de campanha, identificação ou responsabilidade não podem usar "não
+  informado" para liberar produção.
+- **Consequência:** o schema físico do Dia 2 modela esses 26 campos (ou
+  sua equivalência estruturada) desde o início; o gatilho do Dia 12
+  valida contra esse contrato.
+
+### Contrato inicial de formulário de design completo
+
+- **Data:** 2026-08-05
+- **Contexto:** mesma motivação do item anterior, para a outra metade da
+  condição dupla do gatilho de produção (Q-ONB-02).
+- **Decisão:** o formulário de design é considerado completo com 17
+  campos definidos (ver `DATA_MODEL.md`), com a mesma lógica de estados
+  explícitos.
+- **Consequência:** idêntica à do contrato de onboarding, aplicada ao
+  formulário de design.
+
+### Estratégia de branches e worktrees
+
+- **Data:** 2026-08-05
+- **Contexto:** o projeto passará a ter desenvolvimento paralelo (regra
+  das três sessões) a partir do Dia 2, exigindo uma convenção clara de
+  branch e isolamento de working tree.
+- **Decisão:** branches seguem o padrão `d{dia}-s{sessão}-{descrição}`;
+  sessões paralelas do mesmo dia usam worktrees separados (Sessão 1 e
+  Sessão 2), integrados pela Sessão 3 no commit-base do dia seguinte.
+  Documentado em `docs/DEVELOPMENT_WORKFLOW.md`.
+- **Consequência:** nenhum agente deve operar no mesmo diretório de
+  trabalho que outro simultaneamente; os worktrees do Dia 2 serão
+  criados apenas na sessão correspondente, não nesta sessão.
+
+### Definição de pronto formalizada
+
+- **Data:** 2026-08-05
+- **Contexto:** o projeto precisava de critérios objetivos e
+  reutilizáveis para considerar uma sessão, funcionalidade, integração,
+  geração de IA, entrega de banco/segurança ou release de produção como
+  "pronta".
+- **Decisão:** seis definições de pronto formalizadas em
+  `docs/DEFINITION_OF_DONE.md` (sessão, funcionalidade, integração,
+  geração de IA, banco e segurança, produção).
+- **Consequência:** sessões futuras devem checar a definição de pronto
+  aplicável antes de se declararem concluídas, em vez de critérios
+  ad-hoc por sessão.

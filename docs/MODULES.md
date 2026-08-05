@@ -4,20 +4,41 @@
 > Os módulos abaixo são fronteiras lógicas de responsabilidade dentro do
 > mesmo deploy Next.js, não serviços separados.
 >
-> **Convenção de fase** (nenhum cronograma dia-a-dia existe ainda; ver
-> `SCOPE.md` para o MVP de 21 dias úteis):
->
-> - **Fundação** — concluída na Sessão 1.
-> - **Domínio** — concluída na Sessão 2 (este documento).
-> - **Dia 2** — schema físico, políticas de acesso e autenticação real.
-> - **Fase 1 (MVP)** — identidade, usuários, clientes e projetos.
-> - **Fase 2 (MVP)** — onboarding, conteúdo, campanhas.
-> - **Fase 3 (MVP)** — operação recorrente, relatórios, memória, capacidade.
-> - **Fase 4 (MVP)** — auditoria consolidada, notificações, deploy.
-> - **Pós-MVP** — evoluções listadas em `SCOPE.md`.
->
-> Números de dia exatos dentro de cada fase serão definidos quando o
-> cronograma detalhado da Sessão 3 em diante existir.
+> **Cronograma oficial do MVP (21 dias úteis, 3 sessões por dia = 63
+> sessões).** Definido no Plano Mestre de Caio; não é mais uma convenção
+> de fase genérica (correção registrada na Sessão 3 — ver `DECISIONS.md`).
+
+| Dia | Tema                              | Saída principal                                                 |
+| --: | --------------------------------- | --------------------------------------------------------------- |
+|   1 | Contrato do produto e fundação    | Aplicação inicial executável e documentação aprovada            |
+|   2 | Banco e isolamento                | Banco reproduzível, seguro e validado                           |
+|   3 | Autenticação, papéis e Rosa       | Caio 001 e Rosa com acesso proprietário                         |
+|   4 | Interface funcional               | Shell completo, responsivo e funcional                          |
+|   5 | Projetos e carteira               | Projeto criado, atribuído e transferível                        |
+|   6 | Trello                            | Quadro padrão criado sem duplicidade                            |
+|   7 | Google Drive e Forms              | Pastas e formulário vinculados ao projeto                       |
+|   8 | Infraestrutura de IA              | OpenAI e Anthropic disponíveis por uma camada unificada         |
+|   9 | Chat e contexto                   | AV conversando com contexto correto e rastreável                |
+|  10 | Documentos e reuniões             | Reunião transformada em memória e tarefas                       |
+|  11 | Workflow de onboarding            | Onboarding navegável de ponta a ponta                           |
+|  12 | Gatilho de conteúdo               | Produção iniciada quando onboarding e Forms estiverem completos |
+|  13 | Janela e declaração de lançamento | Onboarding bloqueado até a declaração da campanha               |
+|  14 | Rotina diária e reunião semanal   | Agenda, bom-dia e contato semanal funcionando                   |
+|  15 | Planilha e métricas               | Planilha válida produzindo métricas verificadas                 |
+|  16 | Relatórios e estratégia           | Relatórios produzidos com revisão humana                        |
+|  17 | Protocolo das campanhas           | Blueprint QCM correto e auditável                               |
+|  18 | Conteúdo, imagem e aprovação      | Gerar, revisar, corrigir, aprovar e armazenar                   |
+|  19 | Rosa, capacidade e memória longa  | Visão executiva da operação                                     |
+|  20 | Segurança e testes finais         | Release candidate sem bloqueadores conhecidos                   |
+|  21 | Piloto e entrada em operação      | MVP funcional em produção assistida                             |
+
+> Números de dia abaixo, por módulo, indicam: **dia principal** de
+> implementação, **dias de dependência** (o que precisa existir antes) e
+> **dia de validação final** (quando o módulo é considerado
+> funcionalmente fechado dentro do cronograma). Onde o cronograma oficial
+> não nomeia um módulo explicitamente, isso é dito e uma alocação
+> conservadora é proposta — não é uma decisão de Caio, é uma proposta de
+> engenharia sujeita a ajuste no dia correspondente.
 
 ## 1. Identidade e acesso
 
@@ -37,7 +58,8 @@
   desativada.
 - **Intervenção humana:** provisionamento e desativação de contas pelo
   Proprietário/Rosa.
-- **Fase prevista:** Dia 2 (schema/auth) e Fase 1 (MVP).
+- **Dia principal:** Dia 3 (Autenticação, papéis e Rosa). **Dependências:**
+  Dia 2 (banco/isolamento). **Validação final:** Dia 3.
 
 ## 2. Usuários e assistentes virtuais
 
@@ -58,7 +80,8 @@
   duplicado.
 - **Intervenção humana:** criação de conta é ação administrativa (Rosa/
   Proprietário), não autoatendimento.
-- **Fase prevista:** Fase 1 (MVP).
+- **Dia principal:** Dia 3. **Dependências:** Dia 2. **Validação final:**
+  Dia 9 (quando o chat com a assistente estiver funcional).
 
 ## 3. Administração da Rosa
 
@@ -85,8 +108,9 @@
 - **Intervenção humana:** toda ação administrativa sensível é, por
   definição, humana (o Proprietário operando via Rosa) — ver `RISKS.md`
   R-03 sobre poder não auditado.
-- **Fase prevista:** Fase 1 (permissões básicas) e Fase 3 (visão
-  consolidada de conversas/custos/riscos).
+- **Dia principal:** Dia 3 (acesso proprietário básico). **Dependências:**
+  Dia 2. **Validação final:** Dia 19 (visão executiva completa — Rosa,
+  capacidade e memória longa).
 
 ## 4. Clientes e projetos
 
@@ -105,7 +129,8 @@
 - **Falhas esperadas:** dados obrigatórios ausentes; tentativa de duplicar
   código de projeto.
 - **Intervenção humana:** cadastro inicial é sempre feito pelo vendedor.
-- **Fase prevista:** Fase 1 (MVP).
+- **Dia principal:** Dia 5 (Projetos e carteira). **Dependências:** Dia 2,
+  Dia 3. **Validação final:** Dia 5.
 
 ## 5. Carteira, atribuição e transferência
 
@@ -128,7 +153,8 @@
   projeto sem gestor responsável.
 - **Intervenção humana:** toda transferência é decisão humana (Rosa/
   Proprietário), nunca automática por IA.
-- **Fase prevista:** Fase 1 (MVP).
+- **Dia principal:** Dia 5. **Dependências:** Dia 3 (Rosa/permissões).
+  **Validação final:** Dia 5.
 
 ## 6. Onboarding
 
@@ -157,7 +183,9 @@
   pela invariante da seção 8 de `DOMAIN.md`).
 - **Intervenção humana:** obrigatória em cada etapa (ver `DOMAIN.md` seção
   5.2 e 9).
-- **Fase prevista:** Fase 2 (MVP).
+- **Dia principal:** Dia 11 (Workflow de onboarding). **Dependências:**
+  Dia 5 (projetos), Dia 7 (Forms), Dia 10 (reuniões). **Validação final:**
+  Dia 13 (janela e declaração de lançamento).
 
 ## 7. Tarefas, prazos e recorrências
 
@@ -181,8 +209,9 @@
   duplicada por reprocessamento de evento.
 - **Intervenção humana:** conclusão de tarefas é majoritariamente humana;
   o sistema apenas cria e sinaliza.
-- **Fase prevista:** Fase 1–2 (MVP), evoluindo conforme os módulos que a
-  alimentam forem implementados.
+- **Dia principal:** Dia 6 (necessário antes do quadro do Trello).
+  **Dependências:** Dia 5. **Validação final:** Dia 14 (rotina diária e
+  reunião semanal, quando as recorrências completas entram em uso).
 
 ## 8. Trello
 
@@ -203,7 +232,8 @@
 - **Intervenção humana:** o gestor pode interagir diretamente no Trello;
   conflitos entre edição manual no Trello e estado da AV precisam de
   resolução (a favor da AV, por definição arquitetural).
-- **Fase prevista:** Fase 2 (MVP).
+- **Dia principal:** Dia 6 (Trello). **Dependências:** Dia 6/Tarefas.
+  **Validação final:** Dia 6.
 
 ## 9. Google Workspace
 
@@ -231,30 +261,46 @@
 - **Intervenção humana:** conexão inicial da conta Google é feita por um
   humano autorizado; nenhuma automação decide sozinha o que arquivar onde
   fora das regras definidas.
-- **Fase prevista:** Fase 2 (MVP).
+- **Dia principal:** Dia 7 (Google Drive e Forms). **Dependências:** Dia 5.
+  **Validação final:** Dia 7.
 
 ## 10. Cremona e entrada de leads
 
-- **Finalidade:** trazer para a AV dados de contas selecionadas do
-  Cremona.
-- **Responsabilidades:** receber dados via API, webhook ou landing pages já
-  conectadas; converter esses dados em candidatos a cliente/projeto na AV.
+> **Correção da Sessão 3:** este módulo está **incluído no MVP** como
+> fluxo orientado a eventos (correção de uma inconsistência da Sessão 2,
+> que havia colocado toda a entrada de leads via Cremona fora do MVP —
+> ver `DECISIONS.md` e `docs/SCOPE.md`).
+
+- **Finalidade:** receber e registrar eventos de landing page vinculados a
+  contas selecionadas, encaminhando-os ao Cremona, com validação e
+  rastreabilidade na AV.
+- **Responsabilidades:** fluxo `Landing Page → webhook da AV → validação
+e armazenamento → encaminhamento ao Cremona`; registrar recebimento,
+  validação, tentativas, repetições, encaminhamento, resultado, falha e
+  correlação com projeto/origem quando disponível.
 - **Não pertence ao módulo:** substituir o Cremona (ele permanece
-  separado, ver `PRODUCT.md`/`ARCHITECTURE.md`); decidir automaticamente
-  que um lead vira projeto sem intervenção do vendedor.
-- **Entradas:** eventos/dados do Cremona (contas selecionadas).
-- **Saídas:** candidato a cliente/projeto na AV.
-- **Dados conceituais:** Cliente (pré-cadastro), Decisor.
-- **Dependências:** API/webhook do Cremona; Clientes e projetos.
-- **Eventos produzidos:** lead recebido do Cremona.
+  separado, ver `PRODUCT.md`/`ARCHITECTURE.md`); leitura histórica ampla
+  sem API oficial; sincronização bidirecional completa; automação
+  profunda do playbook comercial dentro do Cremona (todos fora do MVP —
+  ver `SCOPE.md`).
+- **Entradas:** eventos de landing page (webhook).
+- **Saídas:** registro do evento na AV; encaminhamento ao Cremona.
+- **Dados conceituais:** Cliente (pré-cadastro), Decisor, evento de
+  webhook (recebimento/validação/tentativa/resultado).
+- **Dependências:** banco/isolamento (Dia 2); endpoint de webhook público.
+- **Eventos produzidos:** lead recebido; lead validado; lead encaminhado
+  ao Cremona; falha de encaminhamento.
 - **Eventos consumidos:** nenhum (é uma entrada externa).
 - **Falhas esperadas:** webhook duplicado ou fora de ordem (ver `RISKS.md`
-  R-13); conta do Cremona não autorizada para integração.
+  R-13); falha de encaminhamento ao Cremona; conta não autorizada.
 - **Intervenção humana:** definição de quais contas do Cremona podem ser
   conectadas é uma decisão administrativa em aberto (`OPEN_QUESTIONS.md`
   Q-INT-01); conversão de lead em projeto passa pelo vendedor.
-- **Fase prevista:** Pós-MVP, salvo priorização explícita — hoje o MVP
-  assume entrada de cliente pelo vendedor (ver `SCOPE.md`).
+- **Dia principal:** Dia 5 (proposta conservadora — o cronograma oficial
+  não nomeia este módulo explicitamente; Dia 5 foi escolhido por
+  proximidade com "Projetos e carteira", sujeito a ajuste no dia
+  correspondente). **Dependências:** Dia 2. **Validação final:** Dia 20
+  (segurança e testes finais, incluindo idempotência do webhook).
 
 ## 11. Reuniões e transcrições
 
@@ -282,7 +328,9 @@
   definida (Q-MTG-01).
 - **Intervenção humana:** classificação do tipo de reunião e confirmação
   de realização, quando não houver confirmação técnica automática.
-- **Fase prevista:** Fase 2–3 (MVP).
+- **Dia principal:** Dia 10 (Documentos e reuniões). **Dependências:**
+  Dia 7 (Google Workspace). **Validação final:** Dia 14 (contato semanal
+  funcionando).
 
 ## 12. Memória e conhecimento do projeto
 
@@ -313,9 +361,11 @@
   dias entre alterações de onboarding ainda não validada (Q-MEM-01).
 - **Intervenção humana:** qualquer exclusão material exige aprovação
   administrativa (ver `DOMAIN.md` seção 5.9).
-- **Fase prevista:** Fase 3 (MVP), com consolidações reais dependendo de
-  volume de dados acumulado (portanto majoritariamente pós-MVP na
-  prática).
+- **Dia principal:** Dia 19 (Rosa, capacidade e memória longa).
+  **Dependências:** Dia 10, Dia 11. **Validação final:** Dia 19 — as
+  consolidações trimestrais/anuais reais dependem de volume de dados
+  acumulado ao longo da operação, portanto continuam sendo majoritariamente
+  validadas na prática pós-piloto (Dia 21 em diante).
 
 ## 13. Orquestração de IA
 
@@ -342,8 +392,9 @@
   externas (`RISKS.md` R-07); custo acima do orçamento (`RISKS.md` R-25).
 - **Intervenção humana:** toda saída relevante passa por aprovação humana
   antes de qualquer efeito externo (ver `DOMAIN.md` seção 5.10).
-- **Fase prevista:** Fase 2 (MVP) — camada básica; expansão contínua ao
-  longo do MVP.
+- **Dia principal:** Dia 8 (Infraestrutura de IA). **Dependências:** Dia 2.
+  **Validação final:** Dia 20 (segurança e testes finais) — expansão
+  contínua ao longo do MVP a partir do Dia 8.
 
 ## 14. Conteúdo e criativos
 
@@ -369,7 +420,9 @@
   R-22); falta de revisão humana (`RISKS.md` R-30).
 - **Intervenção humana:** revisão do gestor e aprovação do cliente em
   todas as peças (ver `DOMAIN.md` seção 5.10).
-- **Fase prevista:** Fase 2 (MVP).
+- **Dia principal:** Dia 18 (Conteúdo, imagem e aprovação).
+  **Dependências:** Dia 8 (IA), Dia 12 (gatilho de conteúdo). **Validação
+  final:** Dia 18.
 
 ## 15. Campanhas e protocolo QCM
 
@@ -395,7 +448,8 @@
   (Q-CMP-01).
 - **Intervenção humana:** toda publicação é confirmada manualmente pelo
   gestor (declaração de lançamento); nenhuma automação publica sozinha.
-- **Fase prevista:** Fase 2 (MVP).
+- **Dia principal:** Dia 17 (Protocolo das campanhas). **Dependências:**
+  Dia 11 (onboarding). **Validação final:** Dia 17.
 
 ## 16. Importação de métricas do Meta Ads
 
@@ -415,7 +469,8 @@
 - **Falhas esperadas:** mudança no formato da planilha exportada
   (`RISKS.md` R-15); ausência da planilha (`RISKS.md` R-16).
 - **Intervenção humana:** upload é sempre manual, feito pelo gestor.
-- **Fase prevista:** Fase 3 (MVP).
+- **Dia principal:** Dia 15 (Planilha e métricas). **Dependências:** Dia 5.
+  **Validação final:** Dia 15.
 
 ## 17. Relatórios e estratégia
 
@@ -443,7 +498,8 @@
   números sem origem rastreável (`RISKS.md` R-10).
 - **Intervenção humana:** revisão obrigatória do gestor antes de qualquer
   envio (ver `DOMAIN.md` seção 5.10).
-- **Fase prevista:** Fase 3 (MVP).
+- **Dia principal:** Dia 16 (Relatórios e estratégia). **Dependências:**
+  Dia 15. **Validação final:** Dia 16.
 
 ## 18. Notificações
 
@@ -467,7 +523,9 @@
   não resolvido acumulando ruído.
 - **Intervenção humana:** o envio de qualquer mensagem gerada ao cliente é
   sempre manual.
-- **Fase prevista:** Fase 2–3 (MVP).
+- **Dia principal:** Dia 14 (Rotina diária e reunião semanal).
+  **Dependências:** Dia 6 (tarefas/Trello), Dia 9 (chat). **Validação
+  final:** Dia 14.
 
 ## 19. Capacidade e custos
 
@@ -492,7 +550,8 @@
   edita vídeos manualmente (`RISKS.md` R-29); custo de IA acima do
   orçamento (`RISKS.md` R-25).
 - **Intervenção humana:** decisão de reatribuir carteira é sempre humana.
-- **Fase prevista:** Fase 3 (MVP).
+- **Dia principal:** Dia 19 (Rosa, capacidade e memória longa).
+  **Dependências:** Dia 5, Dia 8. **Validação final:** Dia 19.
 
 ## 20. Auditoria, segurança e privacidade
 
@@ -520,8 +579,10 @@
 - **Intervenção humana:** definição de política de acesso e retenção é
   decisão administrativa; revisão periódica da trilha é responsabilidade
   do Proprietário.
-- **Fase prevista:** Dia 2 (fundamentos) e Fase 1–4 (crescente, conforme
-  cada módulo é implementado).
+- **Dia principal:** Dia 2 (Banco e isolamento — fundamentos de RLS e
+  auditoria). **Dependências:** nenhuma. **Validação final:** Dia 20
+  (segurança e testes finais), crescendo conforme cada módulo é
+  implementado nos dias intermediários.
 
 ## 21. Configurações operacionais
 
@@ -542,4 +603,5 @@
   silencioso incorreto.
 - **Intervenção humana:** alteração de configuração é sempre uma ação
   administrativa explícita.
-- **Fase prevista:** Dia 2 em diante, crescendo conforme necessidade.
+- **Dia principal:** Dia 2. **Dependências:** nenhuma. **Validação
+  final:** Dia 2, crescendo conforme necessidade nos dias seguintes.

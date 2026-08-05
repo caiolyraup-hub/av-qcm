@@ -50,4 +50,41 @@
   fluxos documentados com 4 diagramas Mermaid, escopo do MVP (21 dias
   úteis) delimitado, 35 riscos e 24 questões abertas registrados, com
   rastreabilidade entre requisitos, fluxos, módulos e riscos.
+- **Commit final:** `7a80254` — `docs: define AV QCM domain and MVP scope`.
+
+## Dia 1, Sessão 3
+
+- **Objetivo da sessão:** integrar a fundação técnica (Sessão 1) com a
+  documentação estratégica (Sessão 2), corrigir inconsistências
+  (cronograma genérico por fases, fuso horário hipotético), consolidar
+  decisões do Plano Mestre que já estavam tomadas, criar CI local e
+  formalizar convenções de desenvolvimento e definição de pronto — sem
+  implementar banco de dados, autenticação ou integrações.
+- **Data de execução:** 2026-08-05.
+- **Ferramenta executora:** Claude Code.
+- **Baseline:** branch `d01-s02-dominio`, commit `7a80254` (com `d507e37`
+  confirmado na ancestralidade), árvore limpa, sem remote. Branch
+  `d01-s03-integracao` criada a partir de `7a80254`.
+- **Arquivos criados:** `docs/DEVELOPMENT_WORKFLOW.md`,
+  `docs/DEFINITION_OF_DONE.md`, `CONTRIBUTING.md`,
+  `.github/workflows/ci.yml`, `.github/pull_request_template.md`.
+- **Arquivos atualizados:** `docs/MODULES.md`, `docs/RISKS.md`,
+  `docs/TRACEABILITY.md`, `docs/DOMAIN.md`, `docs/SCOPE.md`,
+  `docs/OPEN_QUESTIONS.md`, `PRODUCT.md`, `ARCHITECTURE.md`,
+  `DATA_MODEL.md`, `TASKS.md`, `DECISIONS.md`, `README.md`, `AGENTS.md`,
+  `TESTING.md`, `RUNBOOK.md`. Nenhum arquivo em `src/`, `package.json` ou
+  lockfile foi alterado; `CLAUDE.md` não precisou de alteração.
+- **Resultado:** cronograma oficial de 21 dias úteis aplicado em toda a
+  documentação; fuso corrigido para `America/Maceio`; decisões de
+  identificação, Rosa/auditoria, papéis acumuláveis, Cremona orientado a
+  eventos e contratos de completude de onboarding/formulário de design
+  consolidados; 13 de 24 questões abertas resolvidas, nenhuma bloqueando
+  o Dia 2; CI local criada e validada (não executada no GitHub — sem
+  remote); estratégia de branches/worktrees e definição de pronto
+  formalizadas.
+- **Testes executados:** `git diff --check` (sem erros), verificação de
+  links relativos e de IDs cruzados (`R-*`, `REQ-*`, `Q-*`) sem
+  referências quebradas, `npm run format:check`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (3/3), `npm run build` — todos com
+  sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

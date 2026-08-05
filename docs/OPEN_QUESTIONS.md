@@ -3,69 +3,100 @@
 > Nenhuma questão aqui foi decidida silenciosamente. Onde este documento
 > propõe uma recomendação, ela é **preliminar** — vira decisão apenas
 > quando movida para `DECISIONS.md` por quem tem autoridade para decidir.
+>
+> **Atualização da Sessão 3:** 13 questões foram resolvidas pelo Plano
+> Mestre de Caio (ver `DECISIONS.md`). Cada uma preserva o registro
+> histórico original (pergunta, opções, recomendação preliminar) e ganha
+> um bloco **Resolução (Sessão 3)** com decisão, fonte, data, dia de
+> implementação e impacto nos documentos. Nenhuma foi apagada.
+>
+> Questões ainda abertas recebem uma **Classificação**: `Bloqueia o Dia 2`
+> · `Bloqueia um dia futuro` · `Não bloqueadora` · `Decisão configurável
+pela Rosa` · `Validação de piloto`. Ao final desta sessão, **nenhuma
+> questão de produto está classificada como bloqueadora do Dia 2**.
 
 ---
 
 ### Q-ID-01 — O código do gestor será escolhido pelo proprietário ou gerado automaticamente?
 
+- **Resolução (Sessão 3):** gerado **automaticamente** pelo sistema, com
+  `001` reservado permanentemente para Caio (override manual só nesse
+  caso reservado).
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 2 (schema de gestor).
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 5.1,
+    `DATA_MODEL.md`, `DECISIONS.md`.
 - **Por que importa:** afeta o desenho do formulário de criação de gestor
   e se é preciso um gerador com verificação de unicidade.
-- **Opções possíveis:** (a) escolha manual pelo Proprietário/Rosa com
-  validação de unicidade; (b) geração automática sequencial; (c) geração
-  automática com possibilidade de override manual.
-- **Recomendação preliminar:** (c) — geração automática sequencial como
-  padrão, com override manual disponível apenas para o Proprietário
-  (Caio já tem `001` reservado manualmente).
-- **Decisão necessária até:** Dia 2 (schema de gestor).
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** bloqueia a implementação do cadastro
-  de gestor no Dia 2.
-- **Status:** Aberta.
+- **Opções possíveis (histórico):** (a) escolha manual pelo Proprietário/
+  Rosa com validação de unicidade; (b) geração automática sequencial; (c)
+  geração automática com possibilidade de override manual.
+- **Recomendação preliminar (histórico):** (c) — a decisão final adotou a
+  geração automática com `001` como exceção reservada, próxima da opção
+  (c).
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-ID-02 — Como impedir reutilização de códigos de gestores desligados?
 
-- **Por que importa:** a invariante de imutabilidade (ver `DOMAIN.md`
-  seção 8) exige que um código nunca seja reatribuído a outra pessoa.
-- **Opções possíveis:** (a) sequência estritamente crescente, nunca
-  reaproveitando números liberados; (b) tabela de códigos "queimados" que
-  nunca voltam ao pool disponível.
-- **Recomendação preliminar:** (a) — mais simples de garantir
-  estruturalmente, sem necessidade de tabela de exclusão.
-- **Decisão necessária até:** Dia 2 (schema de gestor).
-- **Quem deve decidir:** Engenharia, validado pelo Proprietário.
-- **Impacto se não for decidida:** risco de reatribuição acidental de
-  código (violação de invariante).
-- **Status:** Aberta.
+- **Resolução (Sessão 3):** código **nunca reutilizado**, mesmo após
+  desligamento/mudança de função — permanece associado ao histórico.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 2.
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 5.1,
+    `DATA_MODEL.md`.
+- **Por que importa:** a invariante de imutabilidade exige que um código
+  nunca seja reatribuído a outra pessoa.
+- **Opções possíveis (histórico):** (a) sequência estritamente crescente;
+  (b) tabela de códigos "queimados".
+- **Recomendação preliminar (histórico):** (a) — coerente com a decisão
+  final.
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-ID-03 — O código do projeto será aleatório ou sequencial?
 
+- **Resolução (Sessão 3):** gerado **automaticamente** pelo sistema,
+  dentro da faixa `00001`–`99999`, único, imutável, nunca reutilizado. O
+  Plano Mestre não especificou sequencial vs. aleatório — essa escolha
+  fica com a Engenharia no Dia 2 e **não bloqueia** o schema, pois as
+  invariantes de unicidade/imutabilidade/não reutilização já estão
+  decididas.
+  - **Fonte da decisão:** Plano Mestre de Caio (faixa/unicidade/
+    imutabilidade); mecanismo sequencial vs. aleatório fica com
+    Engenharia.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 2.
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 5.1,
+    `DATA_MODEL.md`.
 - **Por que importa:** afeta previsibilidade, colisões e a percepção do
-  cliente ao ver o próprio código (ex.: `04217`).
-- **Opções possíveis:** (a) sequencial; (b) aleatório dentro da faixa de 5
-  algarismos, com checagem de unicidade.
-- **Recomendação preliminar:** sem recomendação — depende de preferência
-  de produto (código sequencial expõe volume de projetos/clientes da QCM,
-  o que pode ou não ser desejável).
-- **Decisão necessária até:** Dia 2 (schema de projeto).
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** bloqueia a implementação do cadastro
-  de projeto no Dia 2.
-- **Status:** Aberta.
+  cliente ao ver o próprio código.
+- **Opções possíveis (histórico):** (a) sequencial; (b) aleatório dentro
+  da faixa, com checagem de unicidade.
+- **Recomendação preliminar (histórico):** sem recomendação prévia — a
+  faixa e as invariantes foram decididas; o modo de geração dentro da
+  faixa é detalhe de implementação do Dia 2.
+- **Status:** Resolvida (Sessão 3) — quanto às invariantes; detalhe de
+  implementação (sequencial vs. aleatório) delegado à Engenharia sem
+  bloquear o Dia 2.
 
 ### Q-ORG-01 — Como separar gestor e operacional no início, quando podem ser a mesma pessoa?
 
+- **Resolução (Sessão 3):** Proprietário, administrador, vendedor, gestor
+  e operacional são papéis do sistema; um usuário pode acumular mais de
+  um papel. O código de 3 algarismos identifica a pessoa, não cada papel.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 3 (papéis/Rosa).
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 3.1,
+    `DECISIONS.md`.
 - **Por que importa:** define se "Gestor" e "Operacional" são o mesmo
-  papel no schema de permissões do MVP ou papéis distintos desde o início.
-- **Opções possíveis:** (a) papel único no MVP, com separação formal
-  adiada; (b) papéis distintos desde o início, mesmo com a mesma pessoa
-  ocupando os dois.
-- **Recomendação preliminar:** (a), conforme hipótese registrada em
-  `DOMAIN.md` seção 3.1 — menor complexidade para o MVP.
-- **Decisão necessária até:** Dia 2 (schema de papéis).
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** modelo de permissões do Dia 2 fica sem
-  base clara para papéis internos.
-- **Status:** Aberta.
+  papel no schema de permissões do MVP.
+- **Opções possíveis (histórico):** (a) papel único no MVP; (b) papéis
+  distintos desde o início.
+- **Recomendação preliminar (histórico):** (a) — coerente com a decisão
+  final (papéis acumuláveis por um único usuário).
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-EDT-01 — Em que momento o papel de Editor deve ser introduzido?
 
@@ -77,56 +108,68 @@
 - **Recomendação preliminar:** (b) — usar o indicador de capacidade
   (módulo 19 de `MODULES.md`) como gatilho objetivo de priorização, em
   vez de uma data fixa.
-- **Decisão necessária até:** revisão de meio de MVP (ver `RISKS.md`
-  R-31).
+- **Decisão necessária até:** revisão de meio de MVP (Dia 10–11), antes
+  do Dia 19 (Rosa, capacidade e memória longa).
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** risco de sobrecarga do gestor único
   (`RISKS.md` R-29) sem plano de mitigação além do MVP.
+- **Classificação:** Bloqueia um dia futuro (decisão de produto pós-MVP,
+  informada pelo Dia 19).
 - **Status:** Aberta.
 
 ### Q-ONB-01 — Quais campos tornam o onboarding "preenchido"?
 
-- **Por que importa:** é pré-condição do gatilho de produção inicial
-  (`DOMAIN.md` seção 5.2); sem definição de campo, o gatilho não pode ser
-  implementado com segurança.
-- **Opções possíveis:** (a) checklist fixo de campos obrigatórios; (b)
-  checklist configurável por tipo de negócio (barbearia, salão etc.).
-- **Recomendação preliminar:** (a) para o MVP, com evolução para (b)
-  se a diversidade de tipos de negócio justificar.
-- **Decisão necessária até:** Fase 2 (antes de implementar o módulo
-  Onboarding).
-- **Quem deve decidir:** Proprietário/Gestor (quem executa o onboarding
-  hoje).
-- **Impacto se não for decidida:** bloqueia a implementação do gatilho de
-  produção inicial.
-- **Status:** Aberta.
+- **Resolução (Sessão 3):** contrato de 26 campos definido em
+  `DATA_MODEL.md` (seção "Contratos conceituais de completude"), com
+  estados explícitos (`Não informado`, `Não se aplica`, `Aguardando
+cliente`, `Aguardando validação`) e proibição de usar "não informado"
+  para liberar produção em campos essenciais.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 11 (workflow de onboarding); usado no
+    gatilho do Dia 12.
+  - **Impacto nos documentos:** `DATA_MODEL.md`, `docs/DOMAIN.md` seção
+    5.2.
+- **Por que importa:** é pré-condição do gatilho de produção inicial.
+- **Opções possíveis (histórico):** (a) checklist fixo; (b) checklist
+  configurável por tipo de negócio.
+- **Recomendação preliminar (histórico):** (a) — coerente com o contrato
+  fixo de 26 campos definido.
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-ONB-02 — Quais respostas tornam o formulário de design "completo"?
 
+- **Resolução (Sessão 3):** contrato de 17 campos definido em
+  `DATA_MODEL.md`, com a mesma lógica de estados explícitos de Q-ONB-01.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 11–12.
+  - **Impacto nos documentos:** `DATA_MODEL.md`, `docs/DOMAIN.md` seção
+    5.2.
 - **Por que importa:** mesma razão de Q-ONB-01, para a outra metade da
   condição dupla do gatilho.
-- **Opções possíveis:** (a) todas as perguntas do Google Forms
-  obrigatórias; (b) subconjunto mínimo obrigatório, demais opcionais.
-- **Recomendação preliminar:** (a), por simplicidade, revisável após uso
-  real do formulário.
-- **Decisão necessária até:** Fase 2.
-- **Quem deve decidir:** Proprietário/Gestor.
-- **Impacto se não for decidida:** mesmo impacto de Q-ONB-01.
-- **Status:** Aberta.
+- **Opções possíveis (histórico):** (a) todas as perguntas obrigatórias;
+  (b) subconjunto mínimo obrigatório.
+- **Recomendação preliminar (histórico):** (a) — coerente com o contrato
+  fixo de 17 campos definido.
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-ONB-03 — Qual será a duração exata e configurável do onboarding?
 
-- **Por que importa:** a referência de 10 dias úteis é declarada como
-  "configurável", mas o mecanismo de configuração não está definido.
-- **Opções possíveis:** (a) valor fixo por organização (um único
-  parâmetro global); (b) configurável por projeto/tipo de cliente.
-- **Recomendação preliminar:** (a) para o MVP — parâmetro único em
-  Configurações operacionais (`MODULES.md` módulo 21).
-- **Decisão necessária até:** Fase 1–2.
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** valor "10 dias úteis" fica hardcoded
-  em vez de configurável, contrariando a intenção original.
-- **Status:** Aberta.
+- **Resolução (Sessão 3):** referência de 10 dias úteis, **configurável
+  pela Rosa** (não um parâmetro fixo de organização inacessível).
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 2 (Configurações operacionais) e Dia 11
+    (uso no onboarding).
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 11.
+- **Por que importa:** a referência de 10 dias úteis precisava de um
+  mecanismo de configuração definido.
+- **Opções possíveis (histórico):** (a) valor fixo por organização; (b)
+  configurável por projeto/tipo de cliente.
+- **Recomendação preliminar (histórico):** (a) — a decisão final é mais
+  próxima de um valor único, mas ajustável pela Rosa (não hardcoded).
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-MTG-01 — Como confirmar tecnicamente que uma reunião ocorreu no Google Meet?
 
@@ -139,10 +182,12 @@
 - **Recomendação preliminar:** (b) no MVP, por simplicidade; (a) como
   evolução se a confiabilidade da confirmação manual se mostrar
   insuficiente.
-- **Decisão necessária até:** Fase 2–3 (módulo Reuniões e transcrições).
+- **Decisão necessária até:** Dia 10 (Documentos e reuniões), validado no
+  Dia 14.
 - **Quem deve decidir:** Proprietário/Engenharia.
 - **Impacto se não for decidida:** contato semanal oficial fica sujeito a
   auto-declaração não verificada.
+- **Classificação:** Bloqueia um dia futuro (Dia 10).
 - **Status:** Aberta.
 
 ### Q-MEM-01 — A trava de 14 dias entre alterações de onboarding é obrigatória ou apenas uma proteção sugerida?
@@ -153,11 +198,12 @@
   de override justificado; (c) descartar a regra.
 - **Recomendação preliminar:** (b) — equilíbrio entre proteção e
   flexibilidade operacional real.
-- **Decisão necessária até:** Fase 3 (módulo Memória e conhecimento).
+- **Decisão necessária até:** Dia 19 (módulo Memória e conhecimento).
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** regra permanece não implementável com
   segurança; risco de implementação incorreta (bloqueio indevido ou
   ausência total de proteção).
+- **Classificação:** Bloqueia um dia futuro (Dia 19).
 - **Status:** Aberta.
 
 ### Q-MEM-02 — Quais alterações no onboarding entram na trava de 14 dias?
@@ -169,9 +215,10 @@
   explícita a ser definida.
 - **Recomendação preliminar:** (b), evitando fricção em correções
   triviais (ex.: erro de digitação).
-- **Decisão necessária até:** Fase 3.
+- **Decisão necessária até:** Dia 19.
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** mesmo impacto de Q-MEM-01.
+- **Classificação:** Bloqueia um dia futuro (Dia 19).
 - **Status:** Aberta.
 
 ### Q-MEM-03 — Quem pode aprovar exclusão ou condensação de memória que remova informação?
@@ -183,25 +230,32 @@
   ou papel administrativo delegado.
 - **Recomendação preliminar:** (a) para o MVP — menor superfície de
   risco, dado o caráter irreversível da ação.
-- **Decisão necessária até:** Fase 3.
+- **Decisão necessária até:** Dia 19.
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** risco de exclusão prematura sem
   aprovação claramente delimitada (`RISKS.md` R-26).
+- **Classificação:** Bloqueia um dia futuro (Dia 19).
 - **Status:** Aberta.
 
-### Q-INT-01 — Quais contas do Cremona poderão ser conectadas?
+### Q-INT-01 — Para qual conta/endpoint do Cremona a AV encaminha os leads recebidos por webhook?
 
-- **Por que importa:** define o escopo inicial da integração (módulo 10
-  de `MODULES.md`), hoje fora do MVP.
-- **Opções possíveis:** (a) nenhuma conta no MVP (adiado integralmente);
-  (b) contas selecionadas manualmente pelo Proprietário desde já.
-- **Recomendação preliminar:** (a), consistente com `SCOPE.md` (entrada
-  de leads via Cremona como evolução posterior).
-- **Decisão necessária até:** antes de priorizar o módulo 10 pós-MVP.
+> **Reformulada na Sessão 3.** A pergunta original ("quais contas do
+> Cremona poderão ser conectadas [para leitura]") mudou de sentido: o
+> fluxo decidido é `Landing Page → webhook da AV → validação e
+armazenamento → encaminhamento ao Cremona` (AV → Cremona, não
+> Cremona → AV) — ver `docs/SCOPE.md` e `MODULES.md` módulo 10.
+
+- **Por que importa:** define a configuração de destino do encaminhamento
+  ao Cremona.
+- **Opções possíveis:** (a) endpoint único fixo por organização; (b)
+  endpoint configurável por landing page/campanha de origem.
+- **Recomendação preliminar:** (a) para o MVP, por simplicidade.
+- **Decisão necessária até:** Dia 5 (dia proposto para o módulo Cremona).
 - **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** nenhum no MVP, dado que a integração já
-  está fora de escopo.
-- **Status:** Aberta — baixa urgência.
+- **Impacto se não for decidida:** módulo Cremona não pode encaminhar
+  leads com destino definido.
+- **Classificação:** Bloqueia um dia futuro (Dia 5).
+- **Status:** Aberta.
 
 ### Q-CMP-01 — Qual será a correspondência dos objetivos conceituais com a nomenclatura real do Meta Ads?
 
@@ -213,12 +267,14 @@
   mapeamento formal enquanto a operação for manual.
 - **Recomendação preliminar:** (b) enquanto a operação for manual (MVP);
   (a) obrigatório antes de qualquer automação (ver `RISKS.md` R-33).
-- **Decisão necessária até:** antes de qualquer automação de campanha
-  (pós-MVP).
+- **Decisão necessária até:** Dia 17 (Protocolo das campanhas); mapeamento
+  formal obrigatório apenas antes de automação pós-MVP.
 - **Quem deve decidir:** Proprietário/Gestor com conhecimento direto do
   Meta Ads.
 - **Impacto se não for decidida:** nenhuma automação de campanha pode ser
   implementada com segurança.
+- **Classificação:** Bloqueia um dia futuro (Dia 17 para o registro
+  conceitual; pós-MVP para automação).
 - **Status:** Aberta.
 
 ### Q-CMP-02 — Qual o orçamento mínimo que permite dois ou mais conjuntos?
@@ -230,11 +286,11 @@
   conjunto).
 - **Recomendação preliminar:** (b), por escalar naturalmente com a
   estratégia escolhida.
-- **Decisão necessária até:** antes de implementar o registro de
-  campanhas com múltiplos conjuntos.
+- **Decisão necessária até:** Dia 17.
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** decisão de quantos conjuntos usar
   permanece inteiramente manual/subjetiva.
+- **Classificação:** Bloqueia um dia futuro (Dia 17).
 - **Status:** Aberta.
 
 ### Q-CMP-03 — Como será definido "campanha com desempenho abaixo do esperado"?
@@ -247,41 +303,49 @@
 - **Recomendação preliminar:** (b) para o MVP — não depende de dados
   externos de benchmark, que a QCM pode não ter ainda de forma
   confiável.
-- **Decisão necessária até:** Fase 3 (módulo Relatórios e estratégia).
+- **Decisão necessária até:** Dia 16 (Relatórios e estratégia).
 - **Quem deve decidir:** Proprietário/Gestor.
 - **Impacto se não for decidida:** sugestões de otimização ficam sem
   critério objetivo de disparo.
+- **Classificação:** Bloqueia um dia futuro (Dia 16).
 - **Status:** Aberta.
 
 ### Q-OPS-01 — Qual o horário limite de segunda-feira para envio das métricas?
 
+- **Resolução (Sessão 3):** prazo inicial de referência **12h de
+  segunda-feira** (`America/Maceio`), **configurável**.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 15 (Planilha e métricas).
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 11.
 - **Por que importa:** define quando a pendência de planilha ausente deve
-  ser gerada (`DOMAIN.md` seção 5.5).
-- **Opções possíveis:** (a) início do dia útil (ex.: 9h); (b) fim do dia
-  útil (ex.: 18h); (c) fim de segunda-feira (23h59).
-- **Recomendação preliminar:** sem recomendação — depende de preferência
-  operacional do Proprietário quanto à rigidez desejada.
-- **Decisão necessária até:** Fase 3.
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** pendência de planilha não pode ser
-  automatizada com precisão.
-- **Status:** Aberta.
+  ser gerada.
+- **Opções possíveis (histórico):** (a) início do dia útil; (b) fim do
+  dia útil; (c) fim de segunda-feira.
+- **Recomendação preliminar (histórico):** sem recomendação prévia — a
+  decisão final (12h) está entre as opções (a) e (b).
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-OPS-02 — Quais feriados serão considerados nos dias úteis?
+
+> **Resolução parcial (Sessão 3):** o **fuso horário** de referência foi
+> decidido (`America/Maceio`, ver `DECISIONS.md` e `docs/DOMAIN.md` seção 11) — removida a hipótese `America/Sao_Paulo`. A **lista de feriados**
+> em si permanece em aberto.
 
 - **Por que importa:** afeta todo cálculo de prazo (onboarding, ciclo
   mensal, planilha semanal) — ver `RISKS.md` R-24.
 - **Opções possíveis:** (a) apenas feriados nacionais brasileiros; (b)
   feriados nacionais + estaduais/municipais relevantes à operação; (c)
   calendário totalmente configurável.
-- **Recomendação preliminar:** (a) para o MVP, com fuso horário de
-  referência `America/Sao_Paulo` (hipótese a confirmar).
-- **Decisão necessária até:** Fase 1–2, antes de implementar cálculo de
-  prazos.
+- **Recomendação preliminar:** (a) para o MVP.
+- **Decisão necessária até:** Dia 6, antes de qualquer cálculo de prazo
+  entrar em produção; uso pleno nos Dias 11, 13 e 14.
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** cálculo de dias úteis não pode ser
   implementado corretamente (`RISKS.md` R-24).
-- **Status:** Aberta.
+- **Classificação:** Bloqueia um dia futuro (Dia 6) — não bloqueia o
+  Dia 2.
+- **Status:** Aberta (quanto à lista de feriados); fuso resolvido.
 
 ### Q-OPS-03 — Como registrar que uma mensagem de bom-dia foi realmente enviada?
 
@@ -292,10 +356,11 @@
   auto-declarado pelo gestor; (b) integração futura com o canal de envio
   (WhatsApp) para confirmação técnica.
 - **Recomendação preliminar:** (a) para o MVP.
-- **Decisão necessária até:** Fase 2 (módulo Notificações).
+- **Decisão necessária até:** Dia 14 (módulo Notificações).
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** nenhum evento de auditoria confiável
   para o envio da mensagem diária.
+- **Classificação:** Bloqueia um dia futuro (Dia 14).
 - **Status:** Aberta.
 
 ### Q-AI-01 — Qual provedor fará cada tarefa de IA no MVP?
@@ -307,11 +372,11 @@
   por tipo de tarefa desde o início.
 - **Recomendação preliminar:** (a) — reduz decisões prematuras; a camada
   de abstração já torna a troca segura depois.
-- **Decisão necessária até:** Fase 2 (antes de implementar Orquestração
-  de IA).
+- **Decisão necessária até:** Dia 8 (Infraestrutura de IA).
 - **Quem deve decidir:** Proprietário/Engenharia.
 - **Impacto se não for decidida:** módulo de Orquestração de IA não pode
   ser configurado.
+- **Classificação:** Bloqueia um dia futuro (Dia 8).
 - **Status:** Aberta.
 
 ### Q-AI-02 — Qual será o teto de custo de IA por projeto?
@@ -323,10 +388,13 @@
   divisão por projeto.
 - **Recomendação preliminar:** (a) para o MVP, por simplicidade de
   implementação e previsibilidade.
-- **Decisão necessária até:** Fase 3.
-- **Quem deve decidir:** Proprietário.
+- **Decisão necessária até:** Dia 19.
+- **Quem deve decidir:** Proprietário (valor configurável pela Rosa uma
+  vez implementado).
 - **Impacto se não for decidida:** alerta de limite de custo não pode ser
   implementado.
+- **Classificação:** Decisão configurável pela Rosa (valor inicial ainda
+  a definir; Bloqueia o Dia 19 até lá).
 - **Status:** Aberta.
 
 ### Q-AI-03 — O que acontece quando uma geração atinge 50%, 80% ou 100% do limite de custo?
@@ -338,10 +406,11 @@
   alertam, sem bloqueio automático.
 - **Recomendação preliminar:** (a) — bloqueio automático apenas no teto
   máximo, preservando controle humano para decidir exceções.
-- **Decisão necessária até:** Fase 3.
+- **Decisão necessária até:** Dia 19.
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** comportamento do sistema ao atingir o
   limite fica indefinido.
+- **Classificação:** Bloqueia um dia futuro (Dia 19).
 - **Status:** Aberta.
 
 ### Q-CNT-01 — Como o cliente aprovará materiais sem acesso à AV?
@@ -355,10 +424,11 @@
 - **Recomendação preliminar:** (a) para o MVP — mais simples e
   consistente com "clientes não têm acesso à AV"; (b) como evolução se o
   volume justificar.
-- **Decisão necessária até:** Fase 2 (módulo Conteúdo e criativos).
+- **Decisão necessária até:** Dia 18 (Conteúdo, imagem e aprovação).
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** aprovação externa permanece
   informal, sem registro estruturado.
+- **Classificação:** Bloqueia um dia futuro (Dia 18).
 - **Status:** Aberta.
 
 ### Q-CML-01 — Qual fonte indicará vendas e resultado comercial do cliente?
@@ -370,42 +440,80 @@
   proxy indireto via métricas de campanha (cliques, mensagens iniciadas).
 - **Recomendação preliminar:** (a) combinado com (c) como proxy no MVP,
   já que a AV não tem acesso ao sistema comercial do cliente.
-- **Decisão necessária até:** Fase 3 (módulo de risco).
+- **Decisão necessária até:** Dia 19 (módulo de risco).
 - **Quem deve decidir:** Proprietário.
 - **Impacto se não for decidida:** riscos R-19/R-20 não podem ser
   detectados automaticamente, apenas relatados manualmente.
+- **Classificação:** Bloqueia um dia futuro (Dia 19).
 - **Status:** Aberta.
 
 ### Q-SEC-01 — Quais conversas internas Rosa pode visualizar e como isso será auditado?
 
+- **Resolução (Sessão 3):** Rosa vê todas as conversas corporativas
+  realizadas dentro da AV; a interface informa que essas conversas são
+  registros corporativos; funcionários podem arquivar, não apagar
+  definitivamente; toda ação administrativa sensível registra ator,
+  assistente utilizada, data/hora, tipo, objeto afetado, projeto/usuário
+  relacionado, valor anterior/novo, resultado, ID de correlação e
+  justificativa quando exigir exceção; abertura/exportação de conversas
+  pela Rosa é auditável; log de auditoria não pode ser apagado pela
+  interface operacional comum.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Dia 2 (fundamentos de auditoria) e Dia 3
+    (Rosa/papéis); detalhes de RLS nos Dias 2–3.
+  - **Impacto nos documentos:** `docs/DOMAIN.md` seção 5.12,
+    `DATA_MODEL.md`, `DECISIONS.md`.
 - **Por que importa:** é a definição operacional do limite entre "acesso
   total legítimo" e "poder não auditado" (`RISKS.md` R-03).
-- **Opções possíveis:** (a) Rosa vê todas as conversas corporativas
-  registradas na AV, com toda visualização gerando evento de auditoria;
-  (b) Rosa vê apenas metadados por padrão, com acesso ao conteúdo
-  completo exigindo justificativa registrada.
-- **Recomendação preliminar:** (a) — mais simples de implementar e já
-  garante rastreabilidade via auditoria; (b) pode ser avaliado se a
-  equipe crescer e a exposição se tornar sensível.
-- **Decisão necessária até:** Dia 2 (schema de auditoria/permissões).
-- **Quem deve decidir:** Proprietário.
-- **Impacto se não for decidida:** módulo Administração da Rosa não tem
-  regra clara de auditoria para implementar.
-- **Status:** Aberta.
+- **Opções possíveis (histórico):** (a) Rosa vê todas as conversas
+  corporativas, com toda visualização gerando evento de auditoria; (b)
+  Rosa vê apenas metadados por padrão.
+- **Recomendação preliminar (histórico):** (a) — coerente com a decisão
+  final.
+- **Status:** Resolvida (Sessão 3).
 
 ### Q-SCP-01 — Como as fases de `MODULES.md` se traduzem em dias úteis específicos do MVP de 21 dias?
 
-- **Por que importa:** sem essa tradução, não é possível monitorar se o
-  MVP está no ritmo certo (ver `RISKS.md` R-31).
-- **Opções possíveis:** (a) cronograma detalhado dia-a-dia criado em
-  sessão própria antes da Fase 1; (b) acompanhamento apenas por fase, sem
-  granularidade diária.
-- **Recomendação preliminar:** (a) — necessário para um MVP com prazo
-  declarado de 21 dias úteis.
-- **Decisão necessária até:** antes do início da Fase 1 (Sessão 3 ou
-  próxima sessão de planejamento).
-- **Quem deve decidir:** Proprietário, com apoio de planejamento da
-  engenharia.
-- **Impacto se não for decidida:** risco de escopo inviável (R-31) sem
-  visibilidade até o fim do prazo.
-- **Status:** Aberta — alta urgência (recomenda-se tratar já na Sessão 3).
+- **Resolução (Sessão 3):** cronograma oficial de 21 dias úteis (3
+  sessões por dia, 63 sessões totais) definido no Plano Mestre; cada
+  módulo/risco/requisito passou a apontar dia principal, dependências e
+  dia de validação final.
+  - **Fonte da decisão:** Plano Mestre de Caio.
+  - **Data da consolidação:** 2026-08-05.
+  - **Dia de implementação:** Aplicado retroativamente a toda a
+    documentação nesta sessão.
+  - **Impacto nos documentos:** `docs/MODULES.md`, `docs/TRACEABILITY.md`,
+    `docs/RISKS.md`, `TASKS.md`, `PRODUCT.md`, `DECISIONS.md`.
+- **Por que importa:** sem essa tradução, não era possível monitorar se o
+  MVP estava no ritmo certo (ver `RISKS.md` R-31).
+- **Opções possíveis (histórico):** (a) cronograma detalhado dia-a-dia;
+  (b) acompanhamento apenas por fase.
+- **Recomendação preliminar (histórico):** (a) — exatamente o que foi
+  decidido.
+- **Status:** Resolvida (Sessão 3).
+
+---
+
+## Resumo de classificação (questões ainda abertas)
+
+| ID       | Classificação                            | Dia relevante                   |
+| -------- | ---------------------------------------- | ------------------------------- |
+| Q-EDT-01 | Bloqueia um dia futuro                   | Revisão de meio de MVP / Dia 19 |
+| Q-MTG-01 | Bloqueia um dia futuro                   | Dia 10                          |
+| Q-MEM-01 | Bloqueia um dia futuro                   | Dia 19                          |
+| Q-MEM-02 | Bloqueia um dia futuro                   | Dia 19                          |
+| Q-MEM-03 | Bloqueia um dia futuro                   | Dia 19                          |
+| Q-INT-01 | Bloqueia um dia futuro                   | Dia 5                           |
+| Q-CMP-01 | Bloqueia um dia futuro                   | Dia 17 / pós-MVP                |
+| Q-CMP-02 | Bloqueia um dia futuro                   | Dia 17                          |
+| Q-CMP-03 | Bloqueia um dia futuro                   | Dia 16                          |
+| Q-OPS-02 | Bloqueia um dia futuro (feriados apenas) | Dia 6                           |
+| Q-OPS-03 | Bloqueia um dia futuro                   | Dia 14                          |
+| Q-AI-01  | Bloqueia um dia futuro                   | Dia 8                           |
+| Q-AI-02  | Decisão configurável pela Rosa           | Dia 19                          |
+| Q-AI-03  | Bloqueia um dia futuro                   | Dia 19                          |
+| Q-CNT-01 | Bloqueia um dia futuro                   | Dia 18                          |
+| Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                          |
+
+**Nenhuma questão está classificada como "Bloqueia o Dia 2".**

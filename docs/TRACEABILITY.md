@@ -14,7 +14,8 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxo 17 (transferência de projeto).
 - **Módulo responsável:** `MODULES.md` módulo 3 (Administração da Rosa).
 - **Risco relacionado:** `RISKS.md` R-02, R-03.
-- **Dia previsto:** Dia 2 (fundamentos) e Fase 1.
+- **Dia previsto:** Dia 2 (fundamentos) e Dia 3 (acesso proprietário);
+  validação final Dia 19.
 - **Critério futuro de aceite:** toda visualização de conversa por Rosa
   gera evento de auditoria consultável.
 - **Situação atual:** Não implementado — documentado nesta sessão.
@@ -27,7 +28,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 5 (Carteira, atribuição e
   transferência) e módulo 3.
 - **Risco relacionado:** `RISKS.md` R-01.
-- **Dia previsto:** Fase 1.
+- **Dia previsto:** Dia 5.
 - **Critério futuro de aceite:** apenas Proprietário/Rosa consegue
   transferir projeto; código do projeto permanece inalterado.
 - **Situação atual:** Não implementado.
@@ -52,7 +53,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 2 (Usuários e assistentes
   virtuais).
 - **Risco relacionado:** nenhum.
-- **Dia previsto:** Fase 1.
+- **Dia previsto:** Dia 3.
 - **Critério futuro de aceite:** funcionário consegue definir/alterar o
   nome de sua assistente.
 - **Situação atual:** Não implementado.
@@ -75,7 +76,7 @@
 - **Fluxo relacionado:** não aplicável — regra de apresentação.
 - **Módulo responsável:** `MODULES.md` módulo 4.
 - **Risco relacionado:** nenhum.
-- **Dia previsto:** Fase 1.
+- **Dia previsto:** Dia 5.
 - **Critério futuro de aceite:** toda tela/relatório que exibe um projeto
   usa o padrão `Empresa — Decisor — Código`.
 - **Situação atual:** Não implementado.
@@ -87,7 +88,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 6 (Onboarding) e módulo 15
   (Campanhas e protocolo QCM).
 - **Risco relacionado:** `RISKS.md` R-23.
-- **Dia previsto:** Fase 2.
+- **Dia previsto:** Dia 13.
 - **Critério futuro de aceite:** tentativa de concluir onboarding sem
   declaração é bloqueada (teste automatizado).
 - **Situação atual:** Não implementado.
@@ -99,7 +100,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 6 e módulo 14 (Conteúdo e
   criativos).
 - **Risco relacionado:** `RISKS.md` R-22.
-- **Dia previsto:** Fase 2.
+- **Dia previsto:** Dia 12.
 - **Critério futuro de aceite:** geração só dispara com os dois
   requisitos satisfeitos, conforme `OPEN_QUESTIONS.md` Q-ONB-01/Q-ONB-02.
 - **Situação atual:** Não implementado.
@@ -111,7 +112,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 18 (Notificações).
 - **Risco relacionado:** nenhum risco dedicado; ver `OPEN_QUESTIONS.md`
   Q-OPS-03 (registro do envio).
-- **Dia previsto:** Fase 2.
+- **Dia previsto:** Dia 14.
 - **Critério futuro de aceite:** nenhuma mensagem é enviada
   automaticamente ao cliente sem ação manual do gestor.
 - **Situação atual:** Não implementado.
@@ -123,7 +124,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 16 (Importação de métricas)
   e módulo 17 (Relatórios e estratégia).
 - **Risco relacionado:** `RISKS.md` R-08, R-09, R-10.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 16.
 - **Critério futuro de aceite:** todo número em relatório é rastreável
   até a métrica normalizada de origem (sem recomputação pela IA).
 - **Situação atual:** Não implementado.
@@ -136,7 +137,7 @@
   transcrições).
 - **Risco relacionado:** nenhum risco dedicado; ver `OPEN_QUESTIONS.md`
   Q-MTG-01.
-- **Dia previsto:** Fase 2–3.
+- **Dia previsto:** Dia 10, validado plenamente no Dia 14.
 - **Critério futuro de aceite:** mensagens/áudios/reuniões não realizadas
   nunca contam como contato oficial em nenhum relatório.
 - **Situação atual:** Não implementado.
@@ -147,7 +148,7 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxo 10.
 - **Módulo responsável:** `MODULES.md` módulo 16.
 - **Risco relacionado:** `RISKS.md` R-15, R-16.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 15.
 - **Critério futuro de aceite:** ausência da planilha até o horário
   limite (`OPEN_QUESTIONS.md` Q-OPS-01) gera pendência automaticamente.
 - **Situação atual:** Não implementado.
@@ -158,7 +159,7 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxo 15.
 - **Módulo responsável:** `MODULES.md` módulo 17.
 - **Risco relacionado:** `RISKS.md` R-08, R-10.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 16.
 - **Critério futuro de aceite:** nenhum relatório mensal é enviado sem
   evento de aprovação do gestor.
 - **Situação atual:** Não implementado.
@@ -169,7 +170,9 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxo 13.
 - **Módulo responsável:** `MODULES.md` módulo 17.
 - **Risco relacionado:** nenhum risco dedicado.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 16 (regra implementada); validação real da
+  obrigatoriedade nos primeiros 90 dias só é observável em operação —
+  Dia 21 (piloto) em diante.
 - **Critério futuro de aceite:** ciclo de produção do mês seguinte é
   bloqueado sem avaliação parcial revisada, apenas nos primeiros 90 dias
   do projeto.
@@ -181,7 +184,7 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxos 4, 5, 6, 14, 16.
 - **Módulo responsável:** `MODULES.md` módulo 13 (Orquestração de IA).
 - **Risco relacionado:** `RISKS.md` R-07, R-30.
-- **Dia previsto:** Fase 2, contínuo.
+- **Dia previsto:** Dia 8, contínuo a partir daí.
 - **Critério futuro de aceite:** nenhuma publicação/envio/exclusão
   ocorre sem evento de aprovação humana prévio (teste por módulo).
 - **Situação atual:** Não implementado.
@@ -192,7 +195,7 @@
 - **Fluxo relacionado:** não aplicável a um fluxo operacional específico.
 - **Módulo responsável:** `MODULES.md` módulo 19 (Capacidade e custos).
 - **Risco relacionado:** `RISKS.md` R-25.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 19.
 - **Critério futuro de aceite:** alerta disparado nos limiares de 50/80/
   100% de um teto configurável, conforme `OPEN_QUESTIONS.md` Q-AI-02/
   Q-AI-03.
@@ -204,7 +207,7 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxo 4.
 - **Módulo responsável:** `MODULES.md` módulo 14 (Conteúdo e criativos).
 - **Risco relacionado:** `RISKS.md` R-30.
-- **Dia previsto:** Fase 2.
+- **Dia previsto:** Dia 18.
 - **Critério futuro de aceite:** conteúdo só avança para uso em campanha
   após aprovação interna (gestor) e externa (cliente/decisor), conforme
   `OPEN_QUESTIONS.md` Q-CNT-01.
@@ -217,7 +220,7 @@
 - **Módulo responsável:** `MODULES.md` módulo 12 (Memória e conhecimento
   do projeto).
 - **Risco relacionado:** `RISKS.md` R-26.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 19.
 - **Critério futuro de aceite:** exclusão bloqueada sem evento de
   aprovação administrativa (`OPEN_QUESTIONS.md` Q-MEM-03).
 - **Situação atual:** Não implementado.
@@ -228,7 +231,7 @@
 - **Fluxo relacionado:** `FLOWS.md` fluxos 18 e 19.
 - **Módulo responsável:** `MODULES.md` módulo 12.
 - **Risco relacionado:** `RISKS.md` R-27.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 19.
 - **Critério futuro de aceite:** métricas normalizadas, onboarding,
   decisões, aprovações e auditoria presentes após qualquer consolidação.
 - **Situação atual:** Não implementado.
@@ -253,7 +256,8 @@
   transição de estado crítica.
 - **Módulo responsável:** `MODULES.md` módulo 20.
 - **Risco relacionado:** `RISKS.md` R-03, R-32.
-- **Dia previsto:** Dia 2, expandindo por fase.
+- **Dia previsto:** Dia 2, expandindo nos dias seguintes conforme cada
+  módulo é implementado; validação final Dia 20.
 - **Critério futuro de aceite:** toda ação sensível listada em
   `DOMAIN.md` seção 5.10 gera evento de auditoria imutável.
 - **Situação atual:** Não implementado.
@@ -265,7 +269,7 @@
 - **Fluxo relacionado:** não aplicável a um fluxo operacional específico.
 - **Módulo responsável:** `MODULES.md` módulo 19.
 - **Risco relacionado:** `RISKS.md` R-29.
-- **Dia previsto:** Fase 3.
+- **Dia previsto:** Dia 19.
 - **Critério futuro de aceite:** sinalização automática quando a
   carteira de um gestor ultrapassa o teto seguro (15–18 sem editor, 20–25
   com editor).
@@ -279,8 +283,9 @@
   arquitetural.
 - **Módulo responsável:** `MODULES.md` módulos 8, 9 e 10.
 - **Risco relacionado:** `RISKS.md` R-35.
-- **Dia previsto:** Fase 2 (Trello/Google); pós-MVP (Cremona, ver
-  `SCOPE.md`).
+- **Dia previsto:** Dia 6 (Trello), Dia 7 (Google), Dia 5 (Cremona —
+  incluído no MVP na Sessão 3, ver `DECISIONS.md` e `docs/SCOPE.md`);
+  validação final Dia 20.
 - **Critério futuro de aceite:** qualquer conflito entre AV e sistema
   externo é resolvido a favor da AV, com teste de reconciliação.
 - **Situação atual:** Não implementado.
@@ -292,7 +297,7 @@
   transversal de integração.
 - **Módulo responsável:** `MODULES.md` módulos 8, 9, 10.
 - **Risco relacionado:** `RISKS.md` R-11, R-13.
-- **Dia previsto:** Fase 2.
+- **Dia previsto:** Dia 6.
 - **Critério futuro de aceite:** reenvio do mesmo webhook não duplica
   efeito (teste automatizado, ver `TESTING.md`).
 - **Situação atual:** Não implementado.

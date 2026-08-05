@@ -22,7 +22,8 @@
 - **Contingência:** revogação imediata de sessão e auditoria do acesso
   indevido já ocorrido.
 - **Responsável:** Engenharia (Dia 2), Proprietário (política).
-- **Dia em que será tratado:** Dia 2 (fundamentos) e Fase 1 (aplicação).
+- **Dia em que será tratado:** Dia 2 (fundamentos) e Dia 3 (aplicação, com
+  autenticação e papéis).
 - **Evidência de resolução:** teste automatizado de acesso negado
   entre carteiras distintas.
 - **Status:** Identificado.
@@ -42,7 +43,7 @@
 - **Contingência:** auditoria do acesso indevido; comunicação ao usuário
   afetado conforme política de privacidade.
 - **Responsável:** Engenharia (Dia 2), Proprietário (política).
-- **Dia em que será tratado:** Dia 2 e Fase 1.
+- **Dia em que será tratado:** Dia 2 e Dia 3.
 - **Evidência de resolução:** teste de acesso negado a conversas de
   terceiros.
 - **Status:** Identificado.
@@ -62,7 +63,7 @@
 - **Contingência:** revisão periódica da trilha de auditoria pelo
   Proprietário.
 - **Responsável:** Proprietário; Engenharia (implementação da auditoria).
-- **Dia em que será tratado:** Dia 2 (fundamentos) e Fase 1.
+- **Dia em que será tratado:** Dia 2 (fundamentos) e Dia 3.
 - **Evidência de resolução:** 100% das ações administrativas sensíveis
   com evento de auditoria correspondente.
 - **Status:** Identificado.
@@ -83,7 +84,7 @@
 - **Contingência:** reversão imediata de qualquer integração que viole o
   limite, mediante identificação.
 - **Responsável:** Proprietário (política); Engenharia (implementação).
-- **Dia em que será tratado:** Fase 1 (definição de escopo de dados) em
+- **Dia em que será tratado:** Dia 3 (definição de escopo de dados) em
   diante.
 - **Evidência de resolução:** nenhuma integração implementada acessa
   contas pessoais externas.
@@ -125,8 +126,8 @@
   segredo); uso de variáveis de ambiente e rotação de credenciais.
 - **Contingência:** revogação imediata da credencial vazada e rotação.
 - **Responsável:** Engenharia (todas as sessões que tocarem integrações).
-- **Dia em que será tratado:** Contínuo, a partir da Fase 2 (primeiras
-  integrações reais).
+- **Dia em que será tratado:** Contínuo, a partir do Dia 7 (primeiras
+  integrações reais: Google Drive/Forms).
 - **Evidência de resolução:** varredura de segredos limpa em cada sessão
   (já parte da rotina desde a Sessão 1).
 - **Status:** Identificado (mitigação processual já ativa).
@@ -147,7 +148,7 @@
 - **Contingência:** revisão manual do incidente; ajuste do isolamento de
   prompt.
 - **Responsável:** Engenharia (módulo Orquestração de IA).
-- **Dia em que será tratado:** Fase 2 (quando a camada de IA for
+- **Dia em que será tratado:** Dia 8 (quando a camada de IA for
   implementada).
 - **Evidência de resolução:** teste automatizado com conteúdo malicioso
   simulado não alterando o comportamento do sistema.
@@ -169,7 +170,7 @@
 - **Contingência:** correção manual antes do envio; ajuste de prompt/
   formato de saída.
 - **Responsável:** Engenharia (Orquestração de IA); Gestor (revisão).
-- **Dia em que será tratado:** Fase 3 (relatórios).
+- **Dia em que será tratado:** Dia 16 (relatórios).
 - **Evidência de resolução:** taxa de correção humana monitorada; nenhum
   relatório enviado sem revisão.
 - **Status:** Identificado.
@@ -187,7 +188,7 @@
   métricas) e módulo de interpretação (Relatórios e estratégia).
 - **Contingência:** correção manual; auditoria da origem do número.
 - **Responsável:** Engenharia (arquitetura de dados/relatórios).
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 16.
 - **Evidência de resolução:** todo número em relatório rastreável até a
   métrica normalizada correspondente.
 - **Status:** Identificado.
@@ -206,7 +207,7 @@
   normalizada/evento de origem.
 - **Contingência:** remoção do número até que a origem seja restabelecida.
 - **Responsável:** Engenharia (Relatórios e estratégia).
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 16.
 - **Evidência de resolução:** auditoria de amostragem sem números órfãos.
 - **Status:** Identificado.
 
@@ -223,7 +224,7 @@
   integrações de projeção (ver `TESTING.md`, seção Idempotência).
 - **Contingência:** rotina de deduplicação manual/assistida.
 - **Responsável:** Engenharia (módulos Trello, Google Workspace).
-- **Dia em que será tratado:** Fase 2.
+- **Dia em que será tratado:** Dia 6.
 - **Evidência de resolução:** teste de idempotência (mesmo evento
   processado duas vezes não duplica saída).
 - **Status:** Identificado.
@@ -242,8 +243,8 @@
   duráveis, com retomada por etapa.
 - **Contingência:** reprocessamento manual da etapa pendente.
 - **Responsável:** Engenharia.
-- **Dia em que será tratado:** Fase 2–3 (quando workflows duráveis forem
-  implementados).
+- **Dia em que será tratado:** Dia 11 (workflow de onboarding) em diante,
+  conforme cada processo passar a usar workflows duráveis.
 - **Evidência de resolução:** teste de falha simulada no meio do
   workflow com retomada correta.
 - **Status:** Identificado.
@@ -263,7 +264,7 @@
 - **Contingência:** reconciliação periódica entre estado da AV e sistema
   externo.
 - **Responsável:** Engenharia (módulos de integração).
-- **Dia em que será tratado:** Fase 2.
+- **Dia em que será tratado:** Dia 6.
 - **Evidência de resolução:** teste com webhook duplicado/fora de ordem
   não corrompendo o estado.
 - **Status:** Identificado.
@@ -282,7 +283,7 @@
 - **Contingência:** degradação graciosa (AV continua fonte da verdade
   mesmo com projeção atrasada).
 - **Responsável:** Engenharia (módulos Trello, Google Workspace).
-- **Dia em que será tratado:** Fase 2.
+- **Dia em que será tratado:** Dia 6.
 - **Evidência de resolução:** alerta funcional antes do limite ser
   atingido, em ambiente de teste.
 - **Status:** Identificado.
@@ -302,7 +303,7 @@
 - **Contingência:** ajuste do parser assim que o novo formato for
   identificado.
 - **Responsável:** Engenharia (Importação de métricas do Meta Ads).
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 15.
 - **Evidência de resolução:** importação resiliente a variações menores
   de coluna, com erro explícito para variações maiores.
 - **Status:** Identificado.
@@ -320,7 +321,7 @@
 - **Contingência:** escalonamento ao Proprietário se recorrente por mais
   de uma semana.
 - **Responsável:** Gestor; Proprietário (escalonamento).
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 15.
 - **Evidência de resolução:** pendência gerada automaticamente em 100%
   dos casos de ausência.
 - **Status:** Identificado.
@@ -340,7 +341,7 @@
 - **Contingência:** gestor registra resumo manual da reunião.
 - **Responsável:** Engenharia (módulo Reuniões e transcrições); Gestor
   (fallback manual).
-- **Dia em que será tratado:** Fase 2–3.
+- **Dia em que será tratado:** Dia 10.
 - **Evidência de resolução:** taxa de transcrição bem-sucedida monitorada.
 - **Status:** Identificado.
 
@@ -358,7 +359,8 @@
 - **Contingência:** intervenção do Proprietário em relacionamentos de
   risco elevado.
 - **Responsável:** Gestor; Proprietário (escalonamento).
-- **Dia em que será tratado:** Fase 3, junto com o módulo de risco.
+- **Dia em que será tratado:** Dia 19, junto com o módulo de risco (Rosa,
+  capacidade e memória longa).
 - **Evidência de resolução:** processo de escalonamento documentado e
   testado com caso simulado.
 - **Status:** Identificado.
@@ -377,7 +379,7 @@
   estratégia no relatório semanal/mensal.
 - **Contingência:** plano de ação de recuperação definido com o cliente.
 - **Responsável:** Gestor; Proprietário (acompanhamento de risco).
-- **Dia em que será tratado:** Fase 3 (módulo de risco).
+- **Dia em que será tratado:** Dia 19 (módulo de risco).
 - **Evidência de resolução:** alerta funcional disparado em cenário de
   teste equivalente.
 - **Status:** Identificado.
@@ -395,7 +397,7 @@
   (antes dos 60 dias completos, quando possível).
 - **Contingência:** escalonamento para revisão do playbook/estratégia.
 - **Responsável:** Gestor; Proprietário.
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 19.
 - **Evidência de resolução:** alerta de tendência testado com série de
   dados simulada.
 - **Status:** Identificado.
@@ -413,7 +415,7 @@
   gerada pela IA e revisada pelo gestor.
 - **Contingência:** ajuste de segmentação/criativo/orçamento pelo gestor.
 - **Responsável:** Gestor.
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 16.
 - **Evidência de resolução:** critério de "abaixo do esperado" formalizado
   e testável.
 - **Status:** Identificado — depende de Q-CMP-03.
@@ -433,7 +435,7 @@
 - **Contingência:** descarte do conteúdo gerado prematuramente e nova
   geração após requisitos completos.
 - **Responsável:** Engenharia (módulo Conteúdo e criativos).
-- **Dia em que será tratado:** Fase 2.
+- **Dia em que será tratado:** Dia 12.
 - **Evidência de resolução:** teste automatizado impedindo disparo sem
   os dois requisitos.
 - **Status:** Identificado.
@@ -452,7 +454,7 @@
   (invariante, ver `DOMAIN.md` seção 8); lembrete automático.
 - **Contingência:** cobrança direta do gestor pelo Proprietário/Rosa.
 - **Responsável:** Gestor; Engenharia (invariante e lembrete).
-- **Dia em que será tratado:** Fase 2.
+- **Dia em que será tratado:** Dia 13.
 - **Evidência de resolução:** nenhum onboarding concluído sem declaração
   registrada, em teste automatizado.
 - **Status:** Identificado.
@@ -462,19 +464,25 @@
 - **Categoria:** Técnico
 - **Descrição:** prazos calculados incorretamente por não considerar
   feriados/fuso horário corretamente.
-- **Causa:** lista de feriados considerados não está definida (ver
-  `OPEN_QUESTIONS.md` Q-OPS-02); fuso horário de referência não
-  formalizado.
+- **Causa:** lista de feriados considerados ainda não está definida (ver
+  `OPEN_QUESTIONS.md` Q-OPS-02, não bloqueadora do Dia 2); o fuso horário
+  de referência já foi decidido (`America/Maceio`, ver `DECISIONS.md`),
+  restando o risco de implementação incorreta (uso do fuso do servidor em
+  vez do fuso oficial).
 - **Gatilho observável:** prazo apresentado ao gestor divergindo do
-  calendário real.
+  calendário real; cálculo de data usando fuso do computador/servidor em
+  vez de `America/Maceio`.
 - **Probabilidade:** Média · **Impacto:** Médio · **Severidade:** Média
-- **Mitigação:** definir fuso de referência (America/Sao_Paulo, hipótese)
-  e fonte de feriados antes de implementar o módulo de Tarefas.
+- **Mitigação:** usar sempre `America/Maceio` para exibição/regras
+  operacionais e UTC para persistência (decisão confirmada); nenhum
+  cálculo de data pode depender do fuso local da máquina que executa o
+  código; definir fonte de feriados antes de implementar o módulo de
+  Tarefas (Dias 11, 13 e 14).
 - **Contingência:** correção manual do prazo pelo gestor até o cálculo
   ser corrigido.
 - **Responsável:** Engenharia (módulo Tarefas, prazos e recorrências).
-- **Dia em que será tratado:** Fase 1–2 (antes de qualquer cálculo de
-  prazo entrar em produção).
+- **Dia em que será tratado:** Dia 6 (antes de qualquer cálculo de prazo
+  entrar em produção), com uso pleno nos Dias 11, 13 e 14.
 - **Evidência de resolução:** teste automatizado cobrindo feriado e
   virada de fuso.
 - **Status:** Identificado — depende de Q-OPS-02.
@@ -495,7 +503,7 @@
   orçamento pelo Proprietário.
 - **Responsável:** Proprietário (definição de teto); Engenharia
   (implementação do controle).
-- **Dia em que será tratado:** Fase 3.
+- **Dia em que será tratado:** Dia 19.
 - **Evidência de resolução:** alerta funcional testado nos três limiares.
 - **Status:** Identificado — depende de Q-AI-01/Q-AI-02.
 
@@ -516,7 +524,7 @@
   R-32).
 - **Responsável:** Proprietário (aprovação); Engenharia (bloqueio técnico
   de exclusão sem aprovação).
-- **Dia em que será tratado:** Fase 3 (módulo Memória e conhecimento).
+- **Dia em que será tratado:** Dia 19 (módulo Memória e conhecimento).
 - **Evidência de resolução:** teste automatizado bloqueando exclusão sem
   aprovação.
 - **Status:** Identificado.
@@ -539,7 +547,7 @@
 - **Contingência:** reprocessamento da consolidação a partir dos dados
   brutos ainda preservados.
 - **Responsável:** Engenharia (módulo Memória e conhecimento).
-- **Dia em que será tratado:** Fase 3, revisado continuamente conforme
+- **Dia em que será tratado:** Dia 19, revisado continuamente conforme
   volume de dados cresce.
 - **Evidência de resolução:** checklist de itens obrigatórios presente em
   toda consolidação gerada.
@@ -560,7 +568,7 @@
 - **Contingência:** reatribuição temporária de carteira via módulo
   Carteira/atribuição/transferência.
 - **Responsável:** Proprietário.
-- **Dia em que será tratado:** Mitigação estrutural desde a Fase 1 (a
+- **Dia em que será tratado:** Mitigação estrutural desde o Dia 5 (a
   própria existência da memória centralizada já mitiga parte do risco).
 - **Evidência de resolução:** teste de continuidade — outro gestor
   consegue assumir um projeto usando apenas a memória da AV.
@@ -582,7 +590,7 @@
 - **Contingência:** priorização da introdução do papel Editor (ver
   `SCOPE.md`, pós-MVP) antes de expandir carteira além de 18 por gestor.
 - **Responsável:** Proprietário (decisão de priorizar Editor).
-- **Dia em que será tratado:** Fase 3 (cálculo) e decisão de produto
+- **Dia em que será tratado:** Dia 19 (cálculo) e decisão de produto
   pós-MVP (introdução do Editor).
 - **Evidência de resolução:** nenhum gestor sem editor com carteira acima
   de 18 sem alerta ativo.
@@ -604,7 +612,7 @@
 - **Contingência:** reversão/correção do artefato publicado sem
   aprovação; revisão do controle que falhou.
 - **Responsável:** Engenharia (todos os módulos aplicáveis).
-- **Dia em que será tratado:** Contínuo, a partir da Fase 2.
+- **Dia em que será tratado:** Contínuo, a partir do Dia 8.
 - **Evidência de resolução:** teste automatizado por módulo garantindo
   bloqueio sem aprovação.
 - **Status:** Identificado.
@@ -713,7 +721,7 @@
 - **Contingência:** job de reconciliação manual/assistido quando a
   divergência for detectada.
 - **Responsável:** Engenharia (módulos de integração).
-- **Dia em que será tratado:** Fase 2 (quando as integrações de projeção
+- **Dia em que será tratado:** Dia 6 (quando as integrações de projeção
   existirem).
 - **Evidência de resolução:** teste de reconciliação corrigindo
   divergência simulada.
