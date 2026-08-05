@@ -1,5 +1,9 @@
 # ARCHITECTURE.md — AV da QCM
 
+> O domínio de negócio que esta arquitetura serve está formalizado em
+> [`docs/DOMAIN.md`](./docs/DOMAIN.md); o mapa de módulos, em
+> [`docs/MODULES.md`](./docs/MODULES.md).
+
 ## Visão geral
 
 A AV da QCM é um **monólito modular** construído com **Next.js (App
@@ -39,20 +43,29 @@ flowchart LR
 
 ## Camadas e limites
 
-- **Frontend (`src/app`, `src/components`)**: páginas, layouts e
-  componentes de interface. Fala português para o usuário final. Não contém
-  regra de negócio — apenas apresentação e composição.
-- **Domínio/servidor (`src/server`, `src/lib`)**: lógica que roda no
-  servidor (rotas de API, regras de negócio, funções puras reutilizáveis).
-  `src/lib` guarda utilitários genéricos e sem estado; `src/server` guarda
-  lógica específica de domínio server-side.
+Quatro camadas conceituais, hoje mapeadas dentro de um único monólito
+Next.js (nenhuma delas vira serviço separado sem decisão registrada em
+`DECISIONS.md`):
+
+- **Interface (`src/app`, `src/components`)**: páginas, layouts e
+  componentes. Fala português para o usuário final. Não contém regra de
+  negócio — apenas apresentação e composição. Consome o domínio, nunca o
+  contrário.
+- **Domínio (`src/server`, futuramente organizado por módulo de
+  `MODULES.md`)**: regras de negócio, invariantes e transições de estado
+  descritas em `DOMAIN.md`. Não sabe renderizar nada nem como uma
+  integração externa específica funciona.
+- **Aplicação (`src/lib`, orquestração dentro de `src/server`)**:
+  coordena casos de uso — chama domínio, integrações e persistência na
+  ordem certa. `src/lib` guarda utilitários genéricos e sem estado.
+- **Infraestrutura/integrações (futuro, ex.: `src/server/integrations/*`)**:
+  Supabase, provedores de IA, Trello, Google, Cremona, Meta Ads. Cada
+  integração é isolada atrás de uma interface própria, para que o domínio
+  nunca dependa diretamente de uma API externa.
 - **Configuração (`src/config`)**: constantes e configuração pública da
-  aplicação (nome, descrição, identificadores de serviço). Nunca contém
-  segredos.
-- **Tipos (`src/types`)**: contratos de dados compartilhados entre camadas.
-- **Integrações (futuro)**: quando implementadas, viverão isoladas em
-  módulos próprios (ex.: `src/server/integrations/*`), nunca misturadas
-  diretamente com componentes de interface.
+  aplicação. Nunca contém segredos.
+- **Tipos (`src/types`)**: contratos de dados compartilhados entre
+  camadas.
 
 ## Next.js e Vercel
 
@@ -83,14 +96,17 @@ existe nesta sessão.
 
 ## Integrações planejadas
 
-| Sistema      | Papel na arquitetura                                     |
-| ------------ | -------------------------------------------------------- |
-| Google Drive | Armazenamento operacional dos arquivos dos clientes      |
-| Trello       | Projeção operacional de tarefas (não é fonte da verdade) |
-| Google Forms | Captura de dados de onboarding                           |
-| Google Meet  | Reuniões e transcrições                                  |
-| Cremona      | Sistema conectado (detalhes a definir em sessão própria) |
-| Meta Ads     | Planilhas exportadas, importadas para métricas na AV     |
+| Sistema      | Papel na arquitetura                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| Google Drive | Armazenamento operacional dos arquivos dos clientes                                                       |
+| Trello       | Projeção operacional de tarefas (não é fonte da verdade)                                                  |
+| Google Forms | Captura de dados de onboarding                                                                            |
+| Google Meet  | Reuniões e transcrições                                                                                   |
+| Cremona      | Entrada de leads selecionados (fora do MVP — ver `docs/SCOPE.md`)                                         |
+| Meta Ads     | Planilhas exportadas, importadas para métricas na AV; protocolo conceitual em `docs/DOMAIN.md` seção 5.11 |
+
+Detalhamento de responsabilidade por integração (entradas, saídas, falhas
+esperadas) vive em `docs/MODULES.md`, módulos 8 a 10 e 16.
 
 ## AV como fonte central da verdade
 

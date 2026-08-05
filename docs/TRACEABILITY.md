@@ -1,0 +1,298 @@
+# TRACEABILITY.md — Rastreabilidade de requisitos
+
+> Cobre requisitos que mudam comportamento, segurança, prazo, custo ou
+> aprovação — não é uma transcrição frase-a-frase de `DOMAIN.md`. Cada
+> requisito aponta para regra, fluxo, módulo, risco (quando houver) e
+> situação atual.
+
+---
+
+### REQ-ADM-01 — Rosa com acesso administrativo auditado
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.10 (transversal) e seção 3
+  (Proprietário).
+- **Fluxo relacionado:** `FLOWS.md` fluxo 17 (transferência de projeto).
+- **Módulo responsável:** `MODULES.md` módulo 3 (Administração da Rosa).
+- **Risco relacionado:** `RISKS.md` R-02, R-03.
+- **Dia previsto:** Dia 2 (fundamentos) e Fase 1.
+- **Critério futuro de aceite:** toda visualização de conversa por Rosa
+  gera evento de auditoria consultável.
+- **Situação atual:** Não implementado — documentado nesta sessão.
+
+### REQ-ADM-02 — Transferência de projeto restrita e auditada
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.1 (código de projeto
+  imutável na transferência).
+- **Fluxo relacionado:** `FLOWS.md` fluxo 17.
+- **Módulo responsável:** `MODULES.md` módulo 5 (Carteira, atribuição e
+  transferência) e módulo 3.
+- **Risco relacionado:** `RISKS.md` R-01.
+- **Dia previsto:** Fase 1.
+- **Critério futuro de aceite:** apenas Proprietário/Rosa consegue
+  transferir projeto; código do projeto permanece inalterado.
+- **Situação atual:** Não implementado.
+
+### REQ-USR-01 — Código de gestor único, imutável, 3 algarismos
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.1.
+- **Fluxo relacionado:** não aplicável a um fluxo específico — regra de
+  cadastro.
+- **Módulo responsável:** `MODULES.md` módulo 1 (Identidade e acesso).
+- **Risco relacionado:** nenhum risco dedicado; ver invariantes
+  `DOMAIN.md` seção 8.
+- **Dia previsto:** Dia 2.
+- **Critério futuro de aceite:** tentativa de duplicar ou alterar código
+  de gestor existente é rejeitada.
+- **Situação atual:** Depende de `OPEN_QUESTIONS.md` Q-ID-01/Q-ID-02.
+
+### REQ-USR-02 — Assistente virtual nomeável por cada funcionário
+
+- **Regra de negócio:** `DOMAIN.md` glossário ("Assistente virtual").
+- **Fluxo relacionado:** não aplicável.
+- **Módulo responsável:** `MODULES.md` módulo 2 (Usuários e assistentes
+  virtuais).
+- **Risco relacionado:** nenhum.
+- **Dia previsto:** Fase 1.
+- **Critério futuro de aceite:** funcionário consegue definir/alterar o
+  nome de sua assistente.
+- **Situação atual:** Não implementado.
+
+### REQ-PRJ-01 — Código de projeto único, imutável, 5 algarismos
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.1.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 1 (contrato assinado até
+  preparação do onboarding).
+- **Módulo responsável:** `MODULES.md` módulo 4 (Clientes e projetos).
+- **Risco relacionado:** invariantes `DOMAIN.md` seção 8.
+- **Dia previsto:** Dia 2.
+- **Critério futuro de aceite:** código permanece idêntico após qualquer
+  transferência (REQ-ADM-02).
+- **Situação atual:** Depende de `OPEN_QUESTIONS.md` Q-ID-03.
+
+### REQ-PRJ-02 — Identificação visual padrão do projeto
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.1.
+- **Fluxo relacionado:** não aplicável — regra de apresentação.
+- **Módulo responsável:** `MODULES.md` módulo 4.
+- **Risco relacionado:** nenhum.
+- **Dia previsto:** Fase 1.
+- **Critério futuro de aceite:** toda tela/relatório que exibe um projeto
+  usa o padrão `Empresa — Decisor — Código`.
+- **Situação atual:** Não implementado.
+
+### REQ-ONB-01 — Onboarding não conclui sem declaração de lançamento
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.2 e invariantes seção 8.
+- **Fluxo relacionado:** `FLOWS.md` fluxos 5, 6 e 7.
+- **Módulo responsável:** `MODULES.md` módulo 6 (Onboarding) e módulo 15
+  (Campanhas e protocolo QCM).
+- **Risco relacionado:** `RISKS.md` R-23.
+- **Dia previsto:** Fase 2.
+- **Critério futuro de aceite:** tentativa de concluir onboarding sem
+  declaração é bloqueada (teste automatizado).
+- **Situação atual:** Não implementado.
+
+### REQ-ONB-02 — Gatilho de produção inicial por condição dupla
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.2.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 3.
+- **Módulo responsável:** `MODULES.md` módulo 6 e módulo 14 (Conteúdo e
+  criativos).
+- **Risco relacionado:** `RISKS.md` R-22.
+- **Dia previsto:** Fase 2.
+- **Critério futuro de aceite:** geração só dispara com os dois
+  requisitos satisfeitos, conforme `OPEN_QUESTIONS.md` Q-ONB-01/Q-ONB-02.
+- **Situação atual:** Não implementado.
+
+### REQ-OPS-01 — Mensagem diária: geração automática, envio manual
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.4.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 8.
+- **Módulo responsável:** `MODULES.md` módulo 18 (Notificações).
+- **Risco relacionado:** nenhum risco dedicado; ver `OPEN_QUESTIONS.md`
+  Q-OPS-03 (registro do envio).
+- **Dia previsto:** Fase 2.
+- **Critério futuro de aceite:** nenhuma mensagem é enviada
+  automaticamente ao cliente sem ação manual do gestor.
+- **Situação atual:** Não implementado.
+
+### REQ-OPS-02 — Cálculo determinístico de métricas, IA apenas interpreta
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.5.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 11.
+- **Módulo responsável:** `MODULES.md` módulo 16 (Importação de métricas)
+  e módulo 17 (Relatórios e estratégia).
+- **Risco relacionado:** `RISKS.md` R-08, R-09, R-10.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** todo número em relatório é rastreável
+  até a métrica normalizada de origem (sem recomputação pela IA).
+- **Situação atual:** Não implementado.
+
+### REQ-MTG-01 — Contato semanal oficial exige Google Meet
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.6.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 12.
+- **Módulo responsável:** `MODULES.md` módulo 11 (Reuniões e
+  transcrições).
+- **Risco relacionado:** nenhum risco dedicado; ver `OPEN_QUESTIONS.md`
+  Q-MTG-01.
+- **Dia previsto:** Fase 2–3.
+- **Critério futuro de aceite:** mensagens/áudios/reuniões não realizadas
+  nunca contam como contato oficial em nenhum relatório.
+- **Situação atual:** Não implementado.
+
+### REQ-MET-01 — Planilha semanal obrigatória com pendência automática
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.5.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 10.
+- **Módulo responsável:** `MODULES.md` módulo 16.
+- **Risco relacionado:** `RISKS.md` R-15, R-16.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** ausência da planilha até o horário
+  limite (`OPEN_QUESTIONS.md` Q-OPS-01) gera pendência automaticamente.
+- **Situação atual:** Não implementado.
+
+### REQ-RPT-01 — Relatório mensal até o dia 7, sempre revisado
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.7.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 15.
+- **Módulo responsável:** `MODULES.md` módulo 17.
+- **Risco relacionado:** `RISKS.md` R-08, R-10.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** nenhum relatório mensal é enviado sem
+  evento de aprovação do gestor.
+- **Situação atual:** Não implementado.
+
+### REQ-RPT-02 — Avaliação parcial obrigatória nos primeiros 90 dias
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.7.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 13.
+- **Módulo responsável:** `MODULES.md` módulo 17.
+- **Risco relacionado:** nenhum risco dedicado.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** ciclo de produção do mês seguinte é
+  bloqueado sem avaliação parcial revisada, apenas nos primeiros 90 dias
+  do projeto.
+- **Situação atual:** Não implementado.
+
+### REQ-AI-01 — Nenhuma ação sensível sem aprovação humana
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.10 (transversal).
+- **Fluxo relacionado:** `FLOWS.md` fluxos 4, 5, 6, 14, 16.
+- **Módulo responsável:** `MODULES.md` módulo 13 (Orquestração de IA).
+- **Risco relacionado:** `RISKS.md` R-07, R-30.
+- **Dia previsto:** Fase 2, contínuo.
+- **Critério futuro de aceite:** nenhuma publicação/envio/exclusão
+  ocorre sem evento de aprovação humana prévio (teste por módulo).
+- **Situação atual:** Não implementado.
+
+### REQ-AI-02 — Rastreamento de custo de IA com alertas por limiar
+
+- **Regra de negócio:** `DOMAIN.md` glossário ("Custo de IA").
+- **Fluxo relacionado:** não aplicável a um fluxo operacional específico.
+- **Módulo responsável:** `MODULES.md` módulo 19 (Capacidade e custos).
+- **Risco relacionado:** `RISKS.md` R-25.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** alerta disparado nos limiares de 50/80/
+  100% de um teto configurável, conforme `OPEN_QUESTIONS.md` Q-AI-02/
+  Q-AI-03.
+- **Situação atual:** Não implementado.
+
+### REQ-CNT-01 — Aprovação dupla de conteúdo (interna e externa)
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.10.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 4.
+- **Módulo responsável:** `MODULES.md` módulo 14 (Conteúdo e criativos).
+- **Risco relacionado:** `RISKS.md` R-30.
+- **Dia previsto:** Fase 2.
+- **Critério futuro de aceite:** conteúdo só avança para uso em campanha
+  após aprovação interna (gestor) e externa (cliente/decisor), conforme
+  `OPEN_QUESTIONS.md` Q-CNT-01.
+- **Situação atual:** Não implementado.
+
+### REQ-MEM-01 — Nenhuma exclusão material de memória sem aprovação
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.9.
+- **Fluxo relacionado:** `FLOWS.md` fluxos 18 e 19.
+- **Módulo responsável:** `MODULES.md` módulo 12 (Memória e conhecimento
+  do projeto).
+- **Risco relacionado:** `RISKS.md` R-26.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** exclusão bloqueada sem evento de
+  aprovação administrativa (`OPEN_QUESTIONS.md` Q-MEM-03).
+- **Situação atual:** Não implementado.
+
+### REQ-MEM-02 — Consolidações preservam dados críticos
+
+- **Regra de negócio:** `DOMAIN.md` seção 5.9.
+- **Fluxo relacionado:** `FLOWS.md` fluxos 18 e 19.
+- **Módulo responsável:** `MODULES.md` módulo 12.
+- **Risco relacionado:** `RISKS.md` R-27.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** métricas normalizadas, onboarding,
+  decisões, aprovações e auditoria presentes após qualquer consolidação.
+- **Situação atual:** Não implementado.
+
+### REQ-SEC-01 — Isolamento de acesso por carteira de gestor
+
+- **Regra de negócio:** `DOMAIN.md` invariantes, seção 8.
+- **Fluxo relacionado:** não aplicável a um fluxo operacional específico
+  — controle transversal.
+- **Módulo responsável:** `MODULES.md` módulo 20 (Auditoria, segurança e
+  privacidade).
+- **Risco relacionado:** `RISKS.md` R-01.
+- **Dia previsto:** Dia 2.
+- **Critério futuro de aceite:** teste automatizado de acesso negado
+  entre carteiras distintas (ver `RISKS.md` R-01).
+- **Situação atual:** Não implementado.
+
+### REQ-SEC-02 — Evento de auditoria para toda ação sensível
+
+- **Regra de negócio:** `DOMAIN.md` glossário ("Evento de auditoria").
+- **Fluxo relacionado:** todos os fluxos que envolvem aprovação ou
+  transição de estado crítica.
+- **Módulo responsável:** `MODULES.md` módulo 20.
+- **Risco relacionado:** `RISKS.md` R-03, R-32.
+- **Dia previsto:** Dia 2, expandindo por fase.
+- **Critério futuro de aceite:** toda ação sensível listada em
+  `DOMAIN.md` seção 5.10 gera evento de auditoria imutável.
+- **Situação atual:** Não implementado.
+
+### REQ-CAP-01 — Cálculo de capacidade segura por gestor
+
+- **Regra de negócio:** `DOMAIN.md` seção 4 (contexto do produto,
+  capacidade operacional).
+- **Fluxo relacionado:** não aplicável a um fluxo operacional específico.
+- **Módulo responsável:** `MODULES.md` módulo 19.
+- **Risco relacionado:** `RISKS.md` R-29.
+- **Dia previsto:** Fase 3.
+- **Critério futuro de aceite:** sinalização automática quando a
+  carteira de um gestor ultrapassa o teto seguro (15–18 sem editor, 20–25
+  com editor).
+- **Situação atual:** Não implementado.
+
+### REQ-INT-01 — Trello, Drive e Cremona como projeções, nunca fonte da verdade
+
+- **Regra de negócio:** `ARCHITECTURE.md` ("AV como fonte central da
+  verdade").
+- **Fluxo relacionado:** não aplicável a um único fluxo — princípio
+  arquitetural.
+- **Módulo responsável:** `MODULES.md` módulos 8, 9 e 10.
+- **Risco relacionado:** `RISKS.md` R-35.
+- **Dia previsto:** Fase 2 (Trello/Google); pós-MVP (Cremona, ver
+  `SCOPE.md`).
+- **Critério futuro de aceite:** qualquer conflito entre AV e sistema
+  externo é resolvido a favor da AV, com teste de reconciliação.
+- **Situação atual:** Não implementado.
+
+### REQ-INT-02 — Idempotência de webhooks e integrações
+
+- **Regra de negócio:** `TESTING.md` seção Idempotência.
+- **Fluxo relacionado:** não aplicável a um único fluxo — princípio
+  transversal de integração.
+- **Módulo responsável:** `MODULES.md` módulos 8, 9, 10.
+- **Risco relacionado:** `RISKS.md` R-11, R-13.
+- **Dia previsto:** Fase 2.
+- **Critério futuro de aceite:** reenvio do mesmo webhook não duplica
+  efeito (teste automatizado, ver `TESTING.md`).
+- **Situação atual:** Não implementado.

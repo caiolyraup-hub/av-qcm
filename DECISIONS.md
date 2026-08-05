@@ -110,3 +110,68 @@ Formato: Data · Contexto · Decisão · Consequência.
   foi instalada nesta sessão; apenas documentadas como planejadas.
 - **Consequência:** Nenhuma dependência ociosa no `package.json`; sessões
   futuras instalam apenas o que efetivamente for implementar.
+
+---
+
+## Sessão 2 — Domínio, fluxos, módulos, escopo e riscos
+
+Esta sessão é documental (não altera `src/`, `package.json` nem o
+lockfile). As entradas abaixo seguem a separação exigida entre decisão
+aceita, hipótese, recomendação e questão aberta — recomendações do agente
+não viram decisão apenas por estarem escritas aqui.
+
+### Decisões aceitas (escolhas de documentação/organização desta sessão)
+
+#### Convenção de fases em vez de dias exatos no MVP
+
+- **Data:** 2026-08-05
+- **Contexto:** `docs/MODULES.md` precisa indicar quando cada módulo é
+  implementado, mas não existe cronograma dia-a-dia do MVP de 21 dias
+  úteis ainda.
+- **Decisão:** Usar convenção de fases (Fundação, Domínio, Dia 2, Fase
+  1–4, Pós-MVP) em todos os documentos desta sessão, em vez de inventar
+  números de dia específicos.
+- **Consequência:** Tradução de fase → dia útil fica pendente como questão
+  aberta (`docs/OPEN_QUESTIONS.md` Q-SCP-01), a resolver antes da Fase 1.
+
+#### Esquema de identificadores de rastreabilidade
+
+- **Data:** 2026-08-05
+- **Contexto:** Riscos e requisitos precisam de IDs estáveis para serem
+  referenciados entre documentos sem ambiguidade.
+- **Decisão:** Riscos usam `R-01`…`R-35` na ordem em que aparecem no
+  domínio de negócio original; requisitos usam prefixos temáticos
+  (`REQ-ADM`, `REQ-USR`, `REQ-PRJ`, `REQ-ONB`, `REQ-OPS`, `REQ-MTG`,
+  `REQ-MET`, `REQ-RPT`, `REQ-AI`, `REQ-CNT`, `REQ-MEM`, `REQ-SEC`,
+  `REQ-CAP`, `REQ-INT`); questões abertas usam prefixos temáticos com
+  numeração própria (`Q-ID`, `Q-ORG`, `Q-ONB` etc.).
+- **Consequência:** Qualquer novo risco/requisito/questão em sessões
+  futuras deve seguir o mesmo esquema, para manter `docs/TRACEABILITY.md`
+  consistente.
+
+### Hipóteses assumidas nesta sessão (não são decisões, precisam de confirmação do Proprietário)
+
+- **Gestor e Operacional são o mesmo papel no MVP** (um único usuário
+  acumula as duas responsabilidades). Ver `docs/DOMAIN.md` seção 3.1 e
+  `docs/OPEN_QUESTIONS.md` Q-ORG-01.
+- **Fuso horário de referência `America/Sao_Paulo`** para cálculo de dias
+  úteis. Ver `docs/OPEN_QUESTIONS.md` Q-OPS-02.
+- **Ano civil** (não fiscal) como referência da consolidação anual. Ver
+  `docs/DOMAIN.md` seção 11.
+- **Entrada de leads via Cremona fica fora do MVP**, com o vendedor como
+  único ponto de entrada de cliente no MVP. Ver `docs/SCOPE.md` seção 2 e
+  `docs/OPEN_QUESTIONS.md` Q-INT-01.
+
+### Recomendações pendentes de decisão do Proprietário
+
+Todas as recomendações preliminares desta sessão (mecanismo de geração de
+código, teto de custo de IA, horário-limite de planilha, trava de 14 dias
+etc.) estão registradas com sua opção recomendada em
+[`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) — não são repetidas
+aqui para evitar que uma recomendação seja lida como decisão já tomada.
+
+### Questões abertas
+
+Ver lista completa e priorizada em
+[`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) (24 questões, IDs
+`Q-*`).

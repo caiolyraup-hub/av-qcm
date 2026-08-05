@@ -1,5 +1,12 @@
 # PRODUCT.md — AV da QCM
 
+> Esta é a visão consolidada de produto. O detalhamento completo do
+> domínio, personas, fluxos, módulos, escopo e riscos vive em
+> [`docs/DOMAIN.md`](./docs/DOMAIN.md), [`docs/MODULES.md`](./docs/MODULES.md),
+> [`docs/FLOWS.md`](./docs/FLOWS.md), [`docs/SCOPE.md`](./docs/SCOPE.md) e
+> [`docs/RISKS.md`](./docs/RISKS.md). Este documento não repete essas
+> regras — aponta para onde cada uma vive.
+
 ## Problema que o produto resolve
 
 A operação da QCM Digital hoje está espalhada entre várias ferramentas
@@ -15,22 +22,27 @@ substituídas abruptamente por ele.
 
 ## Usuários internos
 
-- A AV da QCM é de uso **exclusivo dos funcionários da QCM Digital**.
+- A AV da QCM é de uso **exclusivo dos funcionários da QCM Digital**:
+  proprietário, vendedores, gestores/operacionais e, futuramente, editores.
 - **Clientes da QCM não têm e não terão acesso à aplicação.**
 - Cada funcionário tem sua própria AV personalizável — uma instância de
   interface e permissões adequada ao seu papel na empresa.
+- Personas detalhadas (responsabilidades, limites, sobreposições) vivem em
+  [`docs/DOMAIN.md`](./docs/DOMAIN.md) seção 3.
 
 ## Rosa e os papéis organizacionais
 
 - **Rosa** é a AV proprietária de **Caio Lyra**, fundador e proprietário da
   organização, com código de gestor `001`.
-- Rosa tem acesso completo à organização: conversas corporativas de
-  funcionários, atribuições, transferências, custos, riscos e histórico
-  operacional.
+- Rosa tem acesso administrativo completo à organização: conversas
+  corporativas **realizadas dentro da AV**, atribuições, transferências,
+  custos, riscos e histórico operacional. Isso não inclui contas pessoais
+  externas dos funcionários — ver `docs/DOMAIN.md` seção 3 e
+  `docs/RISKS.md` R-04.
 - Gestores possuem código numérico único e imutável de **três algarismos**
-  (Caio é `001`). Outros papéis organizacionais (gestores adicionais,
-  colaboradores) serão definidos em sessões futuras, mas seguirão o mesmo
-  princípio de identificação estável.
+  (Caio é `001`). A capacidade segura de carteira por gestor é de
+  aproximadamente 15–18 clientes sem editor dedicado, ou 20–25 com editor
+  (ver `docs/RISKS.md` R-29).
 
 ## Princípios do produto
 
@@ -46,24 +58,18 @@ substituídas abruptamente por ele.
 5. **Crescimento incremental e reversível.** Cada sessão de desenvolvimento
    entrega uma fundação confiável antes de avançar para a próxima camada.
 
-## Módulos planejados (visão de produto, não escopo desta sessão)
+## Módulos planejados
 
-- Clientes e projetos
-- Onboarding
-- Tarefas e prazos
-- Integração com Trello
-- Integração com Google Drive
-- Integração com Google Forms
-- Integração com Google Meet e transcrições
-- Integração com Cremona
-- Importação de planilhas exportadas do Meta Ads
-- Roteiros
-- Imagens
-- Relatórios
-- Aprovações
-- Memória operacional
-- Custos de IA
-- Capacidade dos gestores
+Ver o mapa completo de 21 módulos, com finalidade, responsabilidades,
+dependências e fase prevista, em [`docs/MODULES.md`](./docs/MODULES.md).
+Resumo: identidade e acesso, usuários e assistentes virtuais,
+administração da Rosa, clientes e projetos, carteira/atribuição/
+transferência, onboarding, tarefas e recorrências, Trello, Google
+Workspace, Cremona, reuniões e transcrições, memória e conhecimento,
+orquestração de IA, conteúdo e criativos, campanhas e protocolo QCM,
+importação de métricas do Meta Ads, relatórios e estratégia,
+notificações, capacidade e custos, auditoria/segurança/privacidade e
+configurações operacionais.
 
 ## Identificadores de gestores e projetos
 
@@ -81,19 +87,22 @@ produto e, se vier a existir, será um produto separado.
 
 ## Escopo do MVP
 
-O MVP cobre a fundação técnica e, nas sessões seguintes, os módulos centrais
-de clientes, projetos, tarefas e onboarding, com o banco de dados da AV como
-fonte de verdade e autenticação real para os funcionários da QCM.
+O MVP tem referência de **21 dias úteis** e cobre identidade/acesso, Rosa
+administrativa, clientes/projetos, onboarding, chat com IA, geração de
+roteiros/imagens, campanhas (protocolo conceitual), relatórios, memória,
+capacidade/custos e auditoria — com o banco de dados da AV como fonte da
+verdade. Lista completa incluído/fora do MVP/pós-MVP em
+[`docs/SCOPE.md`](./docs/SCOPE.md).
 
-## Fora do MVP (nesta fase)
+Nesta sessão (Dia 1) nada do MVP foi implementado — apenas a fundação
+técnica (Sessão 1) e o domínio/escopo (Sessão 2, este conjunto de
+documentos) foram produzidos.
 
-- Autenticação e papéis reais (fundação apenas documentada, sem
-  implementação nesta sessão).
-- Qualquer integração externa (Supabase, OpenAI, Anthropic, Google, Trello,
-  Cremona, Meta Ads).
-- Rosa funcional (chat, IA, automações).
-- Geração de imagens.
-- Upload e processamento de planilhas.
-- Workflows recorrentes/duráveis.
-- Dashboard definitivo e sistema completo de design.
-- Deploy, CI/CD e qualquer portal voltado a clientes.
+## Fora do MVP
+
+Ver lista normativa completa em [`docs/SCOPE.md`](./docs/SCOPE.md). Em
+resumo: portal/login do cliente, app móvel, envio automático de mensagens,
+automação irrestrita do Meta Ads, edição automática de vídeo, substituição
+do Cremona, CRM comercial completo, acesso a contas pessoais externas dos
+funcionários, faturamento, microserviços e qualquer autonomia de IA para
+publicar/enviar/excluir sem aprovação humana.

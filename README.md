@@ -8,13 +8,14 @@ não têm acesso a esta aplicação. Veja o produto em detalhe em
 
 ## Estado atual do projeto
 
-**Dia 1, Sessão 1 — Fundação técnica e documental concluída.**
+**Dia 1, Sessão 2 — Domínio, fluxos, módulos, escopo e riscos concluídos.**
 
-Existe apenas a base técnica: projeto Next.js executável, página inicial,
-rota de verificação de saúde (`/api/health`), padrões de código e
-documentação inicial. Nenhuma autenticação, banco de dados ou integração
-externa foi implementada ainda. Veja o quadro completo em
-[`TASKS.md`](./TASKS.md).
+A fundação técnica (Sessão 1) está pronta: projeto Next.js executável,
+página inicial, rota de verificação de saúde (`/api/health`), padrões de
+código e documentação inicial. A Sessão 2 formalizou o domínio de negócio
+completo, sem implementar nenhuma funcionalidade nova — nenhuma
+autenticação, banco de dados ou integração externa foi implementada ainda.
+Veja o quadro completo em [`TASKS.md`](./TASKS.md).
 
 ## Requisitos locais
 
@@ -68,8 +69,8 @@ tests/            testes automatizados (Vitest)
 Não implementados nesta sessão (documentados, não construídos):
 autenticação, banco de dados, papéis e permissões reais, Rosa funcional,
 qualquer integração externa (Supabase, OpenAI, Anthropic, Google, Trello,
-Cremona, Meta Ads), deploy e CI/CD. Veja a lista completa em
-[`PRODUCT.md`](./PRODUCT.md#fora-do-mvp-nesta-fase) e em
+Cremona, Meta Ads), deploy e CI/CD. Veja a lista normativa completa em
+[`docs/SCOPE.md`](./docs/SCOPE.md) e o quadro de sessões em
 [`TASKS.md`](./TASKS.md).
 
 ## Referências
@@ -84,3 +85,19 @@ Cremona, Meta Ads), deploy e CI/CD. Veja a lista completa em
 - [`RUNBOOK.md`](./RUNBOOK.md) — operação local
 - [`PROMPT_LOG.md`](./PROMPT_LOG.md) — histórico de sessões de
   desenvolvimento
+
+### Domínio de negócio (`docs/`)
+
+- [`docs/DOMAIN.md`](./docs/DOMAIN.md) — glossário, personas, regras de
+  negócio, eventos, estados e invariantes
+- [`docs/MODULES.md`](./docs/MODULES.md) — mapa dos 21 módulos da
+  aplicação
+- [`docs/FLOWS.md`](./docs/FLOWS.md) — 20 fluxos operacionais ponta a
+  ponta, com diagramas
+- [`docs/SCOPE.md`](./docs/SCOPE.md) — escopo do MVP, fora do MVP e
+  evoluções futuras
+- [`docs/RISKS.md`](./docs/RISKS.md) — registro de riscos (R-01 a R-35)
+- [`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) — questões abertas
+  e ambiguidades
+- [`docs/TRACEABILITY.md`](./docs/TRACEABILITY.md) — rastreabilidade de
+  requisitos
