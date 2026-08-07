@@ -69,6 +69,35 @@
 - Total após esta sessão: 54 testes, todos ainda sem rede, banco ou
   navegador.
 
+## Testes de RLS e isolamento (Dia 2, Sessão 3)
+
+- `tests/rls.test.ts` (novo) lê
+  `supabase/migrations/*_rls_isolation.sql` como texto e verifica, por
+  tabela: que `row level security` está habilitada; que existe ao menos
+  uma `create policy`; que nenhuma política usa `using (true)` (exceto
+  em `roles`, excluída de propósito da checagem por ser catálogo
+  estático não sensível); que nenhuma política libera o papel `anon`;
+  que toda política é `to authenticated`. Também confirma que as oito
+  funções auxiliares existem e são `security definer` com `search_path`
+  fixo; que `audit_logs` não tem política de `update`/`delete` (e que
+  os triggers append-only da Sessão 1 continuam presentes); que
+  `project_assignments` não tem política de `delete`; que o acesso a
+  projeto é decidido por atribuição atual (`project_assignments.
+is_current`) ou papel administrativo, nunca por auto-declaração; e
+  que a coluna `auth_user_id`/`auth.uid()` existe como preparação para
+  o Supabase Auth do Dia 3, sem referenciar `auth.users` diretamente.
+- O mesmo arquivo confirma que `docs/RLS.md` existe, cobre os cinco
+  papéis do sistema, e que `docs/THREAT_MODEL.md` foi atualizado para
+  refletir a mitigação desta sessão.
+- Como em `tests/schema.test.ts`, isto é validação de string, não
+  execução real de política — nenhuma consulta é de fato negada ou
+  aceita nesta sessão, porque não há Postgres conectado nem
+  autenticação real. Um teste de integração de verdade (tentar ler o
+  projeto de outro gestor e receber zero linhas) só é possível a partir
+  do Dia 3, quando `auth.uid()` resolver para alguém real.
+- Total após esta sessão: 117 testes, todos ainda sem rede, banco ou
+  navegador.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

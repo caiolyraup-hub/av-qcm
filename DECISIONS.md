@@ -556,3 +556,117 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   tabela física correspondente (quando existe) ou para o dia do MVP em
   que deve ser implementada, evitando que a intenção se perca entre
   sessões.
+
+---
+
+## Dia 2, Sessão 3 — RLS e isolamento
+
+### RLS do Supabase/Postgres como barreira principal de acesso
+
+- **Data:** 2026-08-07.
+- **Contexto:** o schema físico (Sessão 1) e a revisão de segurança
+  (Sessão 2) prepararam `organization_id` e a estrutura de papéis, mas
+  nenhuma linha do banco era de fato filtrada por quem consultava —
+  qualquer conexão com privilégio de leitura via todas as
+  organizações/carteiras.
+- **Decisão:** Row Level Security nativa do Postgres/Supabase é a
+  barreira principal de controle de acesso a dados, não uma camada de
+  autorização só na aplicação. Toda tabela central tem RLS habilitada
+  com políticas explícitas; nenhuma tabela sensível depende
+  exclusivamente do frontend/backend para negar acesso.
+- **Consequência:** mesmo um bug de aplicação que esqueça de filtrar
+  uma consulta não consegue devolver ou alterar uma linha fora do
+  escopo do usuário — o banco nega antes. Isso não elimina a
+  necessidade de autorização também na aplicação (ex.: qual botão
+  mostrar), mas garante que a pior falha possível ainda respeita o
+  isolamento de dados.
+
+### Funções auxiliares `security definer` com `search_path` vazio
+
+- **Data:** 2026-08-07.
+- **Contexto:** políticas de RLS que precisam descobrir "quem é o
+  usuário" e "quais projetos ele pode ver" esbarrariam em recursão se
+  consultassem diretamente tabelas que elas mesmas protegem (para ler
+  `app_users` e descobrir a organização, seria preciso já ter passado
+  por uma política de `app_users` que depende de saber a organização).
+- **Decisão:** oito funções auxiliares (`current_app_user_id`,
+  `current_organization_id`, `current_user_has_role`,
+  `current_user_is_owner`, `current_user_is_admin`,
+  `current_user_is_owner_or_admin`, `current_user_can_access_project`,
+  `current_user_can_manage_project`) são `security definer`, com
+  `search_path` fixado em vazio e toda referência de tabela qualificada
+  com `public.` — nunca dependem do `search_path` de quem chama. Cada
+  uma devolve um único escalar (id/boolean), nunca uma linha inteira.
+- **Consequência:** as políticas conseguem resolver identidade/papel
+  sem recursão e sem ficar vulneráveis a um esquema/tabela homônima
+  criada em outro schema para enganar a função — mas exige disciplina:
+  qualquer função auxiliar nova precisa seguir o mesmo padrão, ou vira
+  o "atalho inseguro" que a sessão foi explicitamente instruída a
+  evitar.
+
+### Diferença entre "autenticado" e "autorizado" mantida em toda política
+
+- **Data:** 2026-08-07.
+- **Contexto:** seria mais simples liberar qualquer linha para
+  `to authenticated` e deixar a aplicação decidir o resto — mas isso
+  reproduziria exatamente o problema que RLS deveria resolver.
+- **Decisão:** nenhuma política usa `to authenticated` como critério
+  suficiente sozinho; toda política soma isso a uma condição derivada
+  do banco (organização, papel, atribuição). A única exceção
+  documentada é `roles` (catálogo estático, não sensível, sem escopo de
+  organização).
+- **Consequência:** um usuário autenticado de uma organização nunca
+  enxerga dado de outra só por estar logado; e um usuário autenticado
+  sem papel nenhum atribuído não enxerga nada além do próprio registro
+  em `app_users`/`organizations`.
+
+### Restrição de coluna via trigger onde RLS (por linha) não alcança
+
+- **Data:** 2026-08-07.
+- **Contexto:** a regra "vendedor não pode alterar `stage`, `health` ou
+  `current_manager_id` de um projeto" é uma restrição de **coluna**
+  dentro de uma linha que o vendedor tem permissão de **ver e atualizar
+  parcialmente** (dados comerciais). RLS do Postgres decide por linha,
+  não por coluna.
+- **Decisão:** a política de `UPDATE` de `projects` permite que um
+  vendedor alcance um projeto em `draft`; um trigger dedicado
+  (`trg_projects_restrict_salesperson_fields`) rejeita a alteração
+  quando `stage`/`health`/`current_manager_id` mudam e quem está
+  fazendo a alteração não é o gestor atribuído nem um administrador.
+- **Consequência:** a combinação política + trigger cobre exatamente o
+  caso pedido sem reescrever o modelo de permissões em algo mais
+  amplo (ex.: dividir `projects` em duas tabelas por coluna sensível,
+  que seria uma refatoração maior do que o escopo desta sessão).
+
+### `app_users.auth_user_id` sem chave estrangeira para `auth.users`
+
+- **Data:** 2026-08-07.
+- **Contexto:** o vínculo real entre usuário autenticado do Supabase e
+  usuário interno da AV é trabalho do Dia 3; esta sessão só prepara a
+  coluna.
+- **Decisão:** `auth_user_id uuid unique`, nullable, sem
+  `references auth.users(id)` — o schema `auth` só existe dentro de um
+  projeto Supabase de verdade, e as migrations deste repositório
+  precisam continuar rodando contra qualquer Postgres simples (mesmo
+  princípio já aplicado em todas as migrations anteriores).
+- **Consequência:** nenhuma dependência de infraestrutura externa é
+  introduzida nesta sessão; o Dia 3 pode popular a coluna e, se quiser,
+  adicionar a chave estrangeira separadamente quando o projeto Supabase
+  já existir.
+
+### RLS nesta sessão não resolve a divergência de `organization_id` entre entidades relacionadas (T-15)
+
+- **Data:** 2026-08-07.
+- **Contexto:** `docs/THREAT_MODEL.md` T-15 (identificado na Sessão 2)
+  descreve que nada impede um registro de ter um `organization_id`
+  diferente do `organization_id` da entidade que ele referencia.
+- **Decisão:** RLS filtra pelo `organization_id` gravado na própria
+  linha — não valida se esse valor é consistente com o da entidade pai.
+  Corrigir isso exigiria uma trigger de consistência cross-tabela, que
+  esta sessão decidiu não implementar (mudança maior do que "primeira
+  versão funcional de RLS").
+- **Consequência:** T-15 permanece uma ameaça aberta, agora
+  explicitamente com a ressalva de que RLS por si só não a resolve;
+  fica como requisito para a camada de aplicação validar antes de
+  aceitar uma escrita, ou para uma sessão futura dedicada a essa
+  trigger.

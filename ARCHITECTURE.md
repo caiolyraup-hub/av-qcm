@@ -118,6 +118,18 @@ sincronizados para dentro dele, não o contrário.
   [`docs/THREAT_MODEL.md`](./docs/THREAT_MODEL.md); política de
   retenção em [`docs/RETENTION.md`](./docs/RETENTION.md). RLS final,
   autenticação e integrações continuam fora de escopo.
+- **Dia 2, Sessão 3 (RLS e isolamento):** primeira versão funcional de
+  Row Level Security aplicada em
+  `supabase/migrations/20260807000002_rls_isolation.sql` — RLS
+  habilitada nas doze tabelas do schema físico, com políticas por papel
+  (Proprietário/Rosa, Administrador, Gestor/Operacional, Vendedor) e
+  oito funções auxiliares de autorização (`security definer`,
+  `search_path` fixo). Coluna `app_users.auth_user_id` adicionada como
+  preparação para o Supabase Auth do Dia 3, sem login real ainda.
+  Detalhamento completo em [`docs/RLS.md`](./docs/RLS.md). Ainda sem
+  conexão com Supabase remoto, autenticação real ou validação contra um
+  Postgres de verdade — as políticas são validadas por leitura e por
+  testes de string (`tests/rls.test.ts`) nesta sessão.
 
 ## Camada futura de IA
 
@@ -186,9 +198,10 @@ Essa regra vale desde a primeira integração implementada.
 
 ## Decisões ainda a implementar em sessões futuras
 
-- Autenticação real de funcionários e papéis/permissões (Dia 3).
-- Políticas de acesso (RLS) sobre o schema físico criado no Dia 2,
-  Sessão 1 (Dia 2, Sessão 3).
+- Autenticação real de funcionários, vínculo de `app_users.auth_user_id`
+  com `auth.uid()`, e login (Dia 3).
+- Validação das políticas de RLS (Dia 2, Sessão 3) contra um Postgres
+  real — hoje validadas só por leitura e teste de string.
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
 - Pipeline de deploy (a CI local já existe; deploy continua fora de

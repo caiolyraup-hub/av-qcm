@@ -8,11 +8,18 @@
 > todo. Onde uma ameaça aqui já tem um risco correspondente em
 > `RISKS.md`, o ID é referenciado em vez de duplicar a descrição.
 >
-> IDs estáveis `T-01`…`T-16`. Nenhuma ameaça aqui foi mitigada por RLS
-> ainda — RLS final é a Sessão 3 do Dia 2. As mitigações "no MVP" listadas
-> abaixo são o que **já existe hoje** (constraints, triggers, índices) ou
-> o que está **planejado e documentado** para a Sessão 3, nunca uma
-> alegação de que o problema já está resolvido em produção.
+> IDs estáveis `T-01`…`T-16`. **Atualização da Sessão 3 (Dia 2):** a
+> primeira versão funcional de RLS foi aplicada em
+> `supabase/migrations/20260807000002_rls_isolation.sql`, documentada em
+> [`docs/RLS.md`](./RLS.md). Isso muda o status de T-01 a T-04 (de
+> "preparado, RLS pendente" para "mitigado por política, validação real
+> pendente de Postgres/autenticação") — ver cada entrada abaixo e o
+> resumo de responsabilidade ao final. As mitigações "no MVP" listadas
+> nas ameaças ainda não citadas (T-05 a T-16) continuam sendo o que
+> **já existe hoje** (constraints, triggers, índices) ou o que está
+> **planejado e documentado** para sessões futuras — nenhuma alegação de
+> que o problema está resolvido em produção, já que não há autenticação
+> real (Dia 3) nem Postgres conectado nesta sessão.
 
 ---
 
@@ -35,6 +42,11 @@
   negada por RLS, para cada tabela isolada; teste de que uma tabela
   filha (ex.: `decision_makers`, sem `organization_id` próprio) também
   fica isolada pela política aplicada via `company_id`.
+- **Status (Sessão 3):** políticas de RLS aplicadas em todas as tabelas
+  centrais, sempre ancoradas em `current_organization_id()` (nunca em
+  valor enviado pelo cliente) — ver `docs/RLS.md` seção 6. Validação
+  real (uma consulta cross-org de fato sendo negada) só é possível
+  contra um Postgres real com autenticação, ainda não conectados.
 - **Risco relacionado:** `docs/RISKS.md` R-01, R-35.
 
 ### T-02 — Gestor vendo projeto que não é dele
@@ -55,6 +67,13 @@
 - **O que deve ser testado depois:** gestor A não consegue ler/alterar
   projeto atribuído a gestor B; gestor recém-transferido perde acesso ao
   projeto antigo assim que a transferência é registrada.
+- **Status (Sessão 3):** mitigado por política —
+  `current_user_can_access_project()` só libera um projeto para
+  proprietário/administrador ou para quem tem uma linha `is_current`
+  em `project_assignments` apontando para ele; a política de `SELECT`/
+  `UPDATE` de `projects` usa exatamente essa função (`docs/RLS.md`
+  seção 2-3). Teste de comportamento real fica para quando houver
+  Postgres conectado.
 - **Risco relacionado:** `docs/RISKS.md` R-01.
 
 ### T-03 — Vendedor alterando dados que não deveria
@@ -76,6 +95,15 @@
 - **O que deve ser testado depois:** tentativa de um usuário só com
   papel `salesperson` de alterar `projects.stage` ou
   `project_assignments` é negada.
+- **Status (Sessão 3):** mitigado por política + trigger — vendedor
+  ganha `INSERT`/`UPDATE` em `companies`/`decision_makers`/`projects`
+  (projeto ainda em `draft`), mas o trigger
+  `trg_projects_restrict_salesperson_fields` rejeita qualquer alteração
+  de `stage`, `health` ou `current_manager_id` que não venha do gestor
+  atribuído ou de um administrador — RLS filtra linha, o trigger fecha
+  a lacuna de coluna que RLS sozinha não cobre (`docs/RLS.md` seção 3).
+  `project_assignments` continua sem `INSERT`/`UPDATE`/`DELETE` para
+  vendedor em nenhuma hipótese.
 - **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
   ameaça nova identificada nesta revisão.
 
@@ -106,6 +134,15 @@
   (atribuição, transferência, alteração de papel) só é aceita se
   acompanhada de um evento de auditoria correspondente na mesma
   transação.
+- **Status (Sessão 3):** parcialmente mitigado — `audit_logs` ganhou
+  política de `INSERT` que impede forjar `actor_user_id` de outra
+  pessoa, e continua sem política alguma de `UPDATE`/`DELETE` (os
+  triggers da Sessão 1 já bloqueiam isso incondicionalmente, para
+  qualquer papel, inclusive Proprietário/Rosa). O que ainda falta —
+  obrigar a gravação do evento antes/junto do efeito de toda ação
+  administrativa — continua sendo responsabilidade da camada de
+  aplicação (Dia 3+), não algo que RLS resolva sozinha (`docs/RLS.md`
+  seção 4).
 - **Risco relacionado:** `docs/RISKS.md` R-03.
 
 ### T-05 — Apagamento indevido de histórico
@@ -396,14 +433,16 @@ linha do schema físico.
 
 ## Resumo de responsabilidade
 
-| Ameaça      | Status nesta sessão                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| T-01, T-02  | Preparado (organization_id/histórico), RLS pendente (Sessão 3)                             |
-| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes (Sessão 3)                      |
-| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente (aplicação, Dia 3+) |
-| T-05        | Corrigido nesta sessão (`project_assignments` agora append-only)                           |
-| T-06        | Já mitigado desde a Sessão 1                                                               |
-| T-07        | Revisado nesta sessão, sem achado; teste estático adicionado                               |
-| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                   |
-| T-14        | Regra de domínio já decidida; aguarda UI (fora de escopo)                                  |
-| T-15, T-16  | Identificado nesta sessão, documentado, correção adiada para Sessão 3/Dia 5                |
+| Ameaça      | Status (Sessão 2)                                                        | Status (Sessão 3 — Dia 2)                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-01        | Preparado (organization_id), RLS pendente                                | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                  |
+| T-02        | Preparado (histórico com um único gestor atual), RLS pendente            | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                         |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes               | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                  |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente   | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                          |
+| T-05        | Corrigido (`project_assignments` agora append-only)                      | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                    |
+| T-06        | Já mitigado desde a Sessão 1                                             | Sem mudança                                                                                                                                   |
+| T-07        | Revisado, sem achado; teste estático adicionado                          | Sem mudança                                                                                                                                   |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente | Sem mudança                                                                                                                                   |
+| T-14        | Regra de domínio já decidida; aguarda UI                                 | Sem mudança                                                                                                                                   |
+| T-15        | Identificado, documentado, correção adiada                               | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6) |
+| T-16        | Identificado, documentado, correção adiada para o Dia 5                  | Sem mudança                                                                                                                                   |

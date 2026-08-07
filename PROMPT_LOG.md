@@ -169,4 +169,56 @@ standards`.
 - **Testes executados:** `npm run format`, `npm run lint`,
   `npm run typecheck`, `npm run test` (54/54 — 20 testes novos),
   `npm run build` — todos com sucesso.
+- **Commit final:** `0e5f98e` — `docs: review database security and
+retention`.
+
+## Dia 2, Sessão 3
+
+- **Objetivo da sessão:** aplicar a primeira versão funcional de RLS
+  (Row Level Security) e criar testes de isolamento — as travas que
+  definem quem pode ver, criar, alterar ou não acessar cada tipo de
+  dado — sem conectar Supabase remoto, sem autenticação real e sem
+  implementar UI ou integrações externas.
+- **Data de execução:** 2026-08-07.
+- **Ferramenta executora:** Claude Code.
+- **Baseline:** branch `d02-s02-revisao-seguranca-retencao`, commit
+  `0e5f98e`, árvore limpa, sem remote — confirmado via `git status` e
+  `git log --oneline -5` antes de qualquer alteração, conforme
+  instrução explícita da sessão (o relatório anterior citou um hash
+  possivelmente truncado). Branch `d02-s03-rls-isolamento` criada a
+  partir de `0e5f98e`.
+- **Arquivos criados:**
+  `supabase/migrations/20260807000002_rls_isolation.sql`,
+  `docs/RLS.md`, `tests/rls.test.ts`.
+- **Arquivos atualizados:** `DATA_MODEL.md`, `ARCHITECTURE.md`,
+  `DECISIONS.md`, `TESTING.md`, `TASKS.md`, `RUNBOOK.md`,
+  `docs/THREAT_MODEL.md`, `docs/TRACEABILITY.md`. `docs/OPEN_QUESTIONS.md`
+  não precisou de alteração — nenhuma questão de produto foi decidida
+  nesta sessão (trabalho de engenharia sobre decisões já tomadas).
+- **Resultado:** coluna `app_users.auth_user_id` adicionada (preparação
+  para o Supabase Auth do Dia 3, sem chave estrangeira para
+  `auth.users`, sem login real); oito funções auxiliares de autorização
+  (`current_app_user_id`, `current_organization_id`,
+  `current_user_has_role`, `current_user_is_owner`,
+  `current_user_is_admin`, `current_user_is_owner_or_admin`,
+  `current_user_can_access_project`, `current_user_can_manage_project`),
+  todas `security definer` com `search_path` vazio e tabelas
+  qualificadas com `public.`, para evitar recursão de RLS e sequestro
+  de `search_path`; RLS habilitada nas doze tabelas do schema físico,
+  com políticas explícitas por papel (Proprietário/Rosa, Administrador,
+  Gestor/Operacional, Vendedor), sempre `to authenticated`, nenhuma
+  `using (true)` fora do catálogo estático `roles`, nenhuma liberação
+  para `anon`; trigger `trg_projects_restrict_salesperson_fields`
+  fechando a lacuna de restrição por coluna que RLS (por linha) não
+  cobre sozinha (vendedor não pode mudar `stage`/`health`/
+  `current_manager_id`); `audit_logs` e `project_assignments`
+  permanecem sem política de `update`/`delete` alguma, protegidas
+  primariamente pelos triggers das Sessões 1 e 2; `docs/RLS.md` criado
+  como documento central de regras de acesso; `docs/THREAT_MODEL.md`
+  atualizado marcando T-01 a T-04 como mitigados por política (T-15
+  permanece aberta — RLS não valida consistência de `organization_id`
+  entre entidades relacionadas).
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (117/117 — 63 testes novos em
+  `tests/rls.test.ts`), `npm run build` — todos com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

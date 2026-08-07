@@ -131,10 +131,43 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
   pode ser apagado, ela provavelmente precisa de uma entrada em um dos
   dois documentos.
 
+## Cuidados com RLS e a service role (Dia 2, Sessão 3)
+
+- Desde esta sessão, as tabelas centrais têm Row Level Security
+  habilitada (`supabase/migrations/20260807000002_rls_isolation.sql`,
+  detalhado em `docs/RLS.md`). Isso muda como qualquer script/consulta
+  manual precisa rodar: uma conexão comum (papel `authenticated`, sem
+  `auth.uid()` resolvido) não vai enxergar nem alterar praticamente
+  nada, porque nenhuma autenticação real existe ainda (Dia 3).
+- A **service role key** do Supabase (quando o projeto remoto existir)
+  ignora RLS por completo — é o equivalente a acesso irrestrito ao
+  banco. Nunca deve ser usada no navegador, em código que roda no
+  cliente, ou fora de rotas de backend estritamente controladas. Nunca
+  deve ser colocada em `.env.example` com valor real (ver `AGENTS.md`
+  seção 2) nem versionada em lugar nenhum.
+- Seeds e migrations aplicados via `supabase db reset`/CLI normalmente
+  rodam como um papel com privilégio de superusuário/dono do schema,
+  que já ignora RLS — por isso `supabase/seed.sql` funciona mesmo com
+  RLS habilitada, sem precisar simular um usuário autenticado.
+- Ao testar uma política manualmente contra um Postgres real (fora do
+  escopo desta sessão, mas relevante para o Dia 3), use
+  `set role authenticated; set request.jwt.claims = '...';` ou
+  equivalente do Supabase — nunca teste política de RLS conectado como
+  superusuário, porque RLS não se aplica a esse papel e o teste vai
+  "passar" mesmo com uma política quebrada.
+- Se uma consulta que deveria funcionar começar a devolver zero linhas
+  depois desta sessão, o primeiro lugar a olhar é `docs/RLS.md` seção 2
+  (como a identidade é resolvida) — antes do Dia 3, `auth.uid()` não
+  corresponde a ninguém, então esse comportamento é esperado, não um
+  bug.
+
 ## O que ainda não existe
 
-- Autenticação, banco de dados e qualquer integração externa (Supabase,
-  OpenAI, Anthropic, Google, Trello, Cremona, Meta Ads).
+- Autenticação real, projeto Supabase remoto conectado e qualquer
+  integração externa (OpenAI, Anthropic, Google, Trello, Cremona, Meta
+  Ads). O schema físico e a RLS existem localmente
+  (`supabase/migrations/`) desde o Dia 2, mas nada disso está aplicado
+  a um banco de verdade.
 - Deploy configurado (Vercel). A CI local existe (`.github/workflows/
 ci.yml`) mas ainda não foi executada no GitHub — não há remote
   configurado.

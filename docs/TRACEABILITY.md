@@ -18,7 +18,13 @@
   validação final Dia 19.
 - **Critério futuro de aceite:** toda visualização de conversa por Rosa
   gera evento de auditoria consultável.
-- **Situação atual:** Não implementado — documentado nesta sessão.
+- **Situação atual:** Fundamentos de banco prontos — `audit_logs`
+  append-only desde o Dia 2 Sessão 1; RLS do Dia 2 Sessão 3 restringe
+  quem pode gravar em nome de quem (`actor_user_id` não pode ser
+  forjado) e quem pode ler (`docs/RLS.md` seção 4). A obrigatoriedade
+  de toda ação de Rosa gerar um evento antes do efeito é
+  responsabilidade da camada de aplicação, ainda não implementada
+  (Dia 3+ — ver `docs/THREAT_MODEL.md` T-04).
 
 ### REQ-ADM-02 — Transferência de projeto restrita e auditada
 
@@ -36,9 +42,12 @@
   `project_code` garantida por trigger. Na Sessão 2, o histórico ganhou
   reforço adicional: índice único parcial garante um único gestor atual
   por projeto, e triggers tornam a tabela append-only (só o fechamento
-  de uma atribuição pode alterar uma linha; nada pode apagá-la). Lógica
-  de transferência em si e restrição de quem pode transferir
-  (RLS/autorização) ainda não implementadas.
+  de uma atribuição pode alterar uma linha; nada pode apagá-la). Na
+  Sessão 3, RLS restringiu `INSERT`/`UPDATE` de `project_assignments` a
+  Proprietário/Rosa/Administrador (`docs/RLS.md` seção 5); nenhuma
+  política de `DELETE` existe. Lógica de transferência em si (a
+  funcionalidade que orquestra as duas operações) ainda não
+  implementada — fica para o Dia 5.
 
 ### REQ-USR-01 — Código de gestor único, imutável, 3 algarismos
 
@@ -264,14 +273,16 @@
 - **Dia previsto:** Dia 2.
 - **Critério futuro de aceite:** teste automatizado de acesso negado
   entre carteiras distintas (ver `RISKS.md` R-01).
-- **Situação atual:** Preparado, não aplicado — toda tabela sensível
-  (`app_users`, `manager_profiles`, `companies`, `projects`,
-  `audit_logs`) já carrega `organization_id` desde o Dia 2, Sessão 1. A
-  Sessão 2 documentou a lista de trabalho completa da Sessão 3 (tabelas,
-  escopo por papel, testes de isolamento) em `DATA_MODEL.md`, seção
-  "Preparação para RLS", e o modelo de ameaças correspondente em
-  `docs/THREAT_MODEL.md`. RLS em si (o controle de acesso real) segue
-  sendo a Sessão 3 do Dia 2.
+- **Situação atual:** Implementado no nível de schema — RLS habilitada
+  em todas as tabelas centrais desde o Dia 2, Sessão 3
+  (`supabase/migrations/20260807000002_rls_isolation.sql`), com a
+  função `current_user_can_access_project()` restringindo `projects` ao
+  proprietário/administrador ou ao gestor com atribuição atual em
+  `project_assignments`. Detalhado em `docs/RLS.md`. Falta validar
+  contra um Postgres real (Dia 3+, quando `auth.uid()` resolver para um
+  usuário de verdade) e resolver a divergência residual de
+  `organization_id` entre entidades relacionadas
+  (`docs/THREAT_MODEL.md` T-15).
 
 ### REQ-SEC-02 — Evento de auditoria para toda ação sensível
 

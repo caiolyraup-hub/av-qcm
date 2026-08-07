@@ -398,11 +398,14 @@ entre as duas é:
   sobreposição sinalizada... sobre um projeto que continua em seu
   estado principal").
 
-### Preparação para RLS (para a Sessão 3 do Dia 2)
+### Preparação para RLS (Sessão 2) — implementada na Sessão 3
 
-> Nenhuma política de RLS é criada nesta sessão. Esta seção é a lista de
-> trabalho da Sessão 3, para que ela comece sem precisar reler todo o
-> schema do zero.
+> **Atualização da Sessão 3:** todo item desta lista foi implementado em
+> `supabase/migrations/20260807000002_rls_isolation.sql`. A seção
+> "RLS aplicada (Dia 2, Sessão 3)" logo abaixo documenta o que existe de
+> fato; esta lista permanece como registro histórico do planejamento —
+> nenhum item foi apagado, mas o texto original ("nenhuma política é
+> criada nesta sessão") já não descreve o estado atual do banco.
 
 **Tabelas que precisam de política de RLS (organization-scoped ou
 project-scoped):**
@@ -506,3 +509,48 @@ real, não testes de string):**
   organização.
 - `INSERT` em `audit_logs` funciona para qualquer papel autenticado;
   `SELECT` respeita o escopo por papel descrito acima.
+
+## RLS aplicada (Dia 2, Sessão 3)
+
+> Detalhamento completo em [`docs/RLS.md`](./docs/RLS.md). Esta seção é
+> um resumo de onde o schema físico mudou nesta sessão.
+
+- **Coluna nova:** `app_users.auth_user_id uuid unique`, nullable, sem
+  chave estrangeira para `auth.users` (preparação para o Dia 3, sem
+  login real ainda — ver `docs/RLS.md` seção 7).
+- **Oito funções auxiliares** (`current_app_user_id`,
+  `current_organization_id`, `current_user_has_role`,
+  `current_user_is_owner`, `current_user_is_admin`,
+  `current_user_is_owner_or_admin`, `current_user_can_access_project`,
+  `current_user_can_manage_project`), todas `security definer` com
+  `search_path` vazio e nomes de tabela sempre qualificados com
+  `public.` — evita tanto recursão de RLS quanto sequestro de
+  `search_path`.
+- **RLS habilitada** nas doze tabelas do schema físico
+  (`organizations`, `app_users`, `roles`, `user_roles`,
+  `manager_profiles`, `companies`, `decision_makers`, `projects`,
+  `project_assignments`, `onboarding_records`, `design_brief_versions`,
+  `audit_logs`), com políticas explícitas por papel — nenhuma política
+  ampla `using (true)` fora de `roles` (catálogo estático, não
+  sensível), nenhuma liberação para `anon`.
+- **Trigger novo:** `trg_projects_restrict_salesperson_fields` — RLS
+  filtra linha, não coluna; este trigger fecha a lacuna específica de
+  impedir um vendedor de alterar `stage`/`health`/`current_manager_id`
+  mesmo em um projeto que ele pode ver.
+- **Tabelas sem coluna própria de `organization_id`**
+  (`decision_makers`, `project_assignments`, `onboarding_records`,
+  `design_brief_versions`) isolam via `EXISTS` contra a tabela pai —
+  decisão já registrada na Sessão 2, aplicada agora nas políticas
+  reais.
+- **O que não muda:** os triggers de imutabilidade de código (Sessão 1)
+  e de histórico append-only (`audit_logs` desde a Sessão 1,
+  `project_assignments` desde a Sessão 2) continuam sendo a defesa
+  primária contra reescrita/exclusão — RLS nesta sessão não cria
+  política alguma de `UPDATE`/`DELETE` para essas duas tabelas,
+  precisamente para não abrir uma porta que os triggers já fecham.
+- **O que ainda não existe:** autenticação real (`auth.uid()` não
+  corresponde a ninguém até o Dia 3); conexão com Supabase remoto;
+  validação de que as políticas realmente barram o que deveriam (só é
+  possível contra um Postgres de verdade); correção da divergência de
+  `organization_id` entre um registro e a entidade pai
+  (`docs/THREAT_MODEL.md` T-15, RLS não resolve isso sozinha).
