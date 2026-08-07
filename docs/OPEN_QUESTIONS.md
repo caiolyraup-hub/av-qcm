@@ -76,9 +76,14 @@ pela Rosa` · `Validação de piloto`. Ao final desta sessão, **nenhuma
 - **Recomendação preliminar (histórico):** sem recomendação prévia — a
   faixa e as invariantes foram decididas; o modo de geração dentro da
   faixa é detalhe de implementação do Dia 2.
+- **Implementação (Dia 2, Sessão 1):** a Engenharia optou por (a)
+  sequencial, via `sequence` do Postgres (`project_code_seq`,
+  formatada com zero à esquerda) — mesmo mecanismo aplicado ao código de
+  gestor. Ver `supabase/migrations/20260807000001_core_schema.sql` e
+  `DATA_MODEL.md`, seção "Modelo físico".
 - **Status:** Resolvida (Sessão 3) — quanto às invariantes; detalhe de
-  implementação (sequencial vs. aleatório) delegado à Engenharia sem
-  bloquear o Dia 2.
+  implementação (sequencial, via sequence) escolhido e implementado no
+  Dia 2, Sessão 1.
 
 ### Q-ORG-01 — Como separar gestor e operacional no início, quando podem ser a mesma pessoa?
 

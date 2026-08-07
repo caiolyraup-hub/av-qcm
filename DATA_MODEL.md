@@ -1,13 +1,16 @@
-# DATA_MODEL.md — Modelo conceitual (Dia 1)
+# DATA_MODEL.md — Modelo de dados
 
-> Este documento registra apenas o **modelo conceitual inicial**. Não há
-> migrations, SQL ou schema físico nesta sessão. O schema físico e as
-> políticas de acesso (RLS) serão definidos a partir do **Dia 2**.
+> Este documento cobre dois momentos: o **modelo conceitual** do Dia 1
+> (entidades, relações e mutabilidade, sem SQL) e o **modelo físico**
+> iniciado no **Dia 2, Sessão 1** (`supabase/migrations/`), que implementa
+> um subconjunto reproduzível desse conceito em SQL puro. Políticas de
+> acesso (RLS) continuam fora de escopo — previstas para a Sessão 3 do
+> Dia 2.
 >
 > A lista completa de entidades de domínio, com glossário e regras de
 > negócio associadas, vive em [`docs/DOMAIN.md`](./docs/DOMAIN.md) (seções
-> 2 e 4). Este documento foca nas entidades já presentes na fundação
-> técnica (Sessão 1) e nas relações/mutabilidade relevantes para o Dia 2.
+> 2 e 4). A seção "Modelo físico" abaixo documenta o que existe de fato em
+> `supabase/migrations/20260807000001_core_schema.sql`.
 
 ## Entidades futuras principais
 
@@ -191,3 +194,120 @@ Exige simultaneamente: onboarding completo e confirmado (contrato acima)
 - Política de consentimento, finalidade e retenção de dados pessoais
   (cliente/decisor) precisa ser definida antes do schema físico —
   ver `docs/RISKS.md` R-05.
+
+## Modelo físico (Dia 2, Sessão 1)
+
+> Implementado em `supabase/migrations/20260807000001_core_schema.sql`,
+> SQL puro (sem conexão com Supabase remoto). Cobre um subconjunto do
+> modelo conceitual acima — apenas as entidades centrais necessárias para
+> identidade interna, carteira de projetos e auditoria. As demais
+> entidades de `docs/DOMAIN.md` seção 4 (reuniões, campanhas, conteúdo,
+> relatórios, memória, custos etc.) chegam em migrations dos dias
+> correspondentes (ver `docs/MODULES.md`).
+
+### Tabelas criadas
+
+| Tabela                  | Cobre                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `organizations`         | Tenant único (QCM Digital); todo isolamento futuro parte daqui.                                    |
+| `app_users`             | Funcionários internos — nunca clientes.                                                            |
+| `roles`                 | Catálogo de papéis do sistema (`owner`, `administrator`, `salesperson`, `manager`, `operational`). |
+| `user_roles`            | Papéis acumuláveis por usuário (docs/DOMAIN.md 3.1) — N papéis por usuário.                        |
+| `manager_profiles`      | Código de gestor (3 dígitos) — um por pessoa, independente de quantos papéis acumule.              |
+| `companies`             | Clientes da QCM — sem login, nunca usuários.                                                       |
+| `decision_makers`       | Decisores de cada cliente.                                                                         |
+| `projects`              | UUID interno + código de projeto (5 dígitos); estágio e saúde como colunas separadas.              |
+| `project_assignments`   | Histórico apensável de atribuição/transferência (não sobrescreve; ver seção abaixo).               |
+| `onboarding_records`    | Casca versionada do onboarding; contrato de 26 campos ainda não é imposto por coluna.              |
+| `design_brief_versions` | Casca versionada do formulário de design; contrato de 17 campos idem.                              |
+| `audit_logs`            | Onze campos exigidos por `docs/DOMAIN.md` seção 5.12; append-only por trigger.                     |
+
+### Decisões físicas desta sessão
+
+- **Chaves primárias:** `uuid` via `gen_random_uuid()` (extensão
+  `pgcrypto`) em toda tabela — nenhuma chave inteira sequencial exposta
+  como identificador.
+- **Instantes:** sempre `timestamptz`, nunca `timestamp` sem fuso —
+  coerente com a regra de persistir em UTC e exibir em `America/Maceio`
+  (ver `ARCHITECTURE.md`).
+- **Códigos de gestor e projeto:** gerados por `sequence` dedicada
+  (`manager_code_seq`, `project_code_seq`) através das funções
+  `next_manager_code()`/`next_project_code()`, usadas como `default` da
+  coluna. Sequences do Postgres são atômicas mesmo sob concorrência —
+  satisfaz a exigência de geração protegida contra condição de corrida
+  sem precisar de lock explícito. Esgotar a faixa (`> 999` ou `> 99999`)
+  levanta uma exceção controlada em vez de dar wrap-around silencioso.
+  `001` fica reservado para Caio porque ele é o primeiro registro
+  inserido em `manager_profiles` (ver `supabase/seed.sql`), não por um
+  caso especial no código.
+- **Formato dos códigos:** reforçado por `CHECK` (`^[0-9]{3}$` e
+  `^[0-9]{5}$`), além do `UNIQUE` — mesmo uma inserção manual fora do
+  fluxo normal não pode violar o formato.
+- **Imutabilidade dos códigos:** trigger `BEFORE UPDATE` em
+  `manager_profiles` e `projects` (`prevent_code_update()`) que rejeita
+  qualquer `UPDATE` que altere `manager_code`/`project_code`. Estratégia
+  escolhida em vez de depender só de convenção de aplicação, porque a
+  invariante é do domínio (`docs/DOMAIN.md` seção 8), não apenas uma
+  preferência de UI.
+- **Estágio operacional × saúde:** colunas independentes em `projects`
+  (`stage`, `health`), cada uma com seu próprio `CHECK` — nunca um único
+  campo combinado, para não perder a distinção exigida pela sessão entre
+  "onde o projeto está no processo" e "como o projeto está indo".
+- **Histórico de atribuição/transferência:** uma única tabela
+  `project_assignments`, apensável — uma transferência fecha a linha
+  atual (`unassigned_at`) e insere uma nova, nunca faz `UPDATE` do
+  gestor em `projects` diretamente com perda de histórico. Cobre tanto
+  "atribuição" quanto "evento de transferência" do mesmo jeito, porque
+  uma transferência é, estruturalmente, uma nova atribuição com uma
+  antecessora — não foram criadas duas tabelas paralelas para o mesmo
+  fato.
+- **Auditoria append-only:** `audit_logs` tem os onze campos de
+  `docs/DOMAIN.md` seção 5.12 (ator, assistente utilizada, tipo, objeto
+  afetado, projeto/usuário relacionado, valor anterior/novo, resultado,
+  correlação, justificativa) e dois triggers que rejeitam `UPDATE`/
+  `DELETE` incondicionalmente. Isso não substitui RLS (quem pode
+  `SELECT` ainda é irrestrito nesta sessão) — é a parte da invariante de
+  imutabilidade que não depende de política de acesso.
+- **Onboarding e formulário de design:** `onboarding_records` e
+  `design_brief_versions` existem como cascas versionadas
+  (`version`, `status`, `data jsonb`) para não bloquear o schema com uma
+  decisão de 26/17 colunas rígidas antes do workflow real (Dia 11). O
+  contrato de campos definido mais acima neste documento será aplicado
+  como estrutura de `data` (ou colunas próprias) quando o Dia 11
+  implementar o workflow — decisão adiada intencionalmente, não
+  esquecida.
+
+### Índices criados
+
+Por organização (`organization_id`), por código de projeto
+(`project_code`), por código de gestor (`manager_code`), por responsável
+atual (`current_manager_id`), por estágio (`stage`), por saúde
+(`health`), e por projeto em cada tabela de histórico/log
+(`project_assignments.project_id`, `onboarding_records.project_id`,
+`design_brief_versions.project_id`, `audit_logs.related_project_id`).
+Nenhum índice especulativo além destes — todos correspondem a uma
+consulta prevista explicitamente nesta sessão.
+
+### Isolamento por organização (preparado, não aplicado)
+
+Toda tabela que representa dado sensível ou operacional carrega
+`organization_id` desde já (`app_users`, `manager_profiles`, `companies`,
+`projects`, `audit_logs`), para que a Sessão 3 do Dia 2 adicione RLS sem
+precisar alterar o schema. **RLS ainda não existe nesta sessão** — hoje
+qualquer conexão com privilégio de leitura enxerga todas as
+organizações/carteiras. Isso é aceitável apenas em ambiente local de
+desenvolvimento, sem dado real de cliente.
+
+### O que fica para sessões futuras
+
+- Políticas de RLS (Dia 2, Sessão 3).
+- Autenticação real e associação usuário autenticado ↔ `app_users`
+  (Dia 3).
+- Colunas estruturadas para os 26 campos de onboarding e 17 campos do
+  formulário de design (Dia 11), hoje apenas uma casca versionada com
+  `data jsonb`.
+- Demais entidades de domínio não cobertas nesta migration (reuniões,
+  campanhas, conteúdo, relatórios, memória, custos, notificações) —
+  cada uma chega na migration do dia correspondente em `docs/MODULES.md`.
+- Conexão com um projeto Supabase remoto — esta sessão só produz SQL
+  local versionado.

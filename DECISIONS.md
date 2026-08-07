@@ -350,3 +350,102 @@ validação`) para informação opcional/desconhecida. Campos essenciais
 - **Consequência:** sessões futuras devem checar a definição de pronto
   aplicável antes de se declararem concluídas, em vez de critérios
   ad-hoc por sessão.
+
+---
+
+## Dia 2, Sessão 1 — Banco e isolamento (fundação)
+
+### SQL puro em migrations versionadas para Supabase/Postgres
+
+- **Data:** 2026-08-07.
+- **Contexto:** o Dia 2, Sessão 1 precisava de uma estratégia concreta
+  para o schema físico do banco, sem ainda conectar em um Supabase
+  remoto nem instalar autenticação.
+- **Decisão:** o schema é definido em SQL puro, versionado em
+  `supabase/migrations/<timestamp>_<descrição>.sql` (convenção do
+  Supabase CLI), sem ORM/query builder gerando o formato das tabelas.
+  Um seed local separado (`supabase/seed.sql`) cria a organização QCM e
+  Caio Lyra como gestor `001`, sem segredos.
+- **Consequência:** qualquer alteração de schema futura é uma nova
+  migration revisável em diff; a aplicação nunca infere o formato do
+  banco a partir de um schema TypeScript — o SQL é a fonte da verdade.
+
+### Geração de códigos via sequence do Postgres, imutabilidade via trigger
+
+- **Data:** 2026-08-07.
+- **Contexto:** `DATA_MODEL.md`/`DECISIONS.md` já exigiam que os códigos
+  de gestor (3 dígitos) e projeto (5 dígitos) fossem gerados
+  automaticamente, únicos, protegidos contra condição de corrida e
+  imutáveis após criação; faltava o mecanismo físico exato.
+- **Decisão:** `manager_code`/`project_code` são gerados por funções
+  (`next_manager_code()`/`next_project_code()`) que consomem uma
+  `sequence` dedicada e formatam com zero à esquerda; esgotar a faixa
+  (`> 999`/`> 99999`) levanta exceção controlada em vez de dar
+  wrap-around. A imutabilidade é aplicada por trigger `BEFORE UPDATE`
+  que rejeita qualquer alteração do valor do código, em vez de depender
+  apenas de disciplina de aplicação.
+- **Consequência:** `001` fica reservado para Caio por ser o primeiro
+  registro em `manager_profiles` (via `supabase/seed.sql`), não por um
+  caso especial hardcoded; nenhuma camada de aplicação pode
+  acidentalmente sobrescrever um código já emitido, mesmo por bug.
+
+### Estágio operacional e saúde do projeto como colunas independentes
+
+- **Data:** 2026-08-07.
+- **Contexto:** o prompt desta sessão exigia que "estágio operacional" e
+  "saúde" do projeto fossem conceitos separados, cada um com sua própria
+  lista mínima de valores.
+- **Decisão:** `projects.stage` (11 valores: rascunho → onboarding →
+  produção → aprovação → janela de lançamento → rampagem → entrega →
+  escala → pausado → encerrado → arquivado) e `projects.health` (4
+  valores: saudável, atenção, risco, crítico) são colunas distintas, cada
+  uma com seu próprio `CHECK`.
+- **Consequência:** um projeto pode estar "em risco" sem sair do seu
+  estágio operacional atual — evita modelar risco como um estágio a
+  mais, o que colidiria com `docs/DOMAIN.md` seção 7.1 ("Em risco" e
+  "Pausado" são sobreposições, não pontos sequenciais do fluxo).
+
+### Histórico de atribuição/transferência como tabela única apensável
+
+- **Data:** 2026-08-07.
+- **Contexto:** o prompt pedia `project_assignments` e
+  `project_transfer_events` "ou histórico equivalente"; `DATA_MODEL.md`
+  já exigia que transferências nunca sobrescrevam um registro existente.
+- **Decisão:** uma única tabela `project_assignments`, apensável — uma
+  transferência fecha a linha atual (`unassigned_at`) e insere uma nova,
+  em vez de haver uma tabela de atribuição e outra separada de eventos
+  de transferência para o mesmo fato.
+- **Consequência:** consultas de "quem é o gestor atual" filtram
+  `is_current = true`; consultas de histórico completo não filtram nada.
+  Se no futuro um evento de transferência precisar de metadados que não
+  cabem em uma linha de atribuição (ex.: aprovação em duas etapas), essa
+  tabela pode ser desmembrada em uma migration própria sem quebrar o que
+  já existe.
+
+### Onboarding e formulário de design como cascas versionadas nesta sessão
+
+- **Data:** 2026-08-07.
+- **Contexto:** os contratos de 26 campos (onboarding) e 17 campos
+  (formulário de design) já estão definidos em `DATA_MODEL.md`, mas o
+  workflow real que os preenche é do Dia 11.
+- **Decisão:** `onboarding_records` e `design_brief_versions` existem
+  como cascas versionadas (`version`, `status`, `data jsonb`) nesta
+  sessão, sem impor os 26/17 campos como colunas individuais.
+- **Consequência:** o Dia 11 decide se os campos viram colunas
+  estruturadas ou permanecem em `data`, sem que o Dia 2 tenha travado
+  essa escolha prematuramente; o contrato de completude em si já está
+  documentado e não muda.
+
+### Auditoria append-only por trigger, antes de existir RLS
+
+- **Data:** 2026-08-07.
+- **Contexto:** `docs/DOMAIN.md` seção 5.12 exige que o log de auditoria
+  não possa ser apagado pela interface operacional comum, mas RLS (quem
+  pode ler o quê) só chega na Sessão 3 do Dia 2.
+- **Decisão:** `audit_logs` tem dois triggers (`BEFORE UPDATE`,
+  `BEFORE DELETE`) que rejeitam incondicionalmente qualquer alteração ou
+  remoção de uma linha já gravada, independente de RLS.
+- **Consequência:** a imutabilidade do log não depende de nenhuma
+  política de acesso ainda não implementada; falta apenas restringir
+  quem pode `SELECT`/`INSERT`, o que é responsabilidade da RLS da
+  Sessão 3.

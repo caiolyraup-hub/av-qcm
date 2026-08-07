@@ -31,7 +31,11 @@
 - **Dia previsto:** Dia 5.
 - **Critério futuro de aceite:** apenas Proprietário/Rosa consegue
   transferir projeto; código do projeto permanece inalterado.
-- **Situação atual:** Não implementado.
+- **Situação atual:** Tabela de histórico apensável (`project_assignments`)
+  criada no schema físico do Dia 2, Sessão 1; imutabilidade do
+  `project_code` garantida por trigger. Lógica de transferência em si e
+  restrição de quem pode transferir (RLS/autorização) ainda não
+  implementadas.
 
 ### REQ-USR-01 — Código de gestor único, imutável, 3 algarismos
 
@@ -44,7 +48,11 @@
 - **Dia previsto:** Dia 2.
 - **Critério futuro de aceite:** tentativa de duplicar ou alterar código
   de gestor existente é rejeitada.
-- **Situação atual:** Depende de `OPEN_QUESTIONS.md` Q-ID-01/Q-ID-02.
+- **Situação atual:** Implementado no schema físico do Dia 2, Sessão 1
+  (`manager_profiles.manager_code`, geração por sequence, `CHECK` de
+  formato, `UNIQUE`, trigger de imutabilidade); coberto por
+  `tests/schema.test.ts`. Falta RLS e a aplicação ainda não consome essa
+  tabela.
 
 ### REQ-USR-02 — Assistente virtual nomeável por cada funcionário
 
@@ -68,7 +76,10 @@
 - **Dia previsto:** Dia 2.
 - **Critério futuro de aceite:** código permanece idêntico após qualquer
   transferência (REQ-ADM-02).
-- **Situação atual:** Depende de `OPEN_QUESTIONS.md` Q-ID-03.
+- **Situação atual:** Implementado no schema físico do Dia 2, Sessão 1
+  (`projects.project_code`, geração por sequence, `CHECK` de formato,
+  `UNIQUE`, trigger de imutabilidade); coberto por `tests/schema.test.ts`.
+  Falta RLS e a aplicação ainda não consome essa tabela.
 
 ### REQ-PRJ-02 — Identificação visual padrão do projeto
 
@@ -247,7 +258,10 @@
 - **Dia previsto:** Dia 2.
 - **Critério futuro de aceite:** teste automatizado de acesso negado
   entre carteiras distintas (ver `RISKS.md` R-01).
-- **Situação atual:** Não implementado.
+- **Situação atual:** Preparado, não aplicado — toda tabela sensível
+  (`app_users`, `manager_profiles`, `companies`, `projects`,
+  `audit_logs`) já carrega `organization_id` desde o Dia 2, Sessão 1.
+  RLS em si (o controle de acesso real) é a Sessão 3 do Dia 2.
 
 ### REQ-SEC-02 — Evento de auditoria para toda ação sensível
 
@@ -260,7 +274,11 @@
   módulo é implementado; validação final Dia 20.
 - **Critério futuro de aceite:** toda ação sensível listada em
   `DOMAIN.md` seção 5.10 gera evento de auditoria imutável.
-- **Situação atual:** Não implementado.
+- **Situação atual:** Tabela `audit_logs` criada no Dia 2, Sessão 1, com
+  os onze campos exigidos por `DOMAIN.md` 5.12 e append-only por trigger
+  (`UPDATE`/`DELETE` rejeitados incondicionalmente). Nenhum módulo da
+  aplicação grava eventos ainda — isso é responsabilidade de cada módulo
+  quando for implementado.
 
 ### REQ-CAP-01 — Cálculo de capacidade segura por gestor
 

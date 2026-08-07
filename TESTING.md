@@ -22,6 +22,28 @@
 - Serão introduzidos quando houver Supabase e rotas que dependam de estado
   persistido. Usarão um banco de teste isolado, nunca o banco de produção.
 
+## Testes de schema sem banco (Dia 2, Sessão 1)
+
+- `tests/codes.test.ts` cobre `src/lib/codes.ts` (funções puras): formato
+  válido/inválido de código de gestor (3 dígitos) e de projeto (5
+  dígitos), formatação com zero à esquerda e rejeição de limites (zero,
+  negativo, não inteiro, acima da faixa).
+- `tests/schema.test.ts` lê `supabase/migrations/*_core_schema.sql` como
+  texto (sem conectar em nenhum Postgres) e verifica que a migration
+  contém: as doze tabelas centrais obrigatórias, `gen_random_uuid()` como
+  origem das chaves primárias, `organization_id` nas tabelas sensíveis,
+  o formato e a imutabilidade dos códigos de gestor/projeto, a separação
+  entre estágio e saúde do projeto (com os onze estágios e as quatro
+  saúdes mínimas), os campos obrigatórios de auditoria e os triggers que
+  tornam `audit_logs` append-only.
+- Este teste de schema é deliberadamente um teste de string, não uma
+  execução real de SQL: ele pega um erro grave (tabela/coluna esquecida,
+  constraint removida por engano), mas não substitui rodar a migration
+  contra um Postgres de verdade. Isso é aceitável nesta sessão porque não
+  há Supabase local conectado; quando houver, um teste de integração real
+  (aplicar a migration em um banco de teste efêmero) deve ser adicionado
+  além deste, não no lugar dele.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

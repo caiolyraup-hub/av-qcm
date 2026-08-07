@@ -2,7 +2,7 @@
 
 ## Sessão atual
 
-Dia 1, Sessão 3 — Integração, decisões, CI e definição de pronto.
+Dia 2, Sessão 1 — Banco e isolamento (fundação do schema físico).
 
 ## Concluído
 
@@ -62,27 +62,46 @@ sessão):**
 - `README.md`, `AGENTS.md`, `TESTING.md`, `RUNBOOK.md`, `PROMPT_LOG.md`
   atualizados.
 
+**Dia 2, Sessão 1 (banco e isolamento — fundação, esta sessão):**
+
+- `supabase/migrations/20260807000001_core_schema.sql` criada: schema
+  central em SQL puro (organizações, usuários internos, papéis, código
+  de gestor, clientes/decisores, projetos, histórico de atribuição,
+  cascas de onboarding/formulário de design, auditoria).
+- Geração de código de gestor (3 dígitos) e de projeto (5 dígitos) via
+  sequence do Postgres, com constraint de formato e trigger de
+  imutabilidade — sem RLS ainda (Dia 2, Sessão 3).
+- `supabase/seed.sql` criado: organização QCM Digital, cinco papéis do
+  sistema, Caio Lyra como usuário e gestor `001`.
+- `src/types/domain.ts` (estágio/saúde de projeto, código de papel) e
+  `src/lib/codes.ts` (validação/formatação pura de códigos) criados.
+- `tests/codes.test.ts` (validação, formatação, padding, rejeição de
+  limites) e `tests/schema.test.ts` (a migration contém as tabelas
+  centrais e os campos de isolamento/auditoria) criados — 34 testes no
+  total, todos sem dependência de banco real.
+- `DATA_MODEL.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TESTING.md`,
+  `docs/TRACEABILITY.md`, `docs/OPEN_QUESTIONS.md` atualizados.
+
 ## Em andamento
 
-- Nenhum item em andamento. Todas as verificações obrigatórias
-  (`git diff --check`, links, IDs cruzados, `format:check`, `lint`,
-  `typecheck`, `test`, `build`) passaram nesta sessão — ver
-  `PROMPT_LOG.md`. **Dia 1 (Sessões 1–3) está concluído.**
+- Nenhum item em andamento. Verificações obrigatórias desta sessão
+  (`format:check`, `lint`, `typecheck`, `test`, `build`) passaram — ver
+  `PROMPT_LOG.md`.
 
 ## Próximas sessões (Dia 2 em diante)
 
-| Dia | Tema                                                | Depende de                                                       |
-| --: | --------------------------------------------------- | ---------------------------------------------------------------- |
-|   2 | Banco e isolamento (schema físico, RLS, migrations) | Contratos de completude e decisões de identificação desta sessão |
-|   3 | Autenticação, papéis e Rosa                         | Dia 2                                                            |
-|   4 | Interface funcional (shell)                         | Dia 3                                                            |
-|   5 | Projetos e carteira (+ webhook Cremona)             | Dia 2, Dia 3                                                     |
+| Dia | Tema                                       | Depende de                 |
+| --: | ------------------------------------------ | -------------------------- |
+|   2 | Banco e isolamento — RLS (Sessão 3 do dia) | Schema físico desta sessão |
+|   3 | Autenticação, papéis e Rosa                | Dia 2                      |
+|   4 | Interface funcional (shell)                | Dia 3                      |
+|   5 | Projetos e carteira (+ webhook Cremona)    | Dia 2, Dia 3               |
 
 Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
-- Nenhum bloqueio técnico ou de produto que impeça o início do Dia 2.
+- Nenhum bloqueio técnico ou de produto que impeça a Sessão 2/3 do Dia 2.
   Questões abertas remanescentes (ver `docs/OPEN_QUESTIONS.md`) são
   classificadas como "bloqueia um dia futuro", "não bloqueadora",
   "decisão configurável pela Rosa" ou "validação de piloto" — nenhuma
@@ -90,10 +109,17 @@ Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Dívidas técnicas
 
-- Nenhuma dívida técnica de código (nenhum arquivo em `src/`,
-  `package.json` ou lockfile foi alterado nas Sessões 2 e 3). A CI criada
-  nesta sessão ainda não foi executada no GitHub (sem remote configurado)
-  — validada apenas localmente.
+- RLS ainda não existe sobre o schema criado nesta sessão — previsto
+  para a Sessão 3 do Dia 2. Toda tabela sensível já carrega
+  `organization_id` para que isso não exija alterar o formato das
+  tabelas.
+- Colunas estruturadas dos contratos de 26 campos (onboarding) e 17
+  campos (formulário de design) ainda não existem — `onboarding_records`
+  e `design_brief_versions` guardam apenas uma casca versionada
+  (`data jsonb`) até o Dia 11.
+- Nenhuma conexão com Supabase remoto foi criada; a migration e o seed
+  só foram validados como SQL (schema testado por string, não executado
+  contra um Postgres real nesta sessão — ver `TESTING.md`).
 
 ## Itens fora do MVP
 

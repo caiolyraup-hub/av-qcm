@@ -87,4 +87,43 @@
   referências quebradas, `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm run test` (3/3), `npm run build` — todos com
   sucesso.
+- **Commit final:** `89ac4b4` — `chore: finalize day 1 integration
+standards`.
+
+## Dia 2, Sessão 1
+
+- **Objetivo da sessão:** criar a fundação do banco de dados e do
+  isolamento lógico da aplicação — entidades centrais, migration SQL,
+  códigos e relações principais — preparando o sistema para
+  Supabase/Postgres, sem conectar em Supabase remoto, sem autenticação
+  real, sem RLS final e sem integrações externas.
+- **Data de execução:** 2026-08-07.
+- **Ferramenta executora:** Claude Code.
+- **Baseline:** branch `d01-s03-integracao`, commit `89ac4b4`, árvore
+  limpa, sem remote. Branch `d02-s01-banco-entidades` criada a partir de
+  `89ac4b4`.
+- **Arquivos criados:** `supabase/migrations/20260807000001_core_schema.sql`,
+  `supabase/seed.sql`, `src/types/domain.ts`, `src/lib/codes.ts`,
+  `tests/codes.test.ts`, `tests/schema.test.ts`.
+- **Arquivos atualizados:** `DATA_MODEL.md`, `ARCHITECTURE.md`,
+  `DECISIONS.md`, `TASKS.md`, `TESTING.md`, `docs/TRACEABILITY.md`,
+  `docs/OPEN_QUESTIONS.md`.
+- **Resultado:** doze tabelas centrais criadas em SQL puro
+  (`organizations`, `app_users`, `roles`, `user_roles`,
+  `manager_profiles`, `companies`, `decision_makers`, `projects`,
+  `project_assignments`, `onboarding_records`, `design_brief_versions`,
+  `audit_logs`); código de gestor (3 dígitos, `001` reservado para Caio)
+  e código de projeto (5 dígitos) gerados por sequence do Postgres, com
+  constraint de formato e trigger de imutabilidade; estágio operacional
+  (11 valores) e saúde do projeto (4 valores) como colunas
+  independentes; histórico de atribuição/transferência apensável;
+  auditoria com os onze campos exigidos por `docs/DOMAIN.md` 5.12 e
+  append-only por trigger; `organization_id` presente em toda tabela
+  sensível, preparando RLS sem exigir reshape; seed local com a
+  organização QCM e Caio Lyra como gestor `001`; funções puras de
+  validação/formatação de código em TypeScript, com 34 testes Vitest
+  (código + schema por string) sem dependência de banco real.
+- **Testes executados:** `npm run format:check`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (34/34), `npm run build` — todos
+  com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

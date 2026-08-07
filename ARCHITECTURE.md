@@ -74,13 +74,38 @@ Next.js (nenhuma delas vira serviço separado sem decisão registrada em
   de variáveis de ambiente.
 - Nenhum deploy foi realizado nesta sessão.
 
-## Supabase (planejado)
+## Supabase e migrations (Dia 2 em diante)
 
 Será a fonte de PostgreSQL, autenticação e armazenamento interno da AV. O
 banco da AV é a **fonte principal da verdade** da organização — dados
 importados de ferramentas externas (Trello, planilhas do Meta Ads) são
-sincronizados para dentro dele, não o contrário. Schema físico e políticas
-de acesso serão definidos a partir do Dia 2 (ver `DATA_MODEL.md`).
+sincronizados para dentro dele, não o contrário.
+
+- **Estratégia de schema:** SQL puro versionado em `supabase/migrations/`,
+  uma migration por incremento de schema, nomeada
+  `<timestamp>_<descrição>.sql` (convenção do Supabase CLI). Nenhuma
+  ferramenta de ORM/ODM gera o schema; o SQL é a fonte da verdade do
+  formato dos dados, revisável em diff como qualquer outro código.
+- **Dia 2, Sessão 1:** primeira migration
+  (`supabase/migrations/20260807000001_core_schema.sql`) com as entidades
+  centrais (organização, usuários internos, papéis, código de gestor,
+  clientes/decisores, projetos, histórico de atribuição, cascas de
+  onboarding/formulário de design, auditoria). Detalhe completo em
+  `DATA_MODEL.md`, seção "Modelo físico".
+- **Ambiente local:** as migrations rodam contra um Postgres local
+  (Supabase CLI/`supabase start`, quando instalado) ou qualquer Postgres
+  compatível. **Nenhum projeto Supabase remoto foi criado ou conectado
+  nesta sessão** — não há credencial, URL de projeto ou chave real em
+  lugar nenhum do repositório.
+- **Seed local:** `supabase/seed.sql` cria a organização QCM e o usuário
+  Caio Lyra (gestor `001`) para desenvolvimento local. Não contém
+  segredo — é dado de organização/usuário, não credencial.
+- **RLS:** deliberadamente ainda não implementada. Toda tabela sensível
+  já carrega `organization_id` para que a Sessão 3 do Dia 2 adicione
+  políticas sem precisar alterar o formato das tabelas.
+- **Autenticação:** ainda não implementada (Dia 3). A migration desta
+  sessão não depende de `auth.users` do Supabase nem de qualquer
+  mecanismo de sessão.
 
 ## Camada futura de IA
 
@@ -149,8 +174,9 @@ Essa regra vale desde a primeira integração implementada.
 
 ## Decisões ainda a implementar em sessões futuras
 
-- Autenticação real de funcionários e papéis/permissões.
-- Schema físico do banco (migrations) e políticas de acesso (RLS).
+- Autenticação real de funcionários e papéis/permissões (Dia 3).
+- Políticas de acesso (RLS) sobre o schema físico criado no Dia 2,
+  Sessão 1 (Dia 2, Sessão 3).
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
 - Pipeline de deploy (a CI local já existe; deploy continua fora de
