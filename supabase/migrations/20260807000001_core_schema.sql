@@ -167,7 +167,12 @@ create table decision_makers (
   contact_info text,
   is_primary boolean not null default true,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- Composite unique key so `projects` can enforce, via its own composite
+  -- FK below, that a project's decision_maker always belongs to that same
+  -- project's company. Redundant with the primary key for uniqueness
+  -- purposes, but required by Postgres to be the target of a composite FK.
+  constraint decision_makers_id_company_unique unique (id, company_id)
 );
 
 create index idx_decision_makers_company_id on decision_makers (company_id);
@@ -209,7 +214,12 @@ create table projects (
   ),
   constraint projects_health_check check (
     health in ('healthy', 'attention', 'risk', 'critical')
-  )
+  ),
+  -- Composite FK against decision_makers(id, company_id): when a decision
+  -- maker is set, it must belong to this project's own company. Without
+  -- this, nothing stops a project from pointing at another company's
+  -- decision maker. NULL decision_maker_id still passes (MATCH SIMPLE).
+  constraint projects_decision_maker_company_fk foreign key (decision_maker_id, company_id) references decision_makers (id, company_id)
 );
 
 create index idx_projects_organization_id on projects (organization_id);
@@ -240,11 +250,66 @@ create table project_assignments (
   assigned_at timestamptz not null default now(),
   unassigned_at timestamptz,
   reason text,
-  is_current boolean not null default true
+  is_current boolean not null default true,
+  constraint project_assignments_dates_check check (
+    unassigned_at is null or unassigned_at >= assigned_at
+  ),
+  -- Couples is_current to unassigned_at so the two columns can never say
+  -- different things about the same row (e.g. is_current = true on a row
+  -- that was already closed out).
+  constraint project_assignments_current_consistency check (
+    (is_current and unassigned_at is null)
+    or (not is_current and unassigned_at is not null)
+  )
 );
 
 create index idx_project_assignments_project_id on project_assignments (project_id);
 create index idx_project_assignments_manager_id on project_assignments (manager_id);
+
+-- "Um projeto tem sempre um único gestor responsável em um dado instante"
+-- (docs/DOMAIN.md invariantes, seção 8) — enforced here, not just assumed
+-- by the application: at most one is_current row per project.
+create unique index uq_project_assignments_one_current_per_project
+  on project_assignments (project_id)
+  where is_current;
+
+-- Supports the Session 3 RLS pattern "gestor vê apenas os projetos que
+-- gerencia atualmente" (WHERE manager_id = :current_manager AND is_current).
+create index idx_project_assignments_manager_current
+  on project_assignments (manager_id)
+  where is_current;
+
+-- Append-only history: an assignment row may only be closed out
+-- (unassigned_at/is_current set once) — never have its project, manager,
+-- author, original timestamp or reason rewritten, and never deleted.
+create function prevent_assignment_history_rewrite() returns trigger
+language plpgsql as $$
+begin
+  if NEW.project_id is distinct from OLD.project_id
+    or NEW.manager_id is distinct from OLD.manager_id
+    or NEW.assigned_by is distinct from OLD.assigned_by
+    or NEW.assigned_at is distinct from OLD.assigned_at
+    or NEW.reason is distinct from OLD.reason then
+    raise exception 'project_assignments rows are append-only: only unassigned_at/is_current may change, to close an assignment';
+  end if;
+  return NEW;
+end;
+$$;
+
+create function prevent_assignment_delete() returns trigger
+language plpgsql as $$
+begin
+  raise exception 'project_assignments is append-only: DELETE is not allowed';
+end;
+$$;
+
+create trigger trg_project_assignments_append_only
+before update on project_assignments
+for each row execute function prevent_assignment_history_rewrite();
+
+create trigger trg_project_assignments_no_delete
+before delete on project_assignments
+for each row execute function prevent_assignment_delete();
 
 -- ---------------------------------------------------------------------------
 -- onboarding_records / design_brief_versions — versioned shells only.
@@ -266,7 +331,11 @@ create table onboarding_records (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (project_id, version),
-  constraint onboarding_records_status_check check (status in ('in_progress', 'completed'))
+  constraint onboarding_records_status_check check (status in ('in_progress', 'completed')),
+  constraint onboarding_records_completed_consistency check (
+    (status = 'completed' and completed_at is not null)
+    or (status = 'in_progress' and completed_at is null)
+  )
 );
 
 create index idx_onboarding_records_project_id on onboarding_records (project_id);
@@ -281,7 +350,11 @@ create table design_brief_versions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (project_id, version),
-  constraint design_brief_versions_status_check check (status in ('in_progress', 'completed'))
+  constraint design_brief_versions_status_check check (status in ('in_progress', 'completed')),
+  constraint design_brief_versions_completed_consistency check (
+    (status = 'completed' and completed_at is not null)
+    or (status = 'in_progress' and completed_at is null)
+  )
 );
 
 create index idx_design_brief_versions_project_id on design_brief_versions (project_id);
@@ -318,6 +391,7 @@ create index idx_audit_logs_organization_id on audit_logs (organization_id);
 create index idx_audit_logs_related_project_id on audit_logs (related_project_id);
 create index idx_audit_logs_actor_user_id on audit_logs (actor_user_id);
 create index idx_audit_logs_action_type on audit_logs (action_type);
+create index idx_audit_logs_created_at on audit_logs (created_at);
 
 create function prevent_audit_log_mutation() returns trigger
 language plpgsql as $$

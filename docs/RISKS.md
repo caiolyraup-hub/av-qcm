@@ -26,7 +26,11 @@
   autenticação e papéis).
 - **Evidência de resolução:** teste automatizado de acesso negado
   entre carteiras distintas.
-- **Status:** Identificado.
+- **Status:** Identificado — fundamentos de isolamento
+  (`organization_id`, histórico de atribuição com um único gestor atual
+  por projeto garantido por índice único) e revisão de segurança
+  concluídos na Sessão 2 do Dia 2; RLS em si segue pendente da Sessão 3.
+  Ver `docs/THREAT_MODEL.md` T-01/T-02.
 
 ### R-02 — Exposição das conversas internas para usuários não autorizados
 
@@ -66,7 +70,11 @@
 - **Dia em que será tratado:** Dia 2 (fundamentos) e Dia 3.
 - **Evidência de resolução:** 100% das ações administrativas sensíveis
   com evento de auditoria correspondente.
-- **Status:** Identificado.
+- **Status:** Identificado — `audit_logs` já é append-only por trigger
+  desde o Dia 2 Sessão 1 (nenhuma interface comum apaga/reescreve um
+  evento). O que falta é a aplicação **obrigar** a gravação do evento
+  antes do efeito de cada ação de Rosa — não é algo que o banco garanta
+  sozinho para uma ação arbitrária. Ver `docs/THREAT_MODEL.md` T-04.
 
 ### R-04 — Confusão entre dados pessoais externos e conversas corporativas da AV
 
@@ -656,7 +664,11 @@
 - **Dia em que será tratado:** Dia 2.
 - **Evidência de resolução:** teste de restauração de backup realizado
   com sucesso antes do primeiro dado real de cliente.
-- **Status:** Identificado.
+- **Status:** Identificado — nenhum backup gerenciado configurado ainda
+  (não há Supabase remoto). A parte de auditoria/histórico não
+  substituível por resumo já está protegida contra apagamento indevido
+  (`audit_logs` e, desde a Sessão 2, `project_assignments`, ambas
+  append-only por trigger) — ver `docs/THREAT_MODEL.md` T-05.
 
 ### R-33 — Dependência de nomenclaturas atuais do Meta Ads
 

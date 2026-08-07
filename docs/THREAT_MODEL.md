@@ -1,0 +1,409 @@
+# THREAT_MODEL.md — Modelo de ameaças do banco de dados
+
+> Criado no Dia 2, Sessão 2, como parte da revisão de segurança do schema
+> físico produzido na Sessão 1
+> (`supabase/migrations/20260807000001_core_schema.sql`). Foco: ameaças
+> específicas de banco de dados e isolamento — não substitui
+> [`docs/RISKS.md`](./RISKS.md), que cobre o risco do produto como um
+> todo. Onde uma ameaça aqui já tem um risco correspondente em
+> `RISKS.md`, o ID é referenciado em vez de duplicar a descrição.
+>
+> IDs estáveis `T-01`…`T-16`. Nenhuma ameaça aqui foi mitigada por RLS
+> ainda — RLS final é a Sessão 3 do Dia 2. As mitigações "no MVP" listadas
+> abaixo são o que **já existe hoje** (constraints, triggers, índices) ou
+> o que está **planejado e documentado** para a Sessão 3, nunca uma
+> alegação de que o problema já está resolvido em produção.
+
+---
+
+### T-01 — Vazamento entre organizações
+
+- **Descrição:** um usuário autenticado de uma organização consegue ler
+  ou alterar dados de outra organização (hoje só existe a QCM Digital,
+  mas o schema já foi desenhado para múltiplas).
+- **Impacto:** Alto — exposição de dados de clientes/projetos entre
+  operações que deveriam ser independentes.
+- **Probabilidade inicial:** Baixa hoje (single-tenant, sem autenticação
+  real, sem acesso externo), mas se torna real assim que houver uma
+  segunda organização e usuários autenticados.
+- **Mitigação prevista no MVP:** `organization_id` presente em toda
+  tabela de entrada (`app_users`, `manager_profiles`, `companies`,
+  `projects`, `audit_logs`) desde a Sessão 1; RLS por `organization_id`
+  é o item central da Sessão 3 (ver "Preparação para RLS" em
+  `DATA_MODEL.md`).
+- **O que deve ser testado depois:** consulta/alteração cross-org
+  negada por RLS, para cada tabela isolada; teste de que uma tabela
+  filha (ex.: `decision_makers`, sem `organization_id` próprio) também
+  fica isolada pela política aplicada via `company_id`.
+- **Risco relacionado:** `docs/RISKS.md` R-01, R-35.
+
+### T-02 — Gestor vendo projeto que não é dele
+
+- **Descrição:** um gestor consulta ou altera um projeto fora da sua
+  carteira atual.
+- **Impacto:** Alto — quebra de confidencialidade comercial entre
+  carteiras de gestores distintos.
+- **Probabilidade inicial:** Média (é o cenário de acesso indevido mais
+  fácil de ocorrer por erro de implementação, não por má-fé).
+- **Mitigação prevista no MVP:** `project_assignments` mantém histórico
+  apensável com no máximo uma linha `is_current = true` por projeto
+  (`uq_project_assignments_one_current_per_project`, adicionado nesta
+  sessão); `projects.current_manager_id` aponta o responsável atual. RLS
+  da Sessão 3 deve restringir `SELECT`/`UPDATE` de `projects` ao gestor
+  cujo `manager_profiles.user_id` corresponde ao usuário autenticado e
+  que tem uma atribuição `is_current` para aquele projeto.
+- **O que deve ser testado depois:** gestor A não consegue ler/alterar
+  projeto atribuído a gestor B; gestor recém-transferido perde acesso ao
+  projeto antigo assim que a transferência é registrada.
+- **Risco relacionado:** `docs/RISKS.md` R-01.
+
+### T-03 — Vendedor alterando dados que não deveria
+
+- **Descrição:** o papel Vendedor (responsável por cadastro inicial de
+  cliente/decisor) consegue alterar dados fora do seu escopo — ex.:
+  mudar o estágio operacional de um projeto, reatribuir um gestor, ou
+  editar dados de auditoria.
+- **Impacto:** Médio-Alto — dados operacionais alterados por quem não
+  tem autoridade de negócio para isso, sem ser necessariamente má-fé.
+- **Probabilidade inicial:** Média — sem RLS por papel, qualquer usuário
+  autenticado teria acesso de escrita irrestrito hoje.
+- **Mitigação prevista no MVP:** papéis já modelados como N-para-N
+  (`user_roles`), permitindo políticas RLS diferentes por papel na
+  Sessão 3; o vendedor deve ter `INSERT`/`UPDATE` limitado a
+  `companies`/`decision_makers`/criação inicial de `projects`, sem
+  `UPDATE` em `stage`, `health`, `current_manager_id` ou em qualquer
+  tabela de auditoria/atribuição.
+- **O que deve ser testado depois:** tentativa de um usuário só com
+  papel `salesperson` de alterar `projects.stage` ou
+  `project_assignments` é negada.
+- **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
+  ameaça nova identificada nesta revisão.
+
+### T-04 — Rosa com poder alto demais sem auditoria
+
+- **Descrição:** a conta Rosa (assistente do Proprietário, acesso
+  administrativo total) executa uma ação sensível sem deixar rastro
+  auditável.
+- **Impacto:** Alto — poder administrativo não verificável é o oposto do
+  que `docs/DOMAIN.md` seção 5.12 exige.
+- **Probabilidade inicial:** Média se a auditoria não for obrigatória a
+  nível de aplicação (o banco por si só não obriga que toda ação de Rosa
+  gere um evento — ele só impede que o evento, uma vez criado, seja
+  apagado ou alterado).
+- **Mitigação prevista no MVP:** `audit_logs` já é append-only por
+  trigger (`trg_audit_logs_no_update`, `trg_audit_logs_no_delete`) desde
+  a Sessão 1 — nenhuma interface operacional comum apaga ou reescreve um
+  evento já gravado. O que falta (Sessão 3/Dia 3): a camada de aplicação
+  **obrigar** a gravação do evento antes de qualquer efeito da ação de
+  Rosa (não é algo que uma constraint de banco consiga garantir sozinha
+  para uma ação arbitrária).
+  - Como o acesso administrativo da Rosa é uma exceção real e
+    esperada, deliberadamente não deve implementar isso como
+    exceção hardcoded na aplicação; deve ser um papel (`owner`/
+    `administrator`) com política RLS própria, testável como as
+    demais.
+- **O que deve ser testado depois:** toda ação administrativa simulada
+  (atribuição, transferência, alteração de papel) só é aceita se
+  acompanhada de um evento de auditoria correspondente na mesma
+  transação.
+- **Risco relacionado:** `docs/RISKS.md` R-03.
+
+### T-05 — Apagamento indevido de histórico
+
+- **Descrição:** um registro de histórico (atribuição/transferência de
+  projeto, evento de auditoria) é apagado ou reescrito, destruindo a
+  trilha que deveria ser permanente.
+- **Impacto:** Alto — quebra a garantia de rastreabilidade que sustenta
+  toda a seção 5.12 de `docs/DOMAIN.md`.
+- **Probabilidade inicial:** Baixa a partir desta sessão (ver
+  mitigação), mas era **real e não coberta** antes desta revisão —
+  `project_assignments` não tinha proteção alguma contra `UPDATE`/
+  `DELETE` até agora.
+- **Mitigação prevista no MVP:** `audit_logs` já era append-only desde a
+  Sessão 1. Nesta sessão, `project_assignments` ganhou a mesma proteção:
+  `trg_project_assignments_no_delete` bloqueia qualquer `DELETE`, e
+  `trg_project_assignments_append_only` permite apenas o `UPDATE`
+  esperado (fechar uma atribuição via `unassigned_at`/`is_current`),
+  rejeitando qualquer tentativa de reescrever `project_id`, `manager_id`,
+  `assigned_by`, `assigned_at` ou `reason` de uma linha já existente.
+- **O que deve ser testado depois:** tentativa de `DELETE` em
+  `project_assignments`/`audit_logs` falha; tentativa de `UPDATE` que
+  altere um campo além de `unassigned_at`/`is_current` em
+  `project_assignments` falha; o `UPDATE` legítimo de fechamento
+  continua funcionando.
+- **Risco relacionado:** `docs/RISKS.md` R-03, R-26, R-32.
+
+### T-06 — Alteração indevida de códigos imutáveis
+
+- **Descrição:** o código de gestor (3 dígitos) ou de projeto (5
+  dígitos) de um registro existente é alterado, quebrando a garantia de
+  imutabilidade exigida pelo domínio.
+- **Impacto:** Alto — o código é a identidade pública e permanente de
+  gestor/projeto; alterá-lo invalida referências externas e histórico.
+- **Probabilidade inicial:** Baixa — protegido por trigger desde a
+  Sessão 1.
+- **Mitigação prevista no MVP:** `trg_manager_profiles_immutable_code` e
+  `trg_projects_immutable_code` (função `prevent_code_update()`)
+  rejeitam qualquer `UPDATE` que altere `manager_code`/`project_code`.
+  Formato também é reforçado por `CHECK` (`^[0-9]{3}$`/`^[0-9]{5}$`) além
+  do `UNIQUE`.
+- **O que deve ser testado depois:** tentativa de `UPDATE` alterando
+  `manager_code`/`project_code` falha, inclusive quando feita por um
+  papel com privilégio administrativo — a imutabilidade não deve ter
+  exceção, nem para o Proprietário/Rosa.
+- **Risco relacionado:** nenhum risco dedicado — coberto pelas
+  invariantes de `docs/DOMAIN.md` seção 8; ver `tests/schema.test.ts`.
+
+### T-07 — Seed com dado sensível
+
+- **Descrição:** o arquivo de seed local (`supabase/seed.sql`) passa a
+  conter, por engano, uma senha, token, chave de API ou dado pessoal de
+  cliente/decisor real.
+- **Impacto:** Crítico se acontecer — segredo versionado em texto plano
+  no repositório é irreversível sem rotação de credencial.
+- **Probabilidade inicial:** Baixa (revisado nesta sessão, sem nenhum
+  segredo encontrado), mas é um erro fácil de introduzir em uma edição
+  futura sem revisão.
+- **Mitigação prevista no MVP:** `supabase/seed.sql` revisado nesta
+  sessão — contém apenas a organização QCM Digital, os cinco papéis do
+  sistema e Caio Lyra como usuário/gestor `001`, com um e-mail já
+  documentado como dado de ambiente (não uma credencial). Nenhuma senha,
+  token ou chave. `tests/schema.test.ts` ganhou um teste estático que
+  varre o seed em busca de padrões óbvios de segredo (`password`,
+  `secret`, `token`, `api_key`, blocos `-----BEGIN`).
+- **O que deve ser testado depois:** o mesmo teste estático deve
+  continuar rodando em toda sessão que editar o seed; regra de revisão
+  manual antes de qualquer commit que toque `supabase/seed.sql`.
+- **Risco relacionado:** `docs/RISKS.md` R-06.
+
+### T-08 — Prompt ou IA recebendo segredo, senha ou dado que não precisa
+
+- **Descrição:** quando a camada de IA existir (Dia 8+), um prompt
+  construído a partir de dados do banco inclui, sem necessidade,
+  credenciais, tokens ou dados pessoais sensíveis (ex.: todo o
+  `previous_value`/`new_value` de um `audit_logs` que por acaso contém
+  um segredo de integração).
+- **Impacto:** Alto — segredo exposto a um provedor de IA externo não é
+  recuperável (mesmo com zero-retention, o dano de exposição já ocorreu).
+- **Probabilidade inicial:** Baixa hoje (nenhuma IA integrada ainda), mas
+  é uma ameaça que precisa de uma regra de design antes do Dia 8, não
+  depois.
+- **Mitigação prevista no MVP:** nenhuma tabela desta migration guarda
+  segredo (nenhuma coluna de senha/token/chave existe hoje). Regra a
+  aplicar a partir do Dia 8: nenhum builder de contexto de prompt deve
+  serializar `audit_logs.previous_value`/`new_value` ou qualquer coluna
+  de uma futura tabela de credenciais diretamente — sempre por
+  allow-list de campos, nunca por serialização genérica de linha.
+- **O que deve ser testado depois:** teste de que o builder de contexto
+  da IA (quando existir) nunca inclui nomes de coluna de uma lista de
+  bloqueio (senha, token, secret, key, credential) no prompt final.
+- **Risco relacionado:** `docs/RISKS.md` R-06, R-07.
+
+### T-09 — Conversas corporativas confundidas com conversas pessoais
+
+- **Descrição:** um funcionário trata uma conversa com sua assistente
+  virtual dentro da AV como um espaço pessoal/privado, quando ela é, por
+  definição, um registro corporativo visível à Rosa.
+- **Impacto:** Médio-Alto — expectativa de privacidade violada, mesmo
+  que o comportamento do sistema esteja correto conforme decidido em
+  `docs/DOMAIN.md` seção 5.12.
+- **Probabilidade inicial:** Média — é mais um risco de expectativa/UX
+  do que de falha técnica, mas a modelagem de dados precisa deixar o
+  escopo explícito.
+- **Mitigação prevista no MVP:** nenhuma tabela de conversas existe
+  ainda (chega no Dia 9). Regra de design já registrada para quando
+  existir: toda conversa é corporativa por padrão, sem um estado "modo
+  privado"; a interface deve informar isso de forma explícita antes do
+  primeiro uso (decisão já tomada na Sessão 3 do Dia 1, ver
+  `DECISIONS.md`).
+- **O que deve ser testado depois:** quando a tabela de conversas for
+  criada, teste garantindo que toda linha é visível a Rosa/Proprietário
+  por padrão e que arquivar (não apagar) é a única ação destrutiva
+  disponível a um funcionário comum.
+- **Risco relacionado:** `docs/RISKS.md` R-02, R-04.
+
+### T-10 — Upload futuro de planilhas com dados sensíveis
+
+- **Descrição:** a planilha semanal do Meta Ads (Dia 15) contém, além
+  das métricas esperadas, dados sensíveis não previstos (ex.: nomes de
+  clientes finais, números de telefone) por vir de uma exportação mais
+  ampla do que o necessário.
+- **Impacto:** Médio — dado pessoal de terceiros armazenado sem
+  finalidade declarada.
+- **Probabilidade inicial:** Média — exportações de plataformas de
+  anúncio frequentemente incluem mais colunas do que o estritamente
+  necessário.
+- **Mitigação prevista no MVP:** nenhuma tabela de planilha/métrica
+  bruta existe ainda. Regra de design a aplicar no Dia 15: validar e
+  normalizar apenas os campos esperados (contrato de formato mínimo,
+  já previsto em `docs/RISKS.md` R-15); nunca persistir a planilha bruta
+  além do necessário para o trimestre operacional (ver
+  `docs/RETENTION.md`).
+- **O que deve ser testado depois:** parser rejeita/ignora colunas fora
+  do contrato esperado em vez de persistir tudo às cegas.
+- **Risco relacionado:** `docs/RISKS.md` R-15, R-05.
+
+### T-11 — Transcrições de reunião contendo dados delicados
+
+- **Descrição:** a transcrição de uma reunião (Dia 10) registra
+  informações sensíveis — financeiras, pessoais, ou de um conflito com o
+  cliente (ver `docs/RISKS.md` R-18) — sem controle de visibilidade
+  diferenciado.
+- **Impacto:** Médio-Alto — exposição de conteúdo delicado a quem não
+  precisa dele para o trabalho.
+- **Probabilidade inicial:** Média — é o tipo de dado mais propenso a
+  conter algo sensível não antecipado, por vir de fala livre.
+- **Mitigação prevista no MVP:** nenhuma tabela de reunião/transcrição
+  existe ainda. Regra de design a aplicar no Dia 10: transcrição
+  associada ao projeto (visível a quem tem acesso ao projeto, mais
+  Rosa/Proprietário) e não pública a toda a organização; sinalização de
+  sensibilidade (`docs/RISKS.md` R-18) deve ser um campo explícito, não
+  inferido silenciosamente.
+- **O que deve ser testado depois:** isolamento de leitura de
+  transcrição segue o mesmo escopo de projeto que os demais dados do
+  projeto.
+- **Risco relacionado:** `docs/RISKS.md` R-17, R-18.
+
+### T-12 — Webhooks futuros do Cremona recebendo payload falso ou duplicado
+
+- **Descrição:** o endpoint de webhook de leads (Dia 5) recebe um evento
+  duplicado (reenvio) ou forjado (não originado da landing page real).
+- **Impacto:** Médio — lead duplicado no funil comercial, ou dado falso
+  poluindo o cadastro inicial de cliente.
+- **Probabilidade inicial:** Alta para duplicação (comportamento padrão
+  de provedores de webhook, entrega at-least-once); baixa a média para
+  forjamento, dependendo do mecanismo de assinatura escolhido no Dia 5.
+- **Mitigação prevista no MVP:** nenhuma tabela de webhook/lead existe
+  ainda. Regra de design a aplicar no Dia 5: chave de idempotência por
+  evento (`docs/TESTING.md` seção Idempotência,
+  `docs/TRACEABILITY.md` REQ-INT-02) e validação de assinatura/origem
+  antes de qualquer gravação.
+- **O que deve ser testado depois:** reenvio do mesmo webhook não cria
+  um segundo registro; payload sem assinatura válida é rejeitado e
+  registrado como falha, não como lead válido.
+- **Risco relacionado:** `docs/RISKS.md` R-13, R-11.
+
+### T-13 — Integrações futuras com Trello/Drive criando divergência entre sistemas
+
+- **Descrição:** o mesmo dado (ex.: estágio de uma tarefa) diverge entre
+  a AV e sua projeção externa (Trello, Drive) por atraso de sincronização
+  ou edição direta no sistema externo.
+- **Impacto:** Médio — decisão tomada com base em dado desatualizado em
+  um dos dois lados.
+- **Probabilidade inicial:** Média — inerente a qualquer sistema com
+  projeções externas assíncronas.
+- **Mitigação prevista no MVP:** princípio já registrado em
+  `ARCHITECTURE.md` ("AV como fonte central da verdade") — todo conflito
+  se resolve a favor do banco da AV. Nenhuma tabela de projeção externa
+  existe ainda; quando existir, deve carregar um campo de
+  origem/sincronização (já recomendado em `DATA_MODEL.md`, seção
+  "Observações de modelagem para o Dia 2").
+- **O que deve ser testado depois:** teste de reconciliação corrigindo
+  uma divergência simulada a favor da AV.
+- **Risco relacionado:** `docs/RISKS.md` R-35, R-14.
+
+### T-14 — Erro humano em ações críticas sem confirmação
+
+- **Descrição:** um gestor ou o Proprietário executa uma ação crítica
+  (transferência de projeto, exclusão/condensação de memória, aumento de
+  verba) sem uma etapa de confirmação clara, por erro de clique ou
+  automação apressada.
+- **Impacto:** Alto — ações administrativas sensíveis são difíceis de
+  reverter sem deixar rastro de "correção", mesmo com auditoria.
+- **Probabilidade inicial:** Média — é o tipo de erro mais comum em
+  qualquer interface administrativa, independente de má-fé.
+- **Mitigação prevista no MVP:** `audit_logs.justification` já existe
+  para registrar a justificativa quando uma ação exigir exceção (Sessão
+  1). A exigência de confirmação explícita antes de qualquer ação
+  sensível é regra transversal já decidida em `docs/DOMAIN.md` seção
+  5.10 — falta apenas a interface (fora de escopo desta sessão, que não
+  implementa UI).
+- **O que deve ser testado depois:** quando a UI existir, teste de que
+  toda ação da lista da seção 5.10 exige uma confirmação explícita antes
+  do efeito, e que o evento de auditoria é gravado antes/junto do efeito,
+  nunca depois.
+- **Risco relacionado:** `docs/RISKS.md` R-30, R-23.
+
+---
+
+## Ameaças adicionais encontradas nesta revisão
+
+Não estavam na lista original da sessão, mas surgiram da leitura linha a
+linha do schema físico.
+
+### T-15 — Divergência de `organization_id` entre um registro e a entidade que ele referencia
+
+- **Descrição:** nada no schema impede, por exemplo, que
+  `manager_profiles.organization_id` seja diferente do
+  `organization_id` do `app_users` referenciado por `user_id` — ou que
+  `projects.organization_id` divirja do `organization_id` de
+  `companies.company_id`. Hoje isso é inofensivo porque só existe uma
+  organização (a inserção manual seria necessária para causar o
+  problema), mas deixa de ser inofensivo assim que houver uma segunda
+  organização.
+- **Impacto:** Alto — se ocorrer, é exatamente o tipo de inconsistência
+  que uma política de RLS por `organization_id` **não detectaria**: a
+  política filtraria corretamente pelo `organization_id` do próprio
+  registro, mesmo que ele esteja "errado" em relação à entidade pai.
+- **Probabilidade inicial:** Baixa nesta fase (não há caminho de
+  aplicação que permita esse erro ainda, pois não há aplicação
+  consumindo o schema); passa a depender inteiramente da disciplina da
+  camada de aplicação que for escrita a partir do Dia 3.
+- **Mitigação prevista no MVP:** documentada aqui em vez de corrigida
+  por trigger nesta sessão — uma trigger de consistência cross-tabela
+  para toda tabela filha seria uma mudança maior do que o escopo desta
+  revisão permite ("não fazer refatoração grande fora do escopo"). Fica
+  como requisito explícito para a Sessão 3: a camada de aplicação (ou
+  RLS com `WITH CHECK`) deve validar que `organization_id` de um
+  registro novo/alterado sempre bate com o da entidade pai antes de
+  aceitar a escrita.
+- **O que deve ser testado depois:** teste de integração tentando criar
+  um `manager_profiles`/`projects` com `organization_id` diferente do
+  da entidade referenciada é rejeitado, uma vez que a Sessão 3 implemente
+  a validação.
+- **Risco relacionado:** `docs/RISKS.md` R-01 (nova nuance específica de
+  banco, não coberta pelo risco original).
+
+### T-16 — `current_manager_id`/`decision_maker_id` opcionais apesar da invariante "todo projeto tem gestor/decisor"
+
+- **Descrição:** `docs/DOMAIN.md` seção 8 declara que "um projeto tem
+  sempre um único gestor responsável em um dado instante", mas
+  `projects.current_manager_id` é uma coluna opcional
+  (`references manager_profiles (id)`, sem `not null`) — o mesmo vale
+  para `decision_maker_id` em relação ao decisor do cliente.
+- **Impacto:** Médio — um projeto pode existir temporariamente "sem
+  dono" no banco, contrariando a invariante declarada, sem que nenhuma
+  constraint acuse o problema.
+- **Probabilidade inicial:** Baixa hoje (nenhuma aplicação escreve nesta
+  tabela ainda), mas é uma decisão de modelagem em aberto, não um
+  detalhe de implementação.
+- **Mitigação prevista no MVP:** deliberadamente **não corrigida** nesta
+  sessão — o momento exato em que um projeto passa a ter um gestor
+  atribuído (na criação? em uma etapa separada do onboarding?) é decisão
+  do fluxo real de atribuição, que pertence ao módulo "Carteira,
+  atribuição e transferência" (Dia 5), não a esta revisão de segurança.
+  Forçar `NOT NULL` agora, sem esse fluxo definido, arriscaria travar o
+  Dia 5 com uma escolha prematura.
+- **O que deve ser testado depois:** no Dia 5, decidir se
+  `current_manager_id` passa a ser `NOT NULL` (com atribuição obrigatória
+  no mesmo passo que a criação do projeto) ou se permanece opcional com
+  um estado `stage = 'draft'` explicitamente representando "ainda sem
+  gestor" — e testar a decisão escolhida.
+- **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
+  ameaça nova identificada nesta revisão.
+
+---
+
+## Resumo de responsabilidade
+
+| Ameaça      | Status nesta sessão                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| T-01, T-02  | Preparado (organization_id/histórico), RLS pendente (Sessão 3)                             |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes (Sessão 3)                      |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente (aplicação, Dia 3+) |
+| T-05        | Corrigido nesta sessão (`project_assignments` agora append-only)                           |
+| T-06        | Já mitigado desde a Sessão 1                                                               |
+| T-07        | Revisado nesta sessão, sem achado; teste estático adicionado                               |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                   |
+| T-14        | Regra de domínio já decidida; aguarda UI (fora de escopo)                                  |
+| T-15, T-16  | Identificado nesta sessão, documentado, correção adiada para Sessão 3/Dia 5                |

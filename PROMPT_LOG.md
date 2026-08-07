@@ -126,4 +126,47 @@ standards`.
 - **Testes executados:** `npm run format:check`, `npm run lint`,
   `npm run typecheck`, `npm run test` (34/34), `npm run build` — todos
   com sucesso.
+- **Commit final:** `8a71127` — `feat: add core database schema`.
+
+## Dia 2, Sessão 2
+
+- **Objetivo da sessão:** revisar a consistência do schema, política de
+  retenção, riscos de segurança e ameaças do banco criado na Sessão 1;
+  corrigir problemas reais e pequenos; documentar claramente o que a
+  Sessão 3 precisa implementar em RLS — sem conectar Supabase remoto,
+  sem autenticação real, sem RLS final e sem integrações externas.
+- **Data de execução:** 2026-08-07.
+- **Ferramenta executora:** Claude Code.
+- **Baseline:** branch `d02-s01-banco-entidades`, commit `8a71127`,
+  árvore limpa, sem remote. Branch `d02-s02-revisao-seguranca-retencao`
+  criada a partir de `8a71127`.
+- **Arquivos criados:** `docs/THREAT_MODEL.md`, `docs/RETENTION.md`,
+  `tests/security-docs.test.ts`.
+- **Arquivos atualizados:**
+  `supabase/migrations/20260807000001_core_schema.sql` (7 correções
+  aditivas), `tests/schema.test.ts` (8 testes novos), `DATA_MODEL.md`,
+  `ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `TESTING.md`,
+  `RUNBOOK.md`, `docs/RISKS.md`, `docs/TRACEABILITY.md`.
+  `docs/OPEN_QUESTIONS.md` não foi alterado — nenhuma questão nova foi
+  decidida nesta sessão de auditoria. `supabase/seed.sql` foi revisado e
+  não precisou de correção (consistente com o schema, sem segredo).
+- **Resultado:** migration revisada linha a linha; sete correções
+  pequenas e aditivas aplicadas (índice de `audit_logs.created_at`;
+  índice único parcial garantindo um único gestor atual por projeto;
+  índice parcial de apoio à RLS; `project_assignments` tornada
+  append-only por trigger; FK composta impedindo decisor de empresa
+  errada em um projeto; checks de consistência de datas/estado em
+  `project_assignments`, `onboarding_records` e
+  `design_brief_versions`); `docs/THREAT_MODEL.md` criado com 16
+  ameaças (14 pedidas + 2 encontradas nesta revisão: divergência de
+  `organization_id` entre entidades relacionadas, e nullability de
+  `current_manager_id`/`decision_maker_id` frente à invariante de
+  domínio); `docs/RETENTION.md` criado cobrindo nove categorias de
+  dado; seção "Preparação para RLS" adicionada a `DATA_MODEL.md` com
+  a lista de trabalho completa da Sessão 3; reconciliação documentada
+  entre o `stage` físico (11 valores) e a máquina de estados conceitual
+  de `docs/DOMAIN.md` (mais granular, por design).
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (54/54 — 20 testes novos),
+  `npm run build` — todos com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { PROJECT_HEALTH_STATUSES, PROJECT_STAGES } from "@/types/domain";
 
 /**
  * Testes de string sobre o SQL da migration — sem conexão com banco (ver
@@ -163,5 +164,59 @@ describe("migration do schema central", () => {
       "manager_id uuid not null references manager_profiles (id)",
     );
     expect(columns).toContain("unassigned_at timestamptz");
+  });
+
+  it("os estágios de projeto do SQL batem exatamente com src/types/domain.ts (PROJECT_STAGES)", () => {
+    const match = sql.match(/stage in \(\s*([\s\S]*?)\s*\)\s*\)/);
+    expect(match).not.toBeNull();
+
+    const stagesInSql = [...match![1].matchAll(/'([a-z_]+)'/g)].map(
+      (m) => m[1],
+    );
+
+    expect(new Set(stagesInSql)).toEqual(new Set(PROJECT_STAGES));
+    expect(stagesInSql).toHaveLength(PROJECT_STAGES.length);
+  });
+
+  it("os níveis de saúde de projeto do SQL batem exatamente com src/types/domain.ts (PROJECT_HEALTH_STATUSES)", () => {
+    const match = sql.match(/health in \(([^)]*)\)/);
+    expect(match).not.toBeNull();
+
+    const healthInSql = [...match![1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+
+    expect(new Set(healthInSql)).toEqual(new Set(PROJECT_HEALTH_STATUSES));
+    expect(healthInSql).toHaveLength(PROJECT_HEALTH_STATUSES.length);
+  });
+
+  it("garante um único gestor atual por projeto (índice único parcial sobre is_current)", () => {
+    expect(sql).toContain("uq_project_assignments_one_current_per_project");
+    expect(sql).toContain("on project_assignments (project_id)");
+    expect(sql).toContain("where is_current");
+  });
+
+  it("torna project_assignments append-only (fechamento permitido, reescrita e exclusão bloqueadas)", () => {
+    expect(sql).toContain("trg_project_assignments_append_only");
+    expect(sql).toContain("trg_project_assignments_no_delete");
+    expect(sql).toContain("project_assignments rows are append-only");
+    expect(sql).toContain(
+      "project_assignments is append-only: DELETE is not allowed",
+    );
+  });
+
+  it("impede que um projeto referencie um decisor de outra empresa (FK composta)", () => {
+    expect(sql).toContain("decision_makers_id_company_unique");
+    expect(sql).toContain("projects_decision_maker_company_fk");
+    expect(sql).toContain(
+      "foreign key (decision_maker_id, company_id) references decision_makers (id, company_id)",
+    );
+  });
+
+  it("mantém status e completed_at consistentes em onboarding_records e design_brief_versions", () => {
+    expect(sql).toContain("onboarding_records_completed_consistency");
+    expect(sql).toContain("design_brief_versions_completed_consistency");
+  });
+
+  it("tem índice para consultas de auditoria por período", () => {
+    expect(sql).toContain("idx_audit_logs_created_at");
   });
 });

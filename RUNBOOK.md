@@ -109,6 +109,28 @@ Nunca use `git reset --hard`, `git clean -f` ou `git checkout -- .`
 sem antes confirmar que nada relevante será perdido (ver `AGENTS.md`
 seção 9).
 
+## Cuidados ao editar migrations e o seed
+
+- `supabase/migrations/*.sql` e `supabase/seed.sql` nunca devem conter
+  senha, token, chave de API ou dado pessoal real de cliente/decisor —
+  mesmo em ambiente local. `tests/security-docs.test.ts` varre o seed em
+  busca de padrões óbvios de segredo, mas essa varredura é uma rede de
+  segurança, não uma revisão manual substituível.
+- Nunca rode `supabase/seed.sql` contra um banco que não seja local/de
+  desenvolvimento — ele recria a organização QCM e o gestor `001` com
+  IDs fixos, o que é intencional apenas para reprodutibilidade local.
+- Ao adicionar uma nova migration, prefira um arquivo aditivo (`CREATE
+TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
+  migration antiga já referenciada em outra sessão — a única exceção
+  aceita até agora foi a própria revisão do Dia 2, Sessão 2, que corrigiu
+  a migration do Dia 2, Sessão 1 porque nada havia sido aplicado em
+  nenhum ambiente real ainda (ver `DECISIONS.md`).
+- Antes de considerar uma alteração de schema pronta, confira
+  `docs/THREAT_MODEL.md` e `docs/RETENTION.md` — se a tabela nova lida
+  com dado de cliente, isolamento por organização ou histórico que não
+  pode ser apagado, ela provavelmente precisa de uma entrada em um dos
+  dois documentos.
+
 ## O que ainda não existe
 
 - Autenticação, banco de dados e qualquer integração externa (Supabase,

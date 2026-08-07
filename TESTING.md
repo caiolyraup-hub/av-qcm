@@ -44,6 +44,31 @@
   (aplicar a migration em um banco de teste efêmero) deve ser adicionado
   além deste, não no lugar dele.
 
+## Testes de revisão de segurança (Dia 2, Sessão 2)
+
+- `tests/schema.test.ts` ganhou testes que comparam o SQL da migration
+  com o código TypeScript, em vez de string fixa — os estágios e níveis
+  de saúde de projeto no `CHECK` do banco são comparados diretamente
+  contra `PROJECT_STAGES`/`PROJECT_HEALTH_STATUSES` importados de
+  `src/types/domain.ts`. Isso pega drift real entre SQL e TypeScript
+  (ex.: alguém adiciona um estágio só em um dos dois lados), não apenas
+  a presença de uma string qualquer.
+- `tests/schema.test.ts` também cobre as 7 correções desta sessão:
+  índice de `audit_logs.created_at`; índice único parcial de um único
+  gestor atual por projeto; índice parcial de apoio à RLS; triggers de
+  `project_assignments` append-only; FK composta decisor↔empresa; checks
+  de consistência `status`/`completed_at`.
+- `tests/security-docs.test.ts` (novo) cobre dois pontos que não são
+  sobre SQL: varre `supabase/seed.sql` em busca de padrões óbvios de
+  segredo (senha, token, chave de API, bloco de chave privada) via
+  regex; e confirma que `docs/THREAT_MODEL.md`/`docs/RETENTION.md`
+  existem, têm um tamanho mínimo de conteúdo e cobrem as
+  ameaças/categorias mínimas exigidas pela sessão. Não valida a
+  qualidade do conteúdo — apenas que ele existe e não foi esquecido em
+  uma edição futura.
+- Total após esta sessão: 54 testes, todos ainda sem rede, banco ou
+  navegador.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

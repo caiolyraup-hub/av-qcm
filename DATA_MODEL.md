@@ -311,3 +311,198 @@ desenvolvimento, sem dado real de cliente.
   cada uma chega na migration do dia correspondente em `docs/MODULES.md`.
 - Conexão com um projeto Supabase remoto — esta sessão só produz SQL
   local versionado.
+
+## Revisão de segurança e consistência (Dia 2, Sessão 2)
+
+> Sessão de revisão, não de nova modelagem: leu o schema da Sessão 1
+> linha a linha em busca de inconsistências reais, corrigiu o que era
+> pequeno e seguro, e documentou o resto. Modelo de ameaças completo em
+> [`docs/THREAT_MODEL.md`](./docs/THREAT_MODEL.md); política de retenção
+> em [`docs/RETENTION.md`](./docs/RETENTION.md).
+
+### Correções aplicadas na migration nesta sessão
+
+Todas aditivas — nenhuma tabela, coluna ou constraint da Sessão 1 foi
+removida ou renomeada:
+
+1. **`idx_audit_logs_created_at`** — índice óbvio que faltava: consultas
+   de auditoria por período são o padrão de uso mais comum da tabela.
+2. **`uq_project_assignments_one_current_per_project`** — índice único
+   parcial (`WHERE is_current`) que impede duas linhas `is_current =
+true` para o mesmo projeto. Antes desta sessão, nada no banco
+   impedia dois "gestores atuais" simultâneos para um mesmo projeto —
+   violação silenciosa da invariante "um projeto tem sempre um único
+   gestor responsável" (`docs/DOMAIN.md` seção 8).
+3. **`idx_project_assignments_manager_current`** — índice parcial que
+   dá suporte direto ao padrão de consulta que a RLS da Sessão 3 vai
+   usar ("gestor vê apenas os projetos que gerencia atualmente").
+4. **`project_assignments_dates_check`** e
+   **`project_assignments_current_consistency`** — impedem uma linha
+   com `unassigned_at` anterior a `assigned_at`, ou com `is_current` e
+   `unassigned_at` se contradizendo.
+5. **`trg_project_assignments_append_only`** e
+   **`trg_project_assignments_no_delete`** — `project_assignments` era
+   descrita como "histórico apensável" na Sessão 1, mas nada no banco
+   impedia `UPDATE`/`DELETE` de uma linha antiga além do fechamento
+   esperado. Agora só o fechamento (`unassigned_at`/`is_current`) pode
+   mudar; qualquer outra alteração ou exclusão é rejeitada — o mesmo
+   padrão já aplicado a `audit_logs` desde a Sessão 1.
+6. **`decision_makers_id_company_unique`** + FK composta
+   **`projects_decision_maker_company_fk`** — impede que um projeto
+   referencie um decisor de uma empresa diferente da sua própria
+   (`projects.company_id`). Antes, nada no banco impedia essa
+   inconsistência.
+7. **`onboarding_records_completed_consistency`** e
+   **`design_brief_versions_completed_consistency`** — impedem
+   `status = 'completed'` sem `completed_at` preenchido (e vice-versa).
+
+Cobertas por testes novos em `tests/schema.test.ts` — ver `TESTING.md`.
+
+### Reconciliação: `stage` físico vs. estados conceituais de `docs/DOMAIN.md`
+
+O enum físico `projects.stage` (11 valores: `draft`, `onboarding`,
+`production`, `approval`, `launch_window`, `ramp_up`, `delivery`,
+`scale`, `paused`, `closed`, `archived`) é **deliberadamente mais
+grosso** do que a máquina de estados conceitual de
+`docs/DOMAIN.md` seção 7.1 (`Criado → Pré-onboarding → Onboarding →
+Aguardando formulário → Produção inicial → Aguardando aprovação →
+Janela de lançamento → Campanha publicada → Rampagem → Operação
+recorrente → Escala → (Em risco | Pausado) → Encerrado → Arquivado`).
+
+Isso não é uma inconsistência a corrigir — é a lista mínima que a
+própria sessão do Dia 2 pediu explicitamente, para não travar o schema
+físico em uma granularidade que ainda pode mudar por módulo. A relação
+entre as duas é:
+
+- `draft` cobre `Criado`/`Pré-onboarding`.
+- `onboarding` cobre `Onboarding`/`Aguardando formulário` — a
+  sub-distinção (formulário pendente ou não) vive em
+  `onboarding_records`/`design_brief_versions` (via `status`), não como
+  um valor a mais de `stage`.
+- `production` cobre `Produção inicial`.
+- `approval` cobre `Aguardando aprovação`.
+- `launch_window` cobre `Janela de lançamento`; `Campanha publicada` não
+  vira um `stage` próprio — é registrada como evento (futura
+  "declaração de lançamento", Dia 13), não como estado do projeto.
+- `ramp_up` cobre `Rampagem`.
+- `delivery` é o nome físico para o que `docs/DOMAIN.md` chama
+  `Operação recorrente` — nomes diferentes para o mesmo conceito; **não
+  renomeado nesta sessão** para evitar um diff maior do que o
+  necessário, mas registrado aqui para quem comparar os dois documentos
+  não achar que é um erro.
+- `scale`, `paused`, `closed`, `archived` mapeiam diretamente a
+  `Escala`, `Pausado`, `Encerrado`, `Arquivado`.
+- `Em risco` nunca foi um valor de `stage` — é modelado por
+  `projects.health` (`risk`/`critical`), coerente com `docs/DOMAIN.md`
+  seção 7.1 ("`Em risco` não é necessariamente sequencial — é uma
+  sobreposição sinalizada... sobre um projeto que continua em seu
+  estado principal").
+
+### Preparação para RLS (para a Sessão 3 do Dia 2)
+
+> Nenhuma política de RLS é criada nesta sessão. Esta seção é a lista de
+> trabalho da Sessão 3, para que ela comece sem precisar reler todo o
+> schema do zero.
+
+**Tabelas que precisam de política de RLS (organization-scoped ou
+project-scoped):**
+
+| Tabela                  | Escopo de isolamento                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `app_users`             | `organization_id`                                                                                                                  |
+| `manager_profiles`      | `organization_id`                                                                                                                  |
+| `companies`             | `organization_id`                                                                                                                  |
+| `decision_makers`       | via `company_id` → `companies.organization_id` (não tem coluna própria — ver `docs/THREAT_MODEL.md` T-15 sobre o risco de decisão) |
+| `projects`              | `organization_id`, e adicionalmente por gestor (ver abaixo)                                                                        |
+| `project_assignments`   | via `project_id` → `projects.organization_id`, e por gestor                                                                        |
+| `onboarding_records`    | via `project_id`                                                                                                                   |
+| `design_brief_versions` | via `project_id`                                                                                                                   |
+| `audit_logs`            | `organization_id`, com regra de leitura própria (ver abaixo)                                                                       |
+| `user_roles`            | via `user_id` → `app_users.organization_id`                                                                                        |
+
+**Tabelas globais/administrativas (sem isolamento por organização):**
+
+- `organizations` — a linha raiz; visível apenas a quem administra a
+  própria organização (hoje, todos, pois só existe uma).
+- `roles` — catálogo fixo do sistema, igual para qualquer organização;
+  leitura ampla, escrita restrita a migração/administração, não a
+  usuários finais.
+
+**Como o Proprietário/Rosa deve enxergar tudo:**
+
+- Não como um bypass hardcoded (`BYPASSRLS` na role de conexão, ou uma
+  checagem de e-mail fixo no código) — como uma política RLS baseada no
+  papel (`user_roles` com `role.code in ('owner', 'administrator')`),
+  testável como qualquer outra. Isso é o que `docs/DOMAIN.md` seção
+  5.12 já pede: "isso deve ser modelado como um papel explícito, não
+  como exceção hardcoded."
+- Toda leitura/exportação sensível feita por Rosa continua exigindo
+  registro em `audit_logs` (regra de aplicação, RLS sozinha não obriga
+  isso — ver `docs/THREAT_MODEL.md` T-04).
+
+**Como um gestor deve enxergar apenas seus projetos:**
+
+- `SELECT`/`UPDATE` em `projects` permitido quando existir uma linha em
+  `project_assignments` com `manager_id` = o `manager_profiles.id` do
+  usuário autenticado, `project_id` = o projeto, e `is_current = true`
+  (o novo índice `idx_project_assignments_manager_current` foi
+  desenhado exatamente para essa consulta).
+- Acesso a `onboarding_records`/`design_brief_versions`/
+  `project_assignments` (histórico) do mesmo projeto segue o mesmo
+  escopo, via `project_id`.
+
+**Como um vendedor deve criar/atualizar dados comerciais permitidos:**
+
+- `INSERT` em `companies`, `decision_makers` e `projects` (criação
+  inicial) — mas **não** `UPDATE` de `projects.stage`, `.health`,
+  `.current_manager_id`, nem qualquer escrita em `project_assignments`
+  ou `audit_logs`. Ver `docs/THREAT_MODEL.md` T-03.
+
+**Como um operacional deve acessar somente tarefas/projetos
+atribuídos:**
+
+- Mesma regra de escopo do gestor (via `project_assignments`), já que
+  operacional e gestor podem ser o mesmo papel acumulado por uma pessoa
+  (`docs/DOMAIN.md` seção 3.1) — a política pode ser compartilhada entre
+  os dois papéis, distinguindo apenas o que cada um pode **escrever**,
+  não o que pode **ler**.
+
+**Como a auditoria deve ser gravada sem permitir edição comum:**
+
+- `INSERT` liberado para qualquer papel autenticado (é assim que o
+  evento é gravado); `UPDATE`/`DELETE` já são **impossíveis para
+  qualquer papel**, inclusive Rosa/Proprietário — isso é reforçado por
+  trigger, não por RLS, então nem uma política RLS mal escrita
+  consegue reabrir essa porta (defesa em profundidade).
+- `SELECT` restrito por RLS: Proprietário/Rosa veem tudo da
+  organização; um gestor comum só vê eventos relacionados aos seus
+  próprios projetos (`related_project_id`) ou aos quais ele é o
+  `actor_user_id`.
+
+**Como conversas corporativas devem ser isoladas (Dia 9, quando a
+tabela existir):**
+
+- Por usuário (dono da conversa), por projeto (quando aplicável), por
+  organização, com uma política adicional de leitura ampla para
+  Rosa/Proprietário — o mesmo padrão de papel explícito usado nas
+  demais tabelas, não uma exceção própria.
+
+**Testes de isolamento que a Sessão 3 deve criar (contra um Postgres
+real, não testes de string):**
+
+- Gestor A não lê/altera projeto de gestor B (T-02).
+- Usuário de uma organização não lê/altera dado de outra organização
+  (T-01), incluindo em tabelas sem `organization_id` próprio
+  (`decision_makers`, `project_assignments`) via o join correto.
+- Vendedor não consegue alterar `projects.stage`/`.health`/
+  `.current_manager_id` nem escrever em `project_assignments`/
+  `audit_logs` (T-03).
+- Ninguém — nem Proprietário/Rosa — consegue `UPDATE`/`DELETE` em
+  `audit_logs` ou reescrever uma linha histórica de
+  `project_assignments` além do fechamento esperado (T-05, T-06; já
+  parcialmente coberto por `tests/schema.test.ts` na forma de teste
+  estático, mas precisa de teste de integração real).
+- Rosa/Proprietário leem qualquer projeto/gestor/conversa da própria
+  organização.
+- `INSERT` em `audit_logs` funciona para qualquer papel autenticado;
+  `SELECT` respeita o escopo por papel descrito acima.

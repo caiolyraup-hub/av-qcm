@@ -2,7 +2,7 @@
 
 ## Sessão atual
 
-Dia 2, Sessão 1 — Banco e isolamento (fundação do schema físico).
+Dia 2, Sessão 2 — Revisão de segurança, consistência e retenção.
 
 ## Concluído
 
@@ -82,26 +82,59 @@ sessão):**
 - `DATA_MODEL.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TESTING.md`,
   `docs/TRACEABILITY.md`, `docs/OPEN_QUESTIONS.md` atualizados.
 
+**Dia 2, Sessão 2 (revisão de segurança, consistência e retenção, esta
+sessão):**
+
+- Migration da Sessão 1 revisada linha a linha; 7 correções pequenas e
+  aditivas aplicadas (nenhuma tabela/coluna removida ou renomeada):
+  índice de `audit_logs.created_at`; índice único parcial garantindo um
+  único gestor atual por projeto; índice parcial de apoio à RLS da
+  Sessão 3; checks de consistência de datas/estado em
+  `project_assignments`; `project_assignments` tornada append-only por
+  trigger (fechamento permitido, reescrita/exclusão bloqueadas); FK
+  composta impedindo que um projeto referencie decisor de outra
+  empresa; checks de consistência `status`/`completed_at` em
+  `onboarding_records`/`design_brief_versions`.
+- `docs/THREAT_MODEL.md` criado: 16 ameaças (14 pedidas + 2 encontradas
+  na revisão), cada uma com descrição, impacto, probabilidade,
+  mitigação no MVP e o que testar depois.
+- `docs/RETENTION.md` criado: política de retenção por categoria de
+  dado (onboarding, briefing de design, planilhas/métricas, memória
+  trimestral/anual, conversas corporativas, auditoria, Drive,
+  credenciais).
+- Seção "Preparação para RLS" adicionada a `DATA_MODEL.md`: tabelas que
+  precisam de política, tabelas globais, escopo por papel
+  (Proprietário/Rosa, gestor, vendedor, operacional, auditoria,
+  conversas), lista de testes de isolamento para a Sessão 3.
+- 20 novos testes Vitest (`tests/schema.test.ts` ampliado +
+  `tests/security-docs.test.ts` criado) — 54 testes no total, todos sem
+  banco real.
+- `DATA_MODEL.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`,
+  `TESTING.md`, `RUNBOOK.md`, `PROMPT_LOG.md`, `docs/RISKS.md`,
+  `docs/TRACEABILITY.md` atualizados. `docs/OPEN_QUESTIONS.md` não
+  precisou de alteração — nenhuma questão nova foi decidida nesta
+  sessão (é uma sessão de auditoria, não de decisão de produto).
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
-  (`format:check`, `lint`, `typecheck`, `test`, `build`) passaram — ver
+  (`format`, `lint`, `typecheck`, `test`, `build`) passaram — ver
   `PROMPT_LOG.md`.
 
 ## Próximas sessões (Dia 2 em diante)
 
-| Dia | Tema                                       | Depende de                 |
-| --: | ------------------------------------------ | -------------------------- |
-|   2 | Banco e isolamento — RLS (Sessão 3 do dia) | Schema físico desta sessão |
-|   3 | Autenticação, papéis e Rosa                | Dia 2                      |
-|   4 | Interface funcional (shell)                | Dia 3                      |
-|   5 | Projetos e carteira (+ webhook Cremona)    | Dia 2, Dia 3               |
+| Dia | Tema                                       | Depende de           |
+| --: | ------------------------------------------ | -------------------- |
+|   2 | Banco e isolamento — RLS (Sessão 3 do dia) | Revisão desta sessão |
+|   3 | Autenticação, papéis e Rosa                | Dia 2                |
+|   4 | Interface funcional (shell)                | Dia 3                |
+|   5 | Projetos e carteira (+ webhook Cremona)    | Dia 2, Dia 3         |
 
 Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
-- Nenhum bloqueio técnico ou de produto que impeça a Sessão 2/3 do Dia 2.
+- Nenhum bloqueio técnico ou de produto que impeça a Sessão 3 do Dia 2.
   Questões abertas remanescentes (ver `docs/OPEN_QUESTIONS.md`) são
   classificadas como "bloqueia um dia futuro", "não bloqueadora",
   "decisão configurável pela Rosa" ou "validação de piloto" — nenhuma
@@ -109,10 +142,18 @@ Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Dívidas técnicas
 
-- RLS ainda não existe sobre o schema criado nesta sessão — previsto
-  para a Sessão 3 do Dia 2. Toda tabela sensível já carrega
-  `organization_id` para que isso não exija alterar o formato das
-  tabelas.
+- RLS ainda não existe sobre o schema — previsto para a Sessão 3 do
+  Dia 2. A lista de trabalho (tabelas, escopo por papel, testes) já
+  está pronta em `DATA_MODEL.md`, seção "Preparação para RLS".
+- `projects.current_manager_id` e `.decision_maker_id` continuam
+  opcionais no schema físico, apesar da invariante "todo projeto tem
+  gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada
+  conscientemente para o Dia 5 (ver `docs/THREAT_MODEL.md` T-16).
+- `organization_id` de um registro pode divergir do `organization_id`
+  da entidade que ele referencia (ex.: `manager_profiles` vs.
+  `app_users`) sem que nada no banco detecte isso hoje — documentado
+  como ameaça (`docs/THREAT_MODEL.md` T-15), correção fica para a
+  camada de aplicação/RLS da Sessão 3.
 - Colunas estruturadas dos contratos de 26 campos (onboarding) e 17
   campos (formulário de design) ainda não existem — `onboarding_records`
   e `design_brief_versions` guardam apenas uma casca versionada

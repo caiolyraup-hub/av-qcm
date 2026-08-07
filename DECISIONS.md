@@ -449,3 +449,110 @@ validação`) para informação opcional/desconhecida. Campos essenciais
   política de acesso ainda não implementada; falta apenas restringir
   quem pode `SELECT`/`INSERT`, o que é responsabilidade da RLS da
   Sessão 3.
+
+---
+
+## Dia 2, Sessão 2 — Revisão de segurança, consistência e retenção
+
+Sessão de revisão do schema da Sessão 1, não de nova modelagem. Nenhuma
+tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
+
+### `organization_id` só nas tabelas de entrada, não em toda tabela filha
+
+- **Data:** 2026-08-07.
+- **Contexto:** a revisão perguntou se tabelas como `decision_makers`,
+  `project_assignments`, `onboarding_records` e `design_brief_versions`
+  deveriam ganhar sua própria coluna `organization_id`, já que hoje só
+  a alcançam via `company_id`/`project_id`.
+- **Decisão:** manter `organization_id` apenas nas tabelas de entrada
+  (`app_users`, `manager_profiles`, `companies`, `projects`,
+  `audit_logs`); tabelas filhas ficam isoladas via `join` com a tabela
+  pai nas políticas de RLS da Sessão 3, não por uma coluna redundante.
+- **Consequência:** menos risco de duas fontes de verdade divergentes
+  para o mesmo `organization_id` (ver `docs/THREAT_MODEL.md` T-15, que
+  documenta o risco residual desse tipo de divergência mesmo nas
+  tabelas de entrada); em troca, as políticas de RLS da Sessão 3
+  precisam de `EXISTS`/`join` em vez de um filtro direto de coluna para
+  as tabelas filhas — custo aceito conscientemente, documentado em
+  `DATA_MODEL.md`, seção "Preparação para RLS".
+
+### Reforço de invariantes por constraint/trigger, não apenas por convenção de aplicação
+
+- **Data:** 2026-08-07.
+- **Contexto:** duas invariantes já declaradas em `docs/DOMAIN.md`
+  (seção 8) não tinham reforço nenhum no banco: "um projeto tem sempre
+  um único gestor responsável" e "atribuição/transferência é histórico
+  apensável, nunca sobrescrito".
+- **Decisão:** adicionar um índice único parcial
+  (`uq_project_assignments_one_current_per_project`) impedindo duas
+  linhas `is_current = true` para o mesmo projeto, e dois triggers em
+  `project_assignments` (`trg_project_assignments_append_only`,
+  `trg_project_assignments_no_delete`) permitindo apenas o fechamento
+  de uma atribuição (`unassigned_at`/`is_current`), nunca a reescrita
+  de outros campos ou a exclusão da linha — o mesmo padrão já usado em
+  `audit_logs` desde a Sessão 1.
+- **Consequência:** as duas invariantes deixam de depender inteiramente
+  da disciplina da camada de aplicação (que ainda nem existe); um bug
+  futuro de aplicação não consegue violá-las silenciosamente.
+
+### Consistência entre decisor e empresa do projeto via FK composta
+
+- **Data:** 2026-08-07.
+- **Contexto:** nada impedia que `projects.decision_maker_id`
+  apontasse para um decisor de uma empresa diferente de
+  `projects.company_id`.
+- **Decisão:** `decision_makers` ganhou uma chave única composta
+  (`id, company_id`); `projects.decision_maker_id` passou a ser parte
+  de uma FK composta contra `decision_makers (id, company_id)`, exigindo
+  que o decisor referenciado pertença à mesma empresa do projeto quando
+  preenchido (`NULL` continua permitido).
+- **Consequência:** um erro de cadastro (decisor da empresa errada
+  associado a um projeto) passa a ser rejeitado pelo banco, não apenas
+  detectável depois por auditoria manual.
+
+### `current_manager_id`/`decision_maker_id` continuam opcionais — decisão adiada, não esquecida
+
+- **Data:** 2026-08-07.
+- **Contexto:** `docs/DOMAIN.md` seção 8 declara que todo projeto tem
+  sempre um gestor responsável, mas `projects.current_manager_id` é
+  opcional no schema físico; o mesmo vale para `decision_maker_id`.
+- **Decisão:** não tornar essas colunas `NOT NULL` nesta sessão. O
+  momento exato em que um projeto passa a ter gestor atribuído
+  (na criação, ou em uma etapa separada do onboarding) é uma decisão do
+  fluxo real de atribuição, que pertence ao módulo "Carteira, atribuição
+  e transferência" (Dia 5) — travar isso agora, sem esse fluxo definido,
+  arriscaria uma escolha prematura que o Dia 5 teria que desfazer.
+- **Consequência:** o gap fica documentado como ameaça aberta
+  (`docs/THREAT_MODEL.md` T-16), não como um problema resolvido; o Dia 5
+  decide `NOT NULL` (com atribuição obrigatória na criação) ou um
+  estado `stage = 'draft'` representando explicitamente "ainda sem
+  gestor".
+
+### RLS, autenticação e integrações permanecem fora de escopo
+
+- **Data:** 2026-08-07.
+- **Contexto:** o prompt desta sessão pediu explicitamente para não
+  implementar RLS final, autenticação real ou qualquer integração
+  externa — apenas revisar e preparar.
+- **Decisão:** nenhuma política de RLS foi criada; a lista de trabalho
+  completa para a Sessão 3 (tabelas, escopo por papel, testes de
+  isolamento) foi documentada em `DATA_MODEL.md`, seção "Preparação
+  para RLS", em vez de implementada.
+- **Consequência:** a Sessão 3 do Dia 2 começa com uma lista de
+  trabalho pronta, sem precisar reler o schema inteiro do zero.
+
+### Documentação de ameaças e retenção como artefatos formais
+
+- **Data:** 2026-08-07.
+- **Contexto:** riscos de segurança específicos de banco de dados
+  (isolamento, imutabilidade, retenção) não tinham um documento próprio
+  — viviam espalhados ou implícitos em `docs/RISKS.md` e `DOMAIN.md`.
+- **Decisão:** criar `docs/THREAT_MODEL.md` (16 ameaças, das quais 14
+  pedidas explicitamente e 2 encontradas nesta revisão) e
+  `docs/RETENTION.md` (política de retenção por categoria de dado,
+  cobrindo o que já existe fisicamente e o que ainda é intenção
+  documentada para dias futuros do MVP).
+- **Consequência:** cada ameaça/categoria de retenção aponta para a
+  tabela física correspondente (quando existe) ou para o dia do MVP em
+  que deve ser implementada, evitando que a intenção se perca entre
+  sessões.

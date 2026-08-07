@@ -33,9 +33,12 @@
   transferir projeto; código do projeto permanece inalterado.
 - **Situação atual:** Tabela de histórico apensável (`project_assignments`)
   criada no schema físico do Dia 2, Sessão 1; imutabilidade do
-  `project_code` garantida por trigger. Lógica de transferência em si e
-  restrição de quem pode transferir (RLS/autorização) ainda não
-  implementadas.
+  `project_code` garantida por trigger. Na Sessão 2, o histórico ganhou
+  reforço adicional: índice único parcial garante um único gestor atual
+  por projeto, e triggers tornam a tabela append-only (só o fechamento
+  de uma atribuição pode alterar uma linha; nada pode apagá-la). Lógica
+  de transferência em si e restrição de quem pode transferir
+  (RLS/autorização) ainda não implementadas.
 
 ### REQ-USR-01 — Código de gestor único, imutável, 3 algarismos
 
@@ -234,7 +237,10 @@
 - **Dia previsto:** Dia 19.
 - **Critério futuro de aceite:** exclusão bloqueada sem evento de
   aprovação administrativa (`OPEN_QUESTIONS.md` Q-MEM-03).
-- **Situação atual:** Não implementado.
+- **Situação atual:** Não implementado. Política de retenção que serve
+  de base para esta regra documentada em `docs/RETENTION.md` (Dia 2,
+  Sessão 2), incluindo o registro explícito de que a trava de 14 dias
+  (Q-MEM-01/02) segue sem decisão do Proprietário.
 
 ### REQ-MEM-02 — Consolidações preservam dados críticos
 
@@ -260,8 +266,12 @@
   entre carteiras distintas (ver `RISKS.md` R-01).
 - **Situação atual:** Preparado, não aplicado — toda tabela sensível
   (`app_users`, `manager_profiles`, `companies`, `projects`,
-  `audit_logs`) já carrega `organization_id` desde o Dia 2, Sessão 1.
-  RLS em si (o controle de acesso real) é a Sessão 3 do Dia 2.
+  `audit_logs`) já carrega `organization_id` desde o Dia 2, Sessão 1. A
+  Sessão 2 documentou a lista de trabalho completa da Sessão 3 (tabelas,
+  escopo por papel, testes de isolamento) em `DATA_MODEL.md`, seção
+  "Preparação para RLS", e o modelo de ameaças correspondente em
+  `docs/THREAT_MODEL.md`. RLS em si (o controle de acesso real) segue
+  sendo a Sessão 3 do Dia 2.
 
 ### REQ-SEC-02 — Evento de auditoria para toda ação sensível
 
@@ -276,9 +286,11 @@
   `DOMAIN.md` seção 5.10 gera evento de auditoria imutável.
 - **Situação atual:** Tabela `audit_logs` criada no Dia 2, Sessão 1, com
   os onze campos exigidos por `DOMAIN.md` 5.12 e append-only por trigger
-  (`UPDATE`/`DELETE` rejeitados incondicionalmente). Nenhum módulo da
-  aplicação grava eventos ainda — isso é responsabilidade de cada módulo
-  quando for implementado.
+  (`UPDATE`/`DELETE` rejeitados incondicionalmente). Revisada na Sessão
+  2 sem achado de falha; modelo de ameaças completo em
+  `docs/THREAT_MODEL.md` (T-04 a T-06). Nenhum módulo da aplicação
+  grava eventos ainda — isso é responsabilidade de cada módulo quando
+  for implementado.
 
 ### REQ-CAP-01 — Cálculo de capacidade segura por gestor
 

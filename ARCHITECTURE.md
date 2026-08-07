@@ -102,10 +102,22 @@ sincronizados para dentro dele, não o contrário.
   segredo — é dado de organização/usuário, não credencial.
 - **RLS:** deliberadamente ainda não implementada. Toda tabela sensível
   já carrega `organization_id` para que a Sessão 3 do Dia 2 adicione
-  políticas sem precisar alterar o formato das tabelas.
+  políticas sem precisar alterar o formato das tabelas. A lista de
+  trabalho completa para a Sessão 3 (quais tabelas, qual escopo por
+  papel, quais testes) vive em `DATA_MODEL.md`, seção "Preparação para
+  RLS".
 - **Autenticação:** ainda não implementada (Dia 3). A migration desta
   sessão não depende de `auth.users` do Supabase nem de qualquer
   mecanismo de sessão.
+- **Dia 2, Sessão 2 (revisão de segurança e retenção):** revisou o
+  schema da Sessão 1 e corrigiu inconsistências pequenas e seguras
+  (histórico de atribuição agora append-only por trigger, índice único
+  garantindo um único gestor atual por projeto, consistência entre
+  decisor e empresa do projeto — ver `DATA_MODEL.md`, seção "Revisão de
+  segurança e consistência"). Modelo de ameaças completo em
+  [`docs/THREAT_MODEL.md`](./docs/THREAT_MODEL.md); política de
+  retenção em [`docs/RETENTION.md`](./docs/RETENTION.md). RLS final,
+  autenticação e integrações continuam fora de escopo.
 
 ## Camada futura de IA
 
