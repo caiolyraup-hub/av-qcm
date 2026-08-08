@@ -183,6 +183,49 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Total após esta sessão: 201 testes, todos ainda sem rede, banco ou
   navegador.
 
+## Testes integrados de papéis e negações (Dia 3, Sessão 3)
+
+- `tests/fixtures/personas.ts` (novo) — não é um arquivo de teste (não
+  termina em `.test.ts`, não roda sozinho), é um módulo de apoio com
+  oito personas fictícias tipadas (`TestPersona`): Caio (proprietário,
+  gestor `001`, papéis `owner`/`administrator`/`manager`, assistente
+  "Rosa"), administrador, vendedor, gestor, operacional, usuário misto
+  (vendedor + gestor), usuário sem papel e o marcador `UNAUTHENTICATED`
+  para o caso sem sessão. E-mails fictícios em `*@qcm.test` (TLD
+  reservado pela IANA, nunca resolve de verdade); o e-mail de Caio é o
+  mesmo já documentado desde o Dia 2 (`supabase/seed.sql`), não um
+  segredo.
+- `tests/access-scenarios.test.ts` (novo) — os oito cenários exigidos
+  pela sessão, um `describe` por persona, compondo os helpers já
+  testados isoladamente em `tests/permissions.test.ts`/
+  `tests/authorize.test.ts`/`tests/roles.test.ts` na perspectiva de uma
+  persona completa (não uma execução real contra navegador/banco — ver
+  `DECISIONS.md` sobre por que "integrado" significa isso aqui). Cobre
+  também: papel desconhecido/corrompido nunca derruba a aplicação
+  (regressão do bug corrigido nesta sessão); escopo de conversa da AV
+  por papel (`ai.chat.*`, incluindo a existência de uma permissão
+  equivalente a `ai.assistant.chat`); rotas `/app`/`/app/admin`/
+  `/app/rosa` não referenciam nenhuma variável de ambiente além de
+  `NEXT_PUBLIC_*`; e confirmação estática de que `docs/RLS.md`/
+  `docs/PERMISSIONS.md` continuam documentando RLS e a matriz de
+  permissões como camadas distintas.
+- Dois bugs de robustez foram encontrados escrevendo estes testes e
+  corrigidos no mesmo commit (ver `DECISIONS.md`): `permissionsForRoles`
+  lançava exceção para um papel fora dos cinco conhecidos em vez de
+  negar por padrão; `getCurrentUser()` validava papéis só por
+  truthiness, não contra `ROLE_CODES`. Ambos cobertos por teste de
+  regressão em `tests/access-scenarios.test.ts`.
+- `docs/ACCESS_TEST_PLAN.md` (novo) é o índice legível — por Caio, sem
+  precisar ler código — ligando cada persona/regra ao teste que a
+  prova, e a lista explícita do que só um Supabase real vai conseguir
+  provar (RLS negando de fato, `auth.uid()` resolvendo, login ponta a
+  ponta, erro de escrita tratável).
+- Continua tudo unitário/estático — nenhuma chamada real a Supabase,
+  nenhum navegador, nenhuma biblioteca de teste de UI (Playwright etc.)
+  foi adicionada nesta sessão.
+- Total após esta sessão: 235 testes, todos ainda sem rede, banco ou
+  navegador.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

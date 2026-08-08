@@ -83,7 +83,15 @@ export function permissionsForRoles(roles: RoleCode[]): Set<PermissionKey> {
   const union = new Set<PermissionKey>();
 
   for (const role of roles) {
-    for (const permission of ROLE_PERMISSIONS[role]) {
+    // `ROLE_PERMISSIONS[role]` is `undefined` if `role` didn't actually
+    // come from the five known codes (e.g. unvalidated data reaching this
+    // function) — falling back to an empty list keeps "negação por
+    // padrão" true even for that case, instead of throwing on `for...of
+    // undefined` (Dia 3, Sessão 3: found while writing integration tests
+    // for unknown/corrupted role values).
+    const permissions = ROLE_PERMISSIONS[role] ?? [];
+
+    for (const permission of permissions) {
       union.add(permission);
     }
   }

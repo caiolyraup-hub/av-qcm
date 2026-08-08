@@ -873,3 +873,74 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   substituem o conteúdo dessas páginas, mas não precisam recriar a
   checagem de autorização — `canAccessAdminArea`/`canUseRosa` já
   existem e são testados.
+
+---
+
+## Dia 3, Sessão 3 — Testes integrados de papéis e negações
+
+### Testes de acesso permanecem unitários/estáticos, sem Supabase real
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt desta sessão pede "cenários integrados de
+  teste" para todos os papéis, mas proíbe criar Supabase remoto e
+  instalar Playwright/biblioteca pesada.
+- **Decisão:** os "cenários integrados" são testes Vitest que compõem
+  os helpers já existentes (`hasPermission`, `canAccessAdminArea`,
+  `canReadConversation`, `resolveAccessState`, etc.) usando personas
+  fictícias (`tests/fixtures/personas.ts`), não uma execução real
+  contra um navegador ou banco. "Integrado" aqui significa "vários
+  helpers compostos na perspectiva de uma persona completa", não
+  "ponta a ponta contra infraestrutura real".
+- **Consequência:** `docs/ACCESS_TEST_PLAN.md` seção 5 documenta
+  explicitamente os quatro comportamentos que só um Supabase real vai
+  provar (RLS negando de fato, `auth.uid()` resolvendo, login
+  funcionando ponta a ponta, erro de escrita negada sendo tratável) —
+  para que ninguém leia os testes desta sessão como prova de que o
+  sistema já funciona em produção.
+
+### Função pura de estado de acesso (`resolveAccessState`)
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt sugere um componente/função para os estados
+  `allowed`/`denied`/`requires-login`/`requires-confirmation`, "se for
+  simples", para facilitar testar sem navegador.
+- **Decisão:** criada `resolveAccessState` em `src/server/auth/access.ts`,
+  com precedência fixa: falta de sessão sempre vence falta de permissão
+  (`requires-login` antes de `denied`, para nunca revelar que um
+  recurso existe a quem nem está logado); permissão concedida mas
+  sensível sempre pede confirmação antes de "allowed".
+- **Consequência:** o Dia 4 (interface) pode usar essa função para
+  decidir o que renderizar em vez de reimplementar a mesma cadeia de
+  `if`s em cada página nova.
+
+### Dois bugs de robustez corrigidos: papel desconhecido não deve derrubar a aplicação
+
+- **Data:** 2026-08-08.
+- **Contexto:** ao escrever um teste para "permissão inexistente é
+  negada por padrão" usando um papel fora dos cinco conhecidos (dado
+  corrompido hipotético), `permissionsForRoles` (Dia 3, Sessão 2)
+  lançava `TypeError` (`for...of` sobre `undefined`) em vez de negar —
+  e `getCurrentUser()` (Dia 3, Sessão 1) só verificava se `roles.code`
+  era truthy, não se pertencia à lista real de papéis, então um valor
+  corrompido vindo do banco seria tratado como `RoleCode` válido.
+- **Decisão:** `permissionsForRoles` agora usa `ROLE_PERMISSIONS[role] ?? []`
+  em vez de indexar direto; `getCurrentUser()` agora filtra
+  `roles.code` contra `ROLE_CODES` explicitamente, não apenas
+  `Boolean(code)`. Ambas as correções são aditivas, pequenas, e não
+  mudam nenhum comportamento para os cinco papéis válidos — só fecham o
+  caminho de um valor inesperado.
+- **Consequência:** um papel desconhecido agora é silenciosamente
+  ignorado (nega por padrão) em vez de derrubar a página inteira com uma
+  exceção não tratada. Testado em `tests/access-scenarios.test.ts`
+  ("Papel desconhecido/corrompido é ignorado").
+
+### `TASKS.md`: bullet duplicado removido
+
+- **Data:** 2026-08-08.
+- **Contexto:** a seção "Dívidas técnicas" de `TASKS.md` tinha o mesmo
+  parágrafo sobre `projects.current_manager_id`/`.decision_maker_id`
+  repetido duas vezes seguidas (erro de edição de uma sessão anterior).
+- **Decisão:** removida a repetição; o conteúdo (já correto) permanece
+  uma única vez.
+- **Consequência:** nenhuma — correção puramente editorial, sem efeito
+  em código ou schema.

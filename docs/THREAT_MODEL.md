@@ -462,6 +462,14 @@ linha do schema físico.
   concedida a um papel na matriz de aplicação, confirme que a política
   de RLS correspondente também permitiria a operação — hoje só a
   disciplina de revisão manual (`RUNBOOK.md`) previne o drift.
+- **Status (Dia 3, Sessão 3):** parcialmente mitigado — os pontos onde
+  a matriz é conhecidamente mais estrita que a RLS agora estão
+  explicitamente testados (`tests/access-scenarios.test.ts`, ex.:
+  "gestor nunca recebe `projects.view.all`"), o que reduz a chance de
+  alguém remover essa restrição sem perceber. Isso ainda não é a
+  verificação automática cruzando cada permissão contra a policy SQL
+  correspondente descrita acima — essa continua pendente para quando
+  houver Postgres conectado.
 - **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
   ameaça nova identificada nesta sessão.
 
@@ -469,17 +477,17 @@ linha do schema físico.
 
 ## Resumo de responsabilidade
 
-| Ameaça      | Status (Sessão 2)                                                        | Status (Sessão 3 — Dia 2)                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| T-01        | Preparado (organization_id), RLS pendente                                | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                  |
-| T-02        | Preparado (histórico com um único gestor atual), RLS pendente            | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                         |
-| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes               | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                  |
-| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente   | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                          |
-| T-05        | Corrigido (`project_assignments` agora append-only)                      | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                    |
-| T-06        | Já mitigado desde a Sessão 1                                             | Sem mudança                                                                                                                                   |
-| T-07        | Revisado, sem achado; teste estático adicionado                          | Sem mudança                                                                                                                                   |
-| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente | Sem mudança                                                                                                                                   |
-| T-14        | Regra de domínio já decidida; aguarda UI                                 | Sem mudança                                                                                                                                   |
-| T-15        | Identificado, documentado, correção adiada                               | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6) |
-| T-16        | Identificado, documentado, correção adiada para o Dia 5                  | Sem mudança                                                                                                                                   |
-| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão      | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda                              |
+| Ameaça      | Status (Sessão 2)                                                        | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-01        | Preparado (organization_id), RLS pendente                                | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                              |
+| T-02        | Preparado (histórico com um único gestor atual), RLS pendente            | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                     |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes               | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                              |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente   | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                      |
+| T-05        | Corrigido (`project_assignments` agora append-only)                      | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                |
+| T-06        | Já mitigado desde a Sessão 1                                             | Sem mudança                                                                                                                                                                                                                                                               |
+| T-07        | Revisado, sem achado; teste estático adicionado                          | Sem mudança                                                                                                                                                                                                                                                               |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente | Sem mudança                                                                                                                                                                                                                                                               |
+| T-14        | Regra de domínio já decidida; aguarda UI                                 | Sem mudança                                                                                                                                                                                                                                                               |
+| T-15        | Identificado, documentado, correção adiada                               | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                             |
+| T-16        | Identificado, documentado, correção adiada para o Dia 5                  | Sem mudança                                                                                                                                                                                                                                                               |
+| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão      | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima) |

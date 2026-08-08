@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import type { RoleCode } from "@/types/domain";
+import { ROLE_CODES, type RoleCode } from "@/types/domain";
 import {
   canAccessRosaAdmin,
   isAdministrator,
@@ -78,9 +78,16 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     .select("roles(code)")
     .eq("user_id", appUser.id);
 
+  // Validates against the known role codes, not just truthiness — a
+  // corrupted/unexpected value in `roles.code` must never be cast to
+  // `RoleCode` and silently reach the permission matrix (Dia 3, Sessão 3:
+  // hardened alongside the `permissionsForRoles` fallback for the same
+  // scenario).
   const roles = (roleRows ?? [])
     .flatMap((row) => row.roles.map((role) => role.code))
-    .filter((code): code is RoleCode => Boolean(code));
+    .filter((code): code is RoleCode =>
+      (ROLE_CODES as readonly string[]).includes(code),
+    );
 
   return {
     authUserId,

@@ -28,7 +28,11 @@ código, não em tabelas novas"). Arquivos:
 Os papéis que um usuário tem continuam vindo do banco
 (`user_roles`/`roles`, RLS desde o Dia 2 Sessão 3) — a matriz de
 permissões só decide o que cada combinação de papéis autoriza na
-aplicação.
+aplicação. Nenhuma função deste módulo recebe ou decide com base em
+`organization_id` — isolar por organização (ex.: "administrador não
+pode agir fora da própria organização") é inteiramente responsabilidade
+da RLS (`docs/RLS.md` seção 6), nunca desta camada; ver
+`docs/ACCESS_TEST_PLAN.md` seção 3.2.
 
 ## 2. Papéis do sistema
 

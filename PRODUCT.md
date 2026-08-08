@@ -78,7 +78,12 @@ substituídas abruptamente por ele.
    ver [`docs/PERMISSIONS.md`](./docs/PERMISSIONS.md) seção 7 e
    [`docs/ADMIN_EXPERIENCE.md`](./docs/ADMIN_EXPERIENCE.md) seção 1 para
    como isso é protegido tecnicamente (escopo de conversa por papel) e
-   documentado em produto.
+   documentado em produto. O Dia 3, Sessão 3 provou, com testes
+   automatizados por persona, que esse escopo de conversa é respeitado
+   na prática (não só documentado): cada papel só recebe a permissão de
+   IA correspondente ao que já pode ver/fazer, nunca "porque é só uma
+   conversa" — ver [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md)
+   seção 4.
 
 ## Módulos planejados
 

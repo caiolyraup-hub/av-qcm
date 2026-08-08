@@ -336,4 +336,57 @@ retention`.
   `tests/permissions.test.ts`, `tests/authorize.test.ts` e
   `tests/admin-experience.test.ts`), `npm run build` — todos com
   sucesso.
+- **Commit final:** `71be19b` — `feat: add permission matrix`.
+
+## Dia 3, Sessão 3
+
+- **Objetivo da sessão:** integrar e testar a fundação de autenticação,
+  papéis, permissões, Rosa e negações — provar, com cenários por
+  persona, que Proprietário/Rosa, Administrador, Vendedor, Gestor e
+  Operacional conseguem fazer o que devem e são bloqueados quando
+  tentam o que não devem — sem criar Supabase remoto, sem chat com IA e
+  sem instalar biblioteca pesada de teste de UI.
+- **Data de execução:** 2026-08-08.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d03-s02-permissoes-admin`, commit `71be19b`,
+  árvore limpa, sem remote — confirmado via `git status` e
+  `git log --oneline -5` antes de qualquer alteração. Branch
+  `d03-s03-testes-papeis-negacoes` criada a partir de `71be19b`.
+- **Arquivos criados:** `tests/fixtures/personas.ts`,
+  `tests/access-scenarios.test.ts`, `src/server/auth/access.ts`,
+  `docs/ACCESS_TEST_PLAN.md`.
+- **Arquivos atualizados:** `src/lib/permissions/matrix.ts` (correção
+  de robustez), `src/server/auth/current-user.ts` (validação de papel
+  contra `ROLE_CODES`), `src/types/permissions.ts` (tipo `AccessState`),
+  `README.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `DECISIONS.md`,
+  `TASKS.md` (também corrigida uma duplicação pré-existente em
+  "Dívidas técnicas"), `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`,
+  `docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`,
+  `docs/THREAT_MODEL.md`, `docs/TRACEABILITY.md`. `docs/OPEN_QUESTIONS.md`
+  não precisou de alteração — nenhuma questão de produto foi decidida
+  nesta sessão de teste/revisão.
+- **Resultado:** oito personas fictícias tipadas
+  (`tests/fixtures/personas.ts`, e-mails em `*@qcm.test`, Caio com o
+  e-mail real já documentado desde o Dia 2); `tests/access-scenarios.test.ts`
+  cobrindo os oito cenários exigidos (Proprietário/Rosa, Administrador,
+  Vendedor, Gestor, Operacional, usuário misto, sem papel, não
+  autenticado), mais papel desconhecido/corrompido, escopo de conversa
+  da AV por papel, ausência de dependência de segredo nas rotas
+  mínimas, e reforço estático de que RLS e a matriz de permissões
+  continuam camadas distintas; `resolveAccessState`
+  (`src/server/auth/access.ts`) — função pura para os estados
+  `allowed`/`denied`/`requires-login`/`requires-confirmation`, com
+  precedência fixa; dois bugs de robustez corrigidos
+  (`permissionsForRoles` lançava exceção para papel desconhecido em vez
+  de negar por padrão; `getCurrentUser()` validava papel só por
+  truthiness); `docs/ACCESS_TEST_PLAN.md` criado como índice legível
+  ligando persona/regra a teste automatizado, com a lista explícita do
+  que só um Supabase real vai provar; checklist manual de seis passos
+  adicionado a `RUNBOOK.md` para quando o Supabase remoto existir.
+  **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhuma
+  biblioteca de teste de UI instalada.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (235/235 — 34 testes novos em
+  `tests/access-scenarios.test.ts`), `npm run build` — todos com
+  sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

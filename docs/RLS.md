@@ -272,3 +272,11 @@ preparação para `auth.uid()`. Testes de comportamento real (um gestor
 realmente não conseguir ler o projeto de outro, por exemplo) exigem um
 Postgres de verdade rodando as políticas — ficam para quando houver um
 Supabase local conectado.
+
+**Dia 3, Sessão 3:** `tests/access-scenarios.test.ts` complementa isto
+do lado da aplicação — prova, por persona fictícia, que a matriz de
+permissões nunca oferece na interface algo que a RLS negaria (ex.: um
+gestor nunca recebe `projects.view.all`, que dispensaria o isolamento
+por atribuição que só a RLS aplica de fato). O plano completo, com cada
+persona ligada ao teste que a verifica, vive em
+[`docs/ACCESS_TEST_PLAN.md`](./ACCESS_TEST_PLAN.md).

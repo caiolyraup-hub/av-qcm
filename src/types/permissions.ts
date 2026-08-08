@@ -37,3 +37,12 @@ export interface ViewAsSession {
   targetUserId: string;
   readOnly: true;
 }
+
+/**
+ * The four states any protected route or action can resolve to (Dia 3,
+ * Sessão 3) — a single value a page/component can switch on instead of
+ * re-deriving "is there a user? does it have permission? is this a
+ * sensitive action?" ad hoc at every call site.
+ */
+export type AccessState =
+  "allowed" | "denied" | "requires-login" | "requires-confirmation";

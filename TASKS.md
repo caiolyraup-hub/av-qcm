@@ -2,11 +2,12 @@
 
 ## Sessão atual
 
-Dia 3, Sessão 2 concluída — Matriz de permissões e experiência
-administrativa inicial (Rosa, Proprietário, Administrador, Vendedor,
-Gestor, Operacional). Próxima: Dia 3, Sessão 3 (integração) ou Dia 4
-(interface funcional / shell), conforme cronograma em
-`docs/MODULES.md`.
+Dia 3 concluído (Sessões 1, 2 e 3) — Autenticação, matriz de
+permissões, experiência administrativa inicial e testes integrados de
+fronteira de acesso, provando que cada papel (Proprietário/Rosa,
+Administrador, Vendedor, Gestor, Operacional) faz o que deve e é
+bloqueado do que não deve. Próxima: Dia 4 (interface funcional / shell),
+conforme cronograma em `docs/MODULES.md`.
 
 ## Concluído
 
@@ -188,13 +189,49 @@ esta sessão):**
   transferência de projeto ou alteração de papéis com efeito no banco
   — só o contrato de permissão que essas funcionalidades vão usar.
 
+**Dia 3, Sessão 3 (testes integrados de papéis e negações, esta
+sessão):**
+
+- `tests/fixtures/personas.ts` criado: oito personas fictícias (Caio
+  proprietário/gestor `001`/Rosa, administrador, vendedor, gestor,
+  operacional, usuário misto, usuário sem papel, não autenticado),
+  e-mails em `*@qcm.test`, sem dado real sensível.
+- `tests/access-scenarios.test.ts` criado: cenários integrados por
+  persona (os oito blocos exigidos pela sessão), caso de papel
+  desconhecido/corrompido, escopo de conversa da AV por papel, rotas
+  sem dependência de segredo, e reforço estático de que RLS e matriz de
+  permissões continuam documentadas como camadas distintas.
+- `src/server/auth/access.ts` criado: `resolveAccessState` — função
+  pura para os estados `allowed`/`denied`/`requires-login`/
+  `requires-confirmation`, com precedência fixa (sem sessão sempre
+  vence sem permissão; permissão sensível sempre pede confirmação).
+- Dois bugs de robustez corrigidos: `permissionsForRoles`
+  (`src/lib/permissions/matrix.ts`) lançava exceção para um papel fora
+  dos cinco conhecidos em vez de negar por padrão;
+  `getCurrentUser()` (`src/server/auth/current-user.ts`) validava
+  papéis só por truthiness, não contra a lista real de `ROLE_CODES`.
+- `docs/ACCESS_TEST_PLAN.md` criado: índice legível ligando cada
+  persona/regra ao teste automatizado que a prova, e a lista do que só
+  um Supabase real vai conseguir provar.
+- `docs/RLS.md`, `docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`,
+  `docs/THREAT_MODEL.md`, `docs/TRACEABILITY.md` ajustados com
+  referências cruzadas aos novos testes; duplicação corrigida em
+  `TASKS.md` ("Dívidas técnicas").
+- `README.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `DECISIONS.md`,
+  `TESTING.md`, `RUNBOOK.md`, `PROMPT_LOG.md` atualizados.
+  `docs/OPEN_QUESTIONS.md` não precisou de alteração — nenhuma questão
+  de produto foi decidida nesta sessão de teste/revisão.
+- **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhuma
+  biblioteca pesada (Playwright etc.) instalada — todos os testes
+  continuam unitários/estáticos.
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
   (`format`, `lint`, `typecheck`, `test`, `build`) passaram — ver
   `PROMPT_LOG.md`.
 
-## Próximas sessões (Dia 3 em diante)
+## Próximas sessões (Dia 4 em diante)
 
 | Dia | Tema                                    | Depende de   |
 | --: | --------------------------------------- | ------------ |
@@ -218,20 +255,19 @@ Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 ## Dívidas técnicas
 
 - Nenhum projeto Supabase remoto existe ainda — o código de
-  autenticação, as políticas de RLS e a matriz de permissões estão
-  prontos e validados apenas por leitura/teste estático/unitário puro
-  (`tests/auth.test.ts`, `tests/rls.test.ts`, `tests/permissions.test.ts`,
-  `tests/authorize.test.ts`); validação real de login e de isolamento
-  de dados só é possível depois do roteiro em `RUNBOOK.md`.
+  autenticação, as políticas de RLS, a matriz de permissões e os
+  cenários integrados por persona estão prontos e validados apenas por
+  leitura/teste estático/unitário puro (`tests/auth.test.ts`,
+  `tests/rls.test.ts`, `tests/permissions.test.ts`,
+  `tests/authorize.test.ts`, `tests/access-scenarios.test.ts`);
+  validação real de login e de isolamento de dados só é possível
+  depois do roteiro em `RUNBOOK.md` (ver também
+  `docs/ACCESS_TEST_PLAN.md` seção 5).
 - A matriz de permissões (Dia 3, Sessão 2) ainda não tem nenhuma
   funcionalidade real que a consuma (transferência de projeto,
   alteração de papéis, leitura de conversa corporativa) — só o
   contrato de permissão/proteção/auditoria que essas funcionalidades
   vão usar quando forem implementadas nos dias correspondentes.
-- `projects.current_manager_id` e `.decision_maker_id` continuam
-  opcionais no schema físico, apesar da invariante "todo projeto tem
-  gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada
-  conscientemente para o Dia 5 (ver `docs/THREAT_MODEL.md` T-16).
 - `projects.current_manager_id` e `.decision_maker_id` continuam
   opcionais no schema físico, apesar da invariante "todo projeto tem
   gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada

@@ -10,7 +10,10 @@
 > **Nada disto é um painel completo.** O Dia 3, Sessão 2 entrega rotas
 > mínimas (`/app/admin`, `/app/rosa`) que mostram usuário atual, papéis,
 > permissões e uma mensagem de acesso negado quando aplicável — a
-> interface real (Dia 4) e o chat com IA (Dia 8+) vêm depois.
+> interface real (Dia 4) e o chat com IA (Dia 8+) vêm depois. O Dia 3,
+> Sessão 3 provou, com testes por persona, que cada regra descrita
+> abaixo já está corretamente amarrada a uma permissão real — ver
+> [`docs/ACCESS_TEST_PLAN.md`](./ACCESS_TEST_PLAN.md).
 
 ## 1. Princípio geral: a AV é conversa primeiro, painel depois
 

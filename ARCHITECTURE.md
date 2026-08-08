@@ -222,6 +222,47 @@ estabelecida pela RLS (Dia 2, Sessão 3) e pelo login (Dia 3, Sessão 1):
   ou alteração de papéis com efeito no banco — só o contrato de
   permissão, proteção e auditoria que essas funcionalidades vão usar.
 
+## Integração Auth + Permissões + RLS (Dia 3, Sessão 3)
+
+As três camadas de segurança do Dia 3 formam uma única cadeia, cada elo
+implementado e testado em uma sessão diferente, mas coerente de ponta a
+ponta:
+
+```
+auth.uid() (Supabase Auth SSR, Dia 3 Sessão 1)
+  → app_users.auth_user_id (Dia 2 Sessão 3)
+    → app_users.id / organization_id / roles (getCurrentUser(), Dia 3 Sessão 1)
+      → permissionsForRoles(roles) (matriz em código, Dia 3 Sessão 2)
+        → hasPermission/canAccessAdminArea/canUseRosa/... decidem a experiência
+      → políticas de RLS (banco, Dia 2 Sessão 3) decidem, independentemente,
+        quais linhas cada consulta pode de fato ver/alterar
+```
+
+Dois pontos importantes sobre essa cadeia, validados nesta sessão com
+testes integrados por persona (`tests/access-scenarios.test.ts`,
+detalhado em [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md)):
+
+- **As duas metades (aplicação e banco) nunca convergem em um único
+  ponto de falha.** Se a matriz de permissões (aplicação) tiver um bug e
+  mostrar um botão que não deveria, a RLS (banco) ainda nega a escrita
+  real — e vice-versa, se uma política de RLS um dia for relaxada por
+  engano, a matriz de permissões ainda não mostra a ação na interface
+  para quem não deveria vê-la. Nenhuma das duas depende inteiramente da
+  outra estar certa (`docs/THREAT_MODEL.md` T-17).
+- **A identidade nunca é auto-declarada.** Em nenhum ponto da cadeia um
+  valor vindo do cliente (cookie, corpo de requisição, `user_metadata`)
+  decide organização, papel ou permissão — tudo é redescoberto a partir
+  do banco a cada checagem, tanto no lado da aplicação
+  (`getCurrentUser()`) quanto no lado do banco (`current_user_*()`).
+
+Esta sessão não altera nenhuma das três camadas em profundidade — ela
+prova, com testes, que elas já se encaixam corretamente, e corrigiu dois
+pequenos problemas de robustez encontrados durante essa prova (ver
+`DECISIONS.md`): `permissionsForRoles` lançava exceção em vez de negar
+por padrão quando recebia um papel fora dos cinco conhecidos, e
+`getCurrentUser()` aceitava qualquer valor truthy de `roles.code` sem
+validar contra a lista real de papéis.
+
 ## Camada futura de IA
 
 Acesso a OpenAI e Anthropic será unificado por uma camada única de
@@ -297,9 +338,10 @@ Essa regra vale desde a primeira integração implementada.
   Dia 3, Sessão 2 (`docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`),
   mas `/app/admin`/`/app/rosa` ainda são rotas mínimas.
 - Validação das políticas de RLS (Dia 2, Sessão 3), do login (Dia 3,
-  Sessão 1) e da matriz de permissões (Dia 3, Sessão 2) contra um
-  Postgres/Supabase real — hoje validados só por leitura e teste de
-  string/estático/unitário puro.
+  Sessão 1), da matriz de permissões (Dia 3, Sessão 2) e dos cenários
+  integrados por persona (Dia 3, Sessão 3) contra um Postgres/Supabase
+  real — hoje validados só por leitura e teste de string/estático/
+  unitário puro; roteiro manual em `RUNBOOK.md`.
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
 - Pipeline de deploy (a CI local já existe; deploy continua fora de

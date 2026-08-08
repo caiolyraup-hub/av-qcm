@@ -236,6 +236,43 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
   confirmação explícita do usuário e gravar um evento em `audit_logs`
   antes/junto do efeito — nunca depois, nunca "opcionalmente".
 
+## Checklist manual para validar login real no Supabase (Dia 3, Sessão 3)
+
+> Todos os testes automatizados do Dia 3 (`tests/auth.test.ts`,
+> `tests/rls.test.ts`, `tests/permissions.test.ts`,
+> `tests/authorize.test.ts`, `tests/access-scenarios.test.ts`) são
+> unitários/estáticos — provam que a lógica está correta, não que o
+> Supabase real vai se comportar assim. Quando um projeto Supabase
+> remoto existir (ver seção anterior, "Como criar o usuário real de
+> Caio no Supabase"), rode este checklist manual antes de considerar o
+> Dia 3 validado ponta a ponta. Detalhe de cada item em
+> `docs/ACCESS_TEST_PLAN.md` seção 5.
+
+1. **Login de Caio funciona.** Entrar em `/login` com o e-mail/senha
+   reais de Caio; `/app` deve carregar (não redirecionar de volta),
+   mostrando código de gestor `001` e assistente "Rosa".
+2. **`/app/admin` e `/app/rosa` liberam para Caio.** Ambas as rotas
+   devem mostrar o conteúdo normal (não "Acesso negado").
+3. **Um segundo usuário sem papel administrativo é bloqueado.** Criar
+   (manualmente, no painel do Supabase) um segundo usuário de teste,
+   vinculá-lo a um `app_users` sem papel `owner`/`administrator`, e
+   confirmar que `/app/admin`/`/app/rosa` mostram "Acesso negado" para
+   ele, mas `/app` continua acessível.
+4. **Um gestor não lê o projeto de outro gestor.** Com dois usuários
+   com papel `manager`, cada um com um projeto atribuído
+   (`project_assignments.is_current = true`), confirmar por uma
+   consulta autenticada (não como superusuário — ver seção anterior
+   "Cuidados com RLS") que o gestor A recebe zero linhas ao tentar ler o
+   projeto do gestor B.
+5. **Login com credencial inválida mostra erro tratável.** Tentar
+   `/login` com senha errada deve mostrar a mensagem de erro da
+   aplicação, não uma página de erro não tratada do Next.js.
+6. **Logout encerra a sessão de fato.** Depois de `/logout`, acessar
+   `/app` deve redirecionar para `/login` novamente.
+
+Nenhum destes seis passos foi executado nesta sessão — ficam
+registrados para quando a infraestrutura real existir.
+
 ## Como testar o login localmente sem um Supabase real
 
 Sem `.env.local` preenchido, `/login` mostra a mensagem "Supabase ainda
@@ -259,6 +296,10 @@ instalado, ou remoto) e seguir os passos da seção anterior.
   desde o Dia 3, Sessão 2 (`docs/PERMISSIONS.md`,
   `docs/ADMIN_EXPERIENCE.md`), mas `/app/admin`/`/app/rosa` continuam
   rotas mínimas; painel completo é Dia 4 em diante.
+- Validação real (não estática) de que cada papel é bloqueado/permitido
+  como esperado — o Dia 3, Sessão 3 provou a lógica com testes por
+  persona (`docs/ACCESS_TEST_PLAN.md`), mas o checklist manual desta
+  seção ainda não foi executado contra um Supabase de verdade.
 - Deploy configurado (Vercel). A CI local existe (`.github/workflows/
 ci.yml`) mas ainda não foi executada no GitHub — não há remote
   configurado.

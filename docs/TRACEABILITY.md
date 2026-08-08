@@ -30,7 +30,11 @@
   outras — seção 6) exija confirmação humana e gere auditoria quando a
   funcionalidade real existir. A obrigatoriedade de fato (a
   funcionalidade gravando o evento na mesma transação do efeito) ainda
-  não está implementada — ver `docs/THREAT_MODEL.md` T-04.
+  não está implementada — ver `docs/THREAT_MODEL.md` T-04. O Dia 3,
+  Sessão 3 provou, com teste automatizado, que a proteção do papel
+  `owner` e a exigência de confirmação para ações sensíveis se mantêm
+  mesmo quando quem tenta a ação é o próprio Proprietário
+  (`tests/access-scenarios.test.ts`).
 
 ### REQ-ADM-02 — Transferência de projeto restrita e auditada
 
@@ -346,10 +350,14 @@
   permissões para papéis acumulados, negação por padrão para qualquer
   permissão não concedida, e proteção dedicada contra remoção do papel
   `owner` (`isProtectedOwnerRoleRemoval`/`canChangeUserRoles`).
-  Detalhado em `docs/PERMISSIONS.md`; 47 testes novos em
-  `tests/permissions.test.ts`/`tests/authorize.test.ts`. Ainda sem
-  nenhuma funcionalidade real (transferência, alteração de papel) que
-  consuma essa matriz em produção.
+  Detalhado em `docs/PERMISSIONS.md`; 47 testes em
+  `tests/permissions.test.ts`/`tests/authorize.test.ts` (Dia 3, Sessão
+  2). O Dia 3, Sessão 3 acrescentou cenários integrados por persona
+  (`tests/access-scenarios.test.ts`, ver `docs/ACCESS_TEST_PLAN.md`) e
+  corrigiu dois bugs de robustez encontrados nesse processo (papel
+  desconhecido causava exceção em vez de negação por padrão — ver
+  `DECISIONS.md`). Ainda sem nenhuma funcionalidade real (transferência,
+  alteração de papel) que consuma essa matriz em produção.
 
 ### REQ-INT-01 — Trello, Drive e Cremona como projeções, nunca fonte da verdade
 

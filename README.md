@@ -8,20 +8,26 @@ não têm acesso a esta aplicação. Veja o produto em detalhe em
 
 ## Estado atual do projeto
 
-**Dia 3, Sessão 1 — Fundação de autenticação, organização, usuários
-internos e vínculo com a AV Rosa.**
+**Dia 3 concluído — Autenticação, papéis, matriz de permissões e testes
+de fronteira de acesso.**
 
 O Dia 1 entregou a fundação técnica e documental; o Dia 2 entregou o
 schema físico do banco (Sessão 1), a revisão de segurança e retenção
-(Sessão 2) e a primeira versão funcional de RLS (Sessão 3). O Dia 3,
-Sessão 1 adiciona Supabase Auth SSR ao código (`@supabase/ssr`), login
-interno por e-mail e senha, rotas mínimas (`/login`, `/auth/callback`,
-`/logout`, `/app`), helpers de usuário atual e papéis (vindos do banco,
-nunca de `user_metadata`), e prepara Caio Lyra como proprietário, gestor
-`001`, com a AV Rosa. **Nenhum projeto Supabase remoto foi criado ou
-conectado nesta sessão** — o login não pode ser exercitado de ponta a
-ponta ainda; ver [`RUNBOOK.md`](./RUNBOOK.md) para o roteiro de setup
-real. Veja o quadro completo em [`TASKS.md`](./TASKS.md).
+(Sessão 2) e a primeira versão funcional de RLS (Sessão 3). O Dia 3
+entregou Supabase Auth SSR (Sessão 1: login por e-mail/senha, rotas
+`/login`, `/auth/callback`, `/logout`, `/app`, helpers de usuário atual
+e papéis vindos do banco, Caio previsto como proprietário/gestor `001`/
+AV Rosa), a matriz de permissões e a experiência administrativa inicial
+(Sessão 2: catálogo de 43 permissões, 11 ações sensíveis, rotas mínimas
+`/app/admin`/`/app/rosa`) e, nesta Sessão 3, os testes integrados que
+provam que cada papel (Proprietário/Rosa, Administrador, Vendedor,
+Gestor, Operacional) consegue fazer o que deve e é bloqueado do que não
+deve — ver [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md).
+**Nenhum projeto Supabase remoto foi criado ou conectado em nenhuma das
+três sessões** — o login não pode ser exercitado de ponta a ponta ainda;
+ver [`RUNBOOK.md`](./RUNBOOK.md) para o roteiro de setup real e o
+checklist manual de validação. Veja o quadro completo em
+[`TASKS.md`](./TASKS.md).
 
 ## Requisitos locais
 
@@ -87,14 +93,14 @@ tests/            testes automatizados (Vitest)
   está pronto, mas o login não pode ser testado ponta a ponta até um
   projeto real existir.
 
-## Limites desta sessão
+## Limites do Dia 3
 
-Não implementados ainda (documentados, não construídos): matriz
-administrativa completa da Rosa (Dia 3, Sessão 2), qualquer integração
-externa além do Supabase (OpenAI, Anthropic, Google, Trello, Cremona,
-Meta Ads), deploy e CI/CD real. Veja a lista normativa completa em
-[`docs/SCOPE.md`](./docs/SCOPE.md) e o quadro de sessões em
-[`TASKS.md`](./TASKS.md).
+Não implementados ainda (documentados, não construídos): painel visual
+completo de Rosa e da administração (Dia 4 em diante), chat com IA (Dia
+8+), qualquer integração externa além do Supabase (OpenAI, Anthropic,
+Google, Trello, Cremona, Meta Ads), deploy e CI/CD real. Veja a lista
+normativa completa em [`docs/SCOPE.md`](./docs/SCOPE.md) e o quadro de
+sessões em [`TASKS.md`](./TASKS.md).
 
 ## Referências
 
@@ -124,6 +130,12 @@ Meta Ads), deploy e CI/CD real. Veja a lista normativa completa em
   e ambiguidades
 - [`docs/TRACEABILITY.md`](./docs/TRACEABILITY.md) — rastreabilidade de
   requisitos
+- [`docs/PERMISSIONS.md`](./docs/PERMISSIONS.md) — matriz de permissões
+  por papel
+- [`docs/ADMIN_EXPERIENCE.md`](./docs/ADMIN_EXPERIENCE.md) — experiência
+  de Rosa e dos demais papéis
+- [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md) — plano de
+  testes de acesso por persona
 
 ### Engenharia e processo
 
