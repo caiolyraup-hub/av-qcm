@@ -670,3 +670,114 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   fica como requisito para a camada de aplicação validar antes de
   aceitar uma escrita, ou para uma sessão futura dedicada a essa
   trigger.
+
+---
+
+## Dia 3, Sessão 1 — Fundação de autenticação, organização e Rosa
+
+### Login interno por e-mail e senha, sem cadastro público
+
+- **Data:** 2026-08-08.
+- **Contexto:** a AV da QCM é uma ferramenta de uso exclusivamente
+  interno (`PRODUCT.md`); contas são de funcionários da QCM Digital, não
+  de público geral.
+- **Decisão:** `/login` implementa apenas e-mail e senha via Supabase
+  Auth. Não existe rota de cadastro público em nenhum lugar do código.
+  Contas são criadas manualmente no Supabase Auth (ou por uma ferramenta
+  administrativa futura) e vinculadas a `app_users.auth_user_id` por um
+  passo manual documentado em `RUNBOOK.md`.
+- **Consequência:** nenhuma sessão futura deve adicionar um formulário
+  de "criar conta" acessível sem autenticação prévia; qualquer
+  provisionamento de usuário passa por quem já tem acesso administrativo
+  (Proprietário/Rosa/Administrador), nunca por auto-cadastro.
+
+### `@supabase/ssr` com padrão `getAll`/`setAll`, nunca `auth-helpers`
+
+- **Data:** 2026-08-08.
+- **Contexto:** o Supabase descontinuou os pacotes `@supabase/auth-helpers-*`
+  em favor de `@supabase/ssr`; a documentação atual usa `getAll`/`setAll`
+  para cookies, não o padrão antigo `get`/`set`/`remove` individual.
+- **Decisão:** `src/lib/supabase/browser.ts`, `server.ts` e `proxy.ts`
+  usam exclusivamente `@supabase/ssr` (`createBrowserClient`,
+  `createServerClient`) e `@supabase/supabase-js`, com cookies via
+  `getAll`/`setAll`.
+- **Consequência:** nenhuma sessão futura deve instalar ou usar
+  `@supabase/auth-helpers-nextjs` ou qualquer variante equivalente —
+  `tests/auth.test.ts` verifica a ausência dessa dependência no código.
+
+### `src/proxy.ts`, não `middleware.ts` (Next.js 16)
+
+- **Data:** 2026-08-08.
+- **Contexto:** o Next.js 16 renomeou Middleware para Proxy (mesmo
+  mecanismo, novo nome de arquivo/export) — um `middleware.ts` deixado
+  para trás é silenciosamente ignorado no build, sem erro, o que
+  tornaria rotas protegidas publicamente acessíveis sem nenhum aviso.
+- **Decisão:** a atualização de sessão e a proteção de rotas internas
+  vivem em `src/proxy.ts` (`export function proxy()` +
+  `export const config = { matcher }`), delegando a lógica para
+  `src/lib/supabase/proxy.ts` para ficar testável como função pura.
+  Nenhum `middleware.ts` existe no repositório.
+- **Consequência:** `tests/auth.test.ts` falha se um `middleware.ts`
+  voltar a existir sem justificativa — qualquer futura migração de
+  versão do Next.js deve revisar essa checagem antes de remover.
+
+### `supabase.auth.getClaims()` para decidir acesso, nunca `getSession()` no servidor
+
+- **Data:** 2026-08-08.
+- **Contexto:** a documentação atual do Supabase recomenda `getClaims()`
+  (valida o JWT/assinatura) em vez de confiar em `getSession()` dentro de
+  código de servidor, que pode devolver dados de um cookie sem
+  revalidação.
+- **Decisão:** `src/proxy.ts`/`src/lib/supabase/proxy.ts` e
+  `src/server/auth/current-user.ts` usam `getClaims()` para resolver
+  `auth.uid()`. Nenhum código do servidor chama `getSession()` para
+  decidir autorização.
+- **Consequência:** qualquer código futuro que precise saber "quem está
+  logado" no servidor deve seguir o mesmo padrão, não reintroduzir
+  `getSession()` como atalho.
+
+### Papéis e dados de perfil nunca vêm de `user_metadata`
+
+- **Data:** 2026-08-08.
+- **Contexto:** o Supabase permite anexar `user_metadata` a um usuário
+  de Auth, mas esse campo é editável pelo próprio usuário via API
+  pública — usá-lo para autorização permitiria que um funcionário se
+  auto-promovesse a proprietário.
+- **Decisão:** `src/server/auth/current-user.ts` e
+  `src/server/auth/roles.ts` resolvem papéis, código de gestor e nome da
+  assistente virtual exclusivamente a partir de `app_users`/
+  `user_roles`/`roles`/`manager_profiles` — as mesmas tabelas que a RLS
+  já usa (`docs/RLS.md`). `user_metadata` nunca é lido para essa decisão.
+- **Consequência:** `tests/auth.test.ts` verifica a ausência de acesso a
+  `.user_metadata` nesses dois arquivos; qualquer PR futuro que
+  introduza essa leitura para fins de autorização deve ser rejeitado.
+
+### `assistant_name` como coluna em `app_users`, não uma tabela de preferências
+
+- **Data:** 2026-08-08.
+- **Contexto:** o schema físico ainda não tinha onde guardar o nome da
+  assistente virtual de cada usuário (Rosa, para Caio).
+- **Decisão:** adicionar `app_users.assistant_name text`, nullable, em
+  vez de criar uma tabela de preferências de usuário — um único campo
+  opcional não justifica uma tabela nova ainda (AGENTS.md seção 4: nenhuma
+  abstração antes do uso real).
+- **Consequência:** se uma sessão futura precisar de mais de uma
+  preferência por usuário, extrair para uma tabela própria é uma
+  migration aditiva simples; nada nesta decisão bloqueia essa evolução.
+
+### Caio, Rosa e gestor `001` previstos no seed, sem conta real criada
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt desta sessão exige que Caio esteja representado
+  como proprietário/gestor `001`/AV Rosa, mas proíbe criar uma conta
+  real no Supabase ou usar qualquer segredo real.
+- **Decisão:** `supabase/seed.sql` já cria a linha de Caio em
+  `app_users` com `assistant_name = 'Rosa'` (Dia 2, Sessão 1) e os
+  papéis `owner`/`administrator`/`manager` (idem); esta sessão só
+  adiciona a coluna `assistant_name` e o valor `'Rosa'` — `auth_user_id`
+  permanece `null` até o passo manual documentado em `RUNBOOK.md` ligar
+  esse registro a um usuário real do Supabase Auth.
+- **Consequência:** entrar como Caio pela tela `/login` só funciona
+  depois que alguém, fora deste repositório, criar o usuário real e
+  rodar o `UPDATE` de vínculo — isso é esperado e documentado, não um
+  bug desta sessão.

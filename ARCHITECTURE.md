@@ -106,9 +106,11 @@ sincronizados para dentro dele, não o contrário.
   trabalho completa para a Sessão 3 (quais tabelas, qual escopo por
   papel, quais testes) vive em `DATA_MODEL.md`, seção "Preparação para
   RLS".
-- **Autenticação:** ainda não implementada (Dia 3). A migration desta
-  sessão não depende de `auth.users` do Supabase nem de qualquer
-  mecanismo de sessão.
+- **Autenticação:** implementada no código a partir do Dia 3, Sessão 1
+  (ver seção "Supabase Auth SSR (Dia 3, Sessão 1)" abaixo). A migration
+  do Dia 2 não dependia de `auth.users` do Supabase nem de qualquer
+  mecanismo de sessão; a migration do Dia 3 adiciona apenas
+  `app_users.assistant_name`, ainda sem referência a `auth.users`.
 - **Dia 2, Sessão 2 (revisão de segurança e retenção):** revisou o
   schema da Sessão 1 e corrigiu inconsistências pequenas e seguras
   (histórico de atribuição agora append-only por trigger, índice único
@@ -130,6 +132,56 @@ sincronizados para dentro dele, não o contrário.
   conexão com Supabase remoto, autenticação real ou validação contra um
   Postgres de verdade — as políticas são validadas por leitura e por
   testes de string (`tests/rls.test.ts`) nesta sessão.
+
+## Supabase Auth SSR (Dia 3, Sessão 1)
+
+Login interno por e-mail e senha, usando os pacotes oficiais
+`@supabase/ssr` e `@supabase/supabase-js` — nenhum pacote antigo de
+`auth-helpers`. Estratégia adotada, alinhada à documentação atual do
+Supabase:
+
+- **Três clientes** em `src/lib/supabase/`: `browser.ts`
+  (`createBrowserClient`, para Client Components), `server.ts`
+  (`createServerClient` com cookies via `next/headers`, para Server
+  Components/Server Actions/Route Handlers) e `proxy.ts`
+  (`createServerClient` ligado aos cookies do `NextRequest`/
+  `NextResponse`, usado pelo proxy).
+- **Cookies via `getAll`/`setAll`** — o padrão atual da documentação do
+  `@supabase/ssr` (não o antigo `get`/`set`/`remove` individual).
+- **`src/proxy.ts`**, não `middleware.ts` — Next.js 16 renomeou
+  Middleware para Proxy (mesmo mecanismo, `export function proxy()` e
+  `export const config = { matcher }`). Ele só atualiza a sessão e
+  redireciona para `/login` quem tenta acessar uma rota interna
+  (`/app`) sem sessão; nenhuma lógica de autorização por papel roda ali
+  — isso é responsabilidade do servidor/banco (`src/server/auth`,
+  RLS).
+- **`supabase.auth.getClaims()`**, não `getSession()`, para decidir
+  acesso — `getClaims()` valida o JWT (ou verifica localmente com as
+  chaves de assinatura do projeto) em vez de confiar em um valor lido
+  direto de um cookie que o cliente poderia adulterar.
+- **Variáveis de ambiente:** `NEXT_PUBLIC_SUPABASE_URL` e
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (nome atual da documentação do
+  Supabase para a chave pública; `SUPABASE_SERVICE_ROLE_KEY` documentada
+  em `.env.example` mas nunca usada em código que roda no navegador).
+- **Sem cadastro público:** `/login` só tem formulário de e-mail/senha;
+  contas são provisionadas manualmente no Supabase Auth e vinculadas a
+  `app_users.auth_user_id` (ver `RUNBOOK.md`) — decisão registrada em
+  `DECISIONS.md`.
+- **Papéis nunca vêm de `user_metadata`:** `src/server/auth/current-user.ts`
+  resolve o usuário e seus papéis consultando `app_users`/`user_roles`/
+  `roles` diretamente, os mesmos dados que a RLS usa (`docs/RLS.md`).
+  `user_metadata` é editável pelo próprio usuário e nunca é lido para
+  decidir permissão.
+- **Sem quebra sem configuração:** todo acesso a
+  `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  passa por `src/lib/supabase/env.ts`, que lança um erro específico
+  (`SupabaseNotConfiguredError`) capturado pela página `/login` para
+  mostrar uma mensagem clara em vez de quebrar o build ou a navegação.
+- **O que esta sessão não faz:** não cria nem conecta um projeto
+  Supabase remoto, não implementa cadastro público, não implementa a
+  matriz administrativa completa da Rosa (Dia 3, Sessão 2) e não altera
+  as políticas de RLS além do necessário para preparar o vínculo com
+  `auth.uid()` (que já existia desde o Dia 2, Sessão 3).
 
 ## Camada futura de IA
 
@@ -198,10 +250,13 @@ Essa regra vale desde a primeira integração implementada.
 
 ## Decisões ainda a implementar em sessões futuras
 
-- Autenticação real de funcionários, vínculo de `app_users.auth_user_id`
-  com `auth.uid()`, e login (Dia 3).
-- Validação das políticas de RLS (Dia 2, Sessão 3) contra um Postgres
-  real — hoje validadas só por leitura e teste de string.
+- Conexão com um projeto Supabase remoto e criação do usuário real de
+  Caio (`RUNBOOK.md`) — o código de login (Dia 3, Sessão 1) já existe,
+  falta a infraestrutura real.
+- Matriz administrativa completa da Rosa (Dia 3, Sessão 2).
+- Validação das políticas de RLS (Dia 2, Sessão 3) e do login (Dia 3,
+  Sessão 1) contra um Postgres/Supabase real — hoje validados só por
+  leitura e teste de string/estático.
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
 - Pipeline de deploy (a CI local já existe; deploy continua fora de

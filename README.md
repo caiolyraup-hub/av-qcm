@@ -8,18 +8,20 @@ não têm acesso a esta aplicação. Veja o produto em detalhe em
 
 ## Estado atual do projeto
 
-**Dia 1, Sessão 3 — Integração, decisões, CI e definição de pronto
-concluídas.**
+**Dia 3, Sessão 1 — Fundação de autenticação, organização, usuários
+internos e vínculo com a AV Rosa.**
 
-A fundação técnica (Sessão 1) está pronta: projeto Next.js executável,
-página inicial, rota de verificação de saúde (`/api/health`), padrões de
-código e documentação inicial. A Sessão 2 formalizou o domínio de negócio
-completo. A Sessão 3 integrou as duas, corrigiu inconsistências (cronograma
-de 21 dias, fuso horário), consolidou decisões pendentes do Plano Mestre,
-criou a CI local e formalizou convenções de desenvolvimento — sem
-implementar nenhuma funcionalidade nova: nenhuma autenticação, banco de
-dados ou integração externa foi implementada ainda. Veja o quadro completo
-em [`TASKS.md`](./TASKS.md).
+O Dia 1 entregou a fundação técnica e documental; o Dia 2 entregou o
+schema físico do banco (Sessão 1), a revisão de segurança e retenção
+(Sessão 2) e a primeira versão funcional de RLS (Sessão 3). O Dia 3,
+Sessão 1 adiciona Supabase Auth SSR ao código (`@supabase/ssr`), login
+interno por e-mail e senha, rotas mínimas (`/login`, `/auth/callback`,
+`/logout`, `/app`), helpers de usuário atual e papéis (vindos do banco,
+nunca de `user_metadata`), e prepara Caio Lyra como proprietário, gestor
+`001`, com a AV Rosa. **Nenhum projeto Supabase remoto foi criado ou
+conectado nesta sessão** — o login não pode ser exercitado de ponta a
+ponta ainda; ver [`RUNBOOK.md`](./RUNBOOK.md) para o roteiro de setup
+real. Veja o quadro completo em [`TASKS.md`](./TASKS.md).
 
 ## Requisitos locais
 
@@ -68,12 +70,29 @@ src/
 tests/            testes automatizados (Vitest)
 ```
 
-## Limites desta primeira sessão
+## Autenticação (Dia 3, Sessão 1)
 
-Não implementados nesta sessão (documentados, não construídos):
-autenticação, banco de dados, papéis e permissões reais, Rosa funcional,
-qualquer integração externa (Supabase, OpenAI, Anthropic, Google, Trello,
-Cremona, Meta Ads), deploy e CI/CD. Veja a lista normativa completa em
+- Login interno por e-mail e senha via Supabase Auth SSR (`@supabase/ssr`
+  - `@supabase/supabase-js`), sem cadastro público — contas são
+    provisionadas manualmente (ver [`RUNBOOK.md`](./RUNBOOK.md)).
+- `src/proxy.ts` (Next.js 16 renomeou `middleware.ts` para `proxy.ts`)
+  atualiza a sessão em toda requisição e redireciona quem não está
+  autenticado para `/login` ao acessar `/app`.
+- `src/server/auth/current-user.ts` resolve o usuário atual e seus
+  papéis a partir de `app_users`/`user_roles`/`roles` — nunca de
+  `user_metadata` do Supabase, que o próprio usuário poderia editar.
+- Sem `.env.local` preenchido, `/login` mostra uma mensagem clara em vez
+  de quebrar o build ou a aplicação.
+- **Nenhum projeto Supabase remoto foi criado nesta sessão** — o código
+  está pronto, mas o login não pode ser testado ponta a ponta até um
+  projeto real existir.
+
+## Limites desta sessão
+
+Não implementados ainda (documentados, não construídos): matriz
+administrativa completa da Rosa (Dia 3, Sessão 2), qualquer integração
+externa além do Supabase (OpenAI, Anthropic, Google, Trello, Cremona,
+Meta Ads), deploy e CI/CD real. Veja a lista normativa completa em
 [`docs/SCOPE.md`](./docs/SCOPE.md) e o quadro de sessões em
 [`TASKS.md`](./TASKS.md).
 

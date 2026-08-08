@@ -221,4 +221,60 @@ retention`.
 - **Testes executados:** `npm run format`, `npm run lint`,
   `npm run typecheck`, `npm run test` (117/117 — 63 testes novos em
   `tests/rls.test.ts`), `npm run build` — todos com sucesso.
+- **Commit final:** `b0bfbf6` — `feat: add RLS isolation policies`.
+
+## Dia 3, Sessão 1
+
+- **Objetivo da sessão:** implementar a fundação de autenticação,
+  organização, usuários internos e o vínculo do login real com o
+  usuário interno da AV — Supabase Auth SSR, login por e-mail/senha sem
+  cadastro público, rotas mínimas, helpers de usuário atual/papéis, e
+  Caio previsto como proprietário/gestor `001`/AV Rosa — sem criar
+  conta real no Supabase, sem segredo real, sem cadastro público, sem
+  portal de cliente e sem a matriz administrativa completa da Rosa
+  (Dia 3, Sessão 2).
+- **Data de execução:** 2026-08-08.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d02-s03-rls-isolamento`, commit `b0bfbf6`,
+  árvore limpa, sem remote — confirmado via `git status` e
+  `git log --oneline -5` antes de qualquer alteração. Branch
+  `d03-s01-auth-users-rosa` criada a partir de `b0bfbf6`. Supabase CLI
+  não está instalado neste ambiente — a migration nova seguiu
+  manualmente o padrão de nomenclatura já usado pelo repositório
+  (`<timestamp>_<descrição>.sql`), registrado no relatório final.
+- **Arquivos criados:**
+  `supabase/migrations/20260808000001_auth_users_rosa.sql`,
+  `src/lib/supabase/env.ts`, `src/lib/supabase/browser.ts`,
+  `src/lib/supabase/server.ts`, `src/lib/supabase/proxy.ts`,
+  `src/proxy.ts`, `src/server/auth/current-user.ts`,
+  `src/server/auth/roles.ts`, `src/app/login/page.tsx`,
+  `src/app/login/actions.ts`, `src/app/auth/callback/route.ts`,
+  `src/app/logout/route.ts`, `src/app/app/page.tsx`,
+  `tests/auth.test.ts`, `tests/roles.test.ts`.
+- **Arquivos atualizados:** `package.json`/`package-lock.json`
+  (`@supabase/ssr`, `@supabase/supabase-js`), `supabase/seed.sql`
+  (`assistant_name = 'Rosa'` para Caio), `.env.example`
+  (`NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`),
+  `README.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `DECISIONS.md`,
+  `TASKS.md`, `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`,
+  `docs/TRACEABILITY.md`. `docs/OPEN_QUESTIONS.md` não precisou de
+  alteração — nenhuma questão de produto foi decidida nesta sessão de
+  engenharia sobre decisões já tomadas.
+- **Resultado:** três clientes Supabase (`browser`/`server`/`proxy`) via
+  `@supabase/ssr` com cookies `getAll`/`setAll`; `src/proxy.ts`
+  (Next.js 16 — Proxy, não Middleware) atualizando sessão e protegendo
+  `/app`; login interno por e-mail/senha sem cadastro público
+  (`/login`, `/auth/callback`, `/logout`); `getCurrentUser()` e helpers
+  de papel resolvendo identidade/papéis a partir de
+  `app_users`/`user_roles`/`roles`/`manager_profiles`, nunca de
+  `user_metadata`; `app_users.assistant_name` adicionada e populada com
+  `'Rosa'` para Caio no seed; Caio já previsto no seed (Dia 2, Sessão 1)
+  como gestor `001` com os papéis `owner`/`administrator`/`manager`.
+  **Nenhum projeto Supabase remoto foi criado ou conectado** — login
+  não exercitado ponta a ponta; roteiro de setup real documentado em
+  `RUNBOOK.md`.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (154/154 — 37 testes novos em
+  `tests/auth.test.ts` e `tests/roles.test.ts`), `npm run build` —
+  todos com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

@@ -300,17 +300,15 @@ desenvolvimento, sem dado real de cliente.
 
 ### O que fica para sessões futuras
 
-- Políticas de RLS (Dia 2, Sessão 3).
-- Autenticação real e associação usuário autenticado ↔ `app_users`
-  (Dia 3).
 - Colunas estruturadas para os 26 campos de onboarding e 17 campos do
   formulário de design (Dia 11), hoje apenas uma casca versionada com
   `data jsonb`.
 - Demais entidades de domínio não cobertas nesta migration (reuniões,
   campanhas, conteúdo, relatórios, memória, custos, notificações) —
   cada uma chega na migration do dia correspondente em `docs/MODULES.md`.
-- Conexão com um projeto Supabase remoto — esta sessão só produz SQL
-  local versionado.
+- Conexão com um projeto Supabase remoto — mesmo com o código de login
+  pronto desde o Dia 3, Sessão 1, esta sessão só produz SQL local
+  versionado; ver seção "Vínculo `auth.users` ↔ `app_users`" abaixo.
 
 ## Revisão de segurança e consistência (Dia 2, Sessão 2)
 
@@ -548,9 +546,45 @@ real, não testes de string):**
   primária contra reescrita/exclusão — RLS nesta sessão não cria
   política alguma de `UPDATE`/`DELETE` para essas duas tabelas,
   precisamente para não abrir uma porta que os triggers já fecham.
-- **O que ainda não existe:** autenticação real (`auth.uid()` não
-  corresponde a ninguém até o Dia 3); conexão com Supabase remoto;
-  validação de que as políticas realmente barram o que deveriam (só é
-  possível contra um Postgres de verdade); correção da divergência de
+- **O que ainda não existe:** conexão com Supabase remoto; validação de
+  que as políticas realmente barram o que deveriam (só é possível
+  contra um Postgres de verdade); correção da divergência de
   `organization_id` entre um registro e a entidade pai
   (`docs/THREAT_MODEL.md` T-15, RLS não resolve isso sozinha).
+
+## Vínculo `auth.users` ↔ `app_users` (Dia 3, Sessão 1)
+
+> `auth.users` é a tabela interna do Supabase Auth — só existe dentro de
+> um projeto Supabase real, nunca em um Postgres simples. Nenhuma
+> migration deste repositório referencia `auth.users` diretamente (nem
+> com chave estrangeira), para continuar rodando em qualquer Postgres
+> local/de teste — mesmo princípio já aplicado desde o Dia 2, Sessão 3.
+
+- **A cadeia de identidade:** `auth.uid()` (JWT da sessão Supabase) →
+  `app_users.auth_user_id` (coluna `uuid unique`, nullable, adicionada
+  no Dia 2, Sessão 3) → `app_users.id`/`app_users.organization_id` →
+  `user_roles` → `roles.code`. Todas as políticas de RLS e o helper
+  `src/server/auth/current-user.ts` percorrem exatamente essa cadeia —
+  nunca um valor enviado pelo cliente.
+- **Preenchimento:** `auth_user_id` continua `null` até alguém rodar,
+  manualmente, um `UPDATE` ligando um `app_users.id` existente ao
+  `auth.users.id` criado no painel do Supabase (`RUNBOOK.md`). Não há
+  fluxo de auto-vínculo nesta sessão — a criação de conta é manual, não
+  há cadastro público.
+- **`app_users.assistant_name`** (nova coluna, Dia 3, Sessão 1): nome da
+  assistente virtual pessoal de cada usuário (docs/DOMAIN.md glossário
+  "Assistente virtual"; REQ-USR-02). Texto livre, nullable — a maioria
+  dos funcionários ainda não escolheu um nome. `supabase/seed.sql` já
+  define `assistant_name = 'Rosa'` para Caio. Escolhida como uma única
+  coluna em `app_users` em vez de uma tabela de preferências separada:
+  uma tabela para um único campo nullable seria uma abstração sem uso
+  atual (AGENTS.md seção 4) — se um dia existir mais de uma preferência
+  por usuário, a extração para uma tabela própria é uma migration
+  aditiva simples, não uma decisão que precisa ser antecipada agora.
+- **Papéis nunca vêm de `user_metadata`:** o Supabase permite anexar
+  `user_metadata` livre a um usuário de Auth, editável pelo próprio
+  usuário via API pública — por isso nenhuma política de RLS
+  (`docs/RLS.md`) e nenhum helper de aplicação (`current-user.ts`,
+  `roles.ts`) o consulta. Toda decisão de papel/permissão vem de
+  `user_roles`/`roles`, tabelas internas que só Proprietário/Rosa e
+  Administrador conseguem escrever.

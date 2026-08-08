@@ -194,18 +194,32 @@ corretamente pelo `organization_id` **do próprio registro**, mas nada
 garante hoje que esse valor bate com o da entidade que o registro
 referencia — isso fica para validação na camada de aplicação).
 
-## 7. Preparação para Supabase Auth (Dia 3)
+## 7. Como o Supabase Auth alimenta estas políticas (Dia 3, Sessão 1)
 
 - `app_users.auth_user_id uuid unique`, nullable, sem chave estrangeira
   para `auth.users` (esse schema só existe dentro de um projeto
   Supabase real; a migration precisa continuar rodando em qualquer
-  Postgres para ser testável localmente).
-- Quando o Dia 3 implementar login real, o único trabalho de banco
-  restante é popular essa coluna ao criar/vincular cada `app_users` —
-  nenhuma política desta sessão precisa mudar.
-- Até lá, `auth.uid()` não corresponde a ninguém, então todas as
-  funções auxiliares retornam `null`/`false` e toda política nega
-  acesso — não existe um "modo aberto" enquanto não há autenticação.
+  Postgres para ser testável localmente) — coluna adicionada no Dia 2,
+  Sessão 3.
+- O Dia 3, Sessão 1 implementou o código de login (Supabase Auth SSR,
+  `@supabase/ssr`) que preenche essa cadeia em tempo de execução:
+  `auth.uid()` (JWT validado por `supabase.auth.getClaims()`) →
+  `app_users.auth_user_id` → o restante da cadeia da seção 1. Nenhuma
+  política desta migration precisou mudar — exatamente como previsto no
+  Dia 2, Sessão 3.
+- `src/server/auth/current-user.ts` (novo) é o único ponto da aplicação
+  que resolve "quem é o usuário atual e quais papéis ele tem" — ele
+  consulta as mesmas tabelas que as políticas abaixo usam
+  (`app_users`/`user_roles`/`roles`/`manager_profiles`), nunca
+  `user_metadata` do Supabase Auth, que o próprio usuário poderia
+  editar.
+- O preenchimento de `auth_user_id` continua manual (um `UPDATE` depois
+  de criar o usuário no painel do Supabase — ver `RUNBOOK.md`); não há
+  fluxo de auto-vínculo nem cadastro público nesta sessão.
+- Até um projeto Supabase remoto existir de verdade, `auth.uid()` não
+  corresponde a ninguém, então todas as funções auxiliares continuam
+  retornando `null`/`false` e toda política nega acesso — não existe um
+  "modo aberto" enquanto não há autenticação real conectada.
 
 ## 8. O que esta sessão não faz
 

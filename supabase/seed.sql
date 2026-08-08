@@ -1,13 +1,12 @@
 -- Local development seed: QCM Digital organization, the five system roles
--- (DOMAIN.md 3.1) and Caio Lyra as the initial owner/manager 001.
+-- (DOMAIN.md 3.1) and Caio Lyra as the initial owner/manager 001, with
+-- Rosa as the name of his assistant (assistant_name, added Day 3 Session 1).
 --
 -- No secrets: caiolyra.up@gmail.com is already documented as the allowed
 -- environment email (README/.env.example context), not a credential.
--- There is no password or token here — authentication does not exist yet
--- (Day 3).
---
--- Run against a local/dev Supabase Postgres only, after the migrations in
--- supabase/migrations have been applied. Never run against production.
+-- There is no password or token here — real Supabase Auth login still
+-- does not exist (see RUNBOOK.md for how a future session links this row
+-- to a real auth.users id via app_users.auth_user_id).
 
 insert into organizations (id, name, slug)
 values (
@@ -24,12 +23,13 @@ values
   ('manager', 'Gestor', 'Responsável por uma carteira de projetos/clientes, identificado por código de 3 algarismos.'),
   ('operational', 'Operacional', 'Conduz onboarding, campanhas, conteúdo e relatórios de um projeto.');
 
-insert into app_users (id, organization_id, full_name, email)
+insert into app_users (id, organization_id, full_name, email, assistant_name)
 values (
   '00000000-0000-0000-0000-000000000002',
   '00000000-0000-0000-0000-000000000001',
   'Caio Lyra',
-  'caiolyra.up@gmail.com'
+  'caiolyra.up@gmail.com',
+  'Rosa'
 );
 
 insert into user_roles (user_id, role_id)

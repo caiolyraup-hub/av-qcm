@@ -2,7 +2,9 @@
 
 ## Sessão atual
 
-Dia 2, Sessão 2 — Revisão de segurança, consistência e retenção.
+Dia 3, Sessão 1 concluída — Fundação de autenticação, organização,
+usuários internos e vínculo com a AV Rosa. Próxima: Dia 3, Sessão 2
+(matriz administrativa da Rosa).
 
 ## Concluído
 
@@ -115,36 +117,73 @@ sessão):**
   precisou de alteração — nenhuma questão nova foi decidida nesta
   sessão (é uma sessão de auditoria, não de decisão de produto).
 
+**Dia 3, Sessão 1 (fundação de autenticação, esta sessão):**
+
+- `@supabase/ssr` e `@supabase/supabase-js` instalados; três clientes
+  criados (`src/lib/supabase/browser.ts`, `server.ts`, `proxy.ts`),
+  cookies via `getAll`/`setAll`.
+- `src/proxy.ts` criado (Next.js 16: Proxy, não Middleware), protegendo
+  `/app` e atualizando a sessão em toda requisição via
+  `src/lib/supabase/proxy.ts`.
+- `src/server/auth/current-user.ts` e `roles.ts` criados: usuário atual
+  e papéis resolvidos de `app_users`/`user_roles`/`roles`/
+  `manager_profiles`, nunca de `user_metadata`.
+- Rotas mínimas criadas: `/login` (e-mail/senha, sem cadastro público,
+  mensagem clara se Supabase não estiver configurado), `/auth/callback`
+  (troca de código PKCE), `/logout` (encerra sessão), `/app` (perfil
+  seguro do usuário, papéis, código de gestor, assistente virtual).
+- `supabase/migrations/20260808000001_auth_users_rosa.sql` criada:
+  `app_users.assistant_name text`, nullable — `auth_user_id` e status de
+  usuário (`is_active`) já existiam desde o Dia 2, sem necessidade de
+  nova coluna/índice.
+- `supabase/seed.sql` atualizado: Caio recebe `assistant_name = 'Rosa'`.
+- `.env.example` atualizado para `NEXT_PUBLIC_SUPABASE_URL`/
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (nomenclatura atual do
+  Supabase), mantendo `SUPABASE_SERVICE_ROLE_KEY` documentada e vazia.
+- `tests/auth.test.ts` e `tests/roles.test.ts` criados.
+- `README.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `DECISIONS.md`,
+  `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`, `docs/TRACEABILITY.md`
+  atualizados.
+- **Nenhum projeto Supabase remoto foi criado ou conectado** — login não
+  exercitado ponta a ponta; roteiro completo em `RUNBOOK.md`.
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
   (`format`, `lint`, `typecheck`, `test`, `build`) passaram — ver
   `PROMPT_LOG.md`.
 
-## Próximas sessões (Dia 2 em diante)
+## Próximas sessões (Dia 3 em diante)
 
-| Dia | Tema                                       | Depende de           |
-| --: | ------------------------------------------ | -------------------- |
-|   2 | Banco e isolamento — RLS (Sessão 3 do dia) | Revisão desta sessão |
-|   3 | Autenticação, papéis e Rosa                | Dia 2                |
-|   4 | Interface funcional (shell)                | Dia 3                |
-|   5 | Projetos e carteira (+ webhook Cremona)    | Dia 2, Dia 3         |
+| Dia | Tema                                     | Depende de   |
+| --: | ---------------------------------------- | ------------ |
+|   3 | Matriz administrativa da Rosa (Sessão 2) | Sessão 1     |
+|   4 | Interface funcional (shell)              | Dia 3        |
+|   5 | Projetos e carteira (+ webhook Cremona)  | Dia 2, Dia 3 |
 
 Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
-- Nenhum bloqueio técnico ou de produto que impeça a Sessão 3 do Dia 2.
-  Questões abertas remanescentes (ver `docs/OPEN_QUESTIONS.md`) são
-  classificadas como "bloqueia um dia futuro", "não bloqueadora",
-  "decisão configurável pela Rosa" ou "validação de piloto" — nenhuma
-  como "bloqueia o Dia 2".
+- Nenhum bloqueio técnico ou de produto que impeça a Sessão 2 do Dia 3.
+  Login real depende de um projeto Supabase remoto que ainda não existe
+  (`RUNBOOK.md`), o que não bloqueia a Sessão 2 (trabalha sobre o mesmo
+  código preparado nesta sessão). Questões abertas remanescentes (ver
+  `docs/OPEN_QUESTIONS.md`) são classificadas como "bloqueia um dia
+  futuro", "não bloqueadora", "decisão configurável pela Rosa" ou
+  "validação de piloto" — nenhuma como "bloqueia o Dia 3".
 
 ## Dívidas técnicas
 
-- RLS ainda não existe sobre o schema — previsto para a Sessão 3 do
-  Dia 2. A lista de trabalho (tabelas, escopo por papel, testes) já
-  está pronta em `DATA_MODEL.md`, seção "Preparação para RLS".
+- Nenhum projeto Supabase remoto existe ainda — o código de autenticação
+  e as políticas de RLS estão prontos e validados apenas por leitura/
+  teste estático (`tests/auth.test.ts`, `tests/rls.test.ts`); validação
+  real de login e de isolamento de dados só é possível depois do roteiro
+  em `RUNBOOK.md`.
+- `projects.current_manager_id` e `.decision_maker_id` continuam
+  opcionais no schema físico, apesar da invariante "todo projeto tem
+  gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada
+  conscientemente para o Dia 5 (ver `docs/THREAT_MODEL.md` T-16).
 - `projects.current_manager_id` e `.decision_maker_id` continuam
   opcionais no schema físico, apesar da invariante "todo projeto tem
   gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada

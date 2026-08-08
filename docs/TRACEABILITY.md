@@ -21,10 +21,14 @@
 - **Situação atual:** Fundamentos de banco prontos — `audit_logs`
   append-only desde o Dia 2 Sessão 1; RLS do Dia 2 Sessão 3 restringe
   quem pode gravar em nome de quem (`actor_user_id` não pode ser
-  forjado) e quem pode ler (`docs/RLS.md` seção 4). A obrigatoriedade
-  de toda ação de Rosa gerar um evento antes do efeito é
-  responsabilidade da camada de aplicação, ainda não implementada
-  (Dia 3+ — ver `docs/THREAT_MODEL.md` T-04).
+  forjado) e quem pode ler (`docs/RLS.md` seção 4). O Dia 3, Sessão 1
+  implementou o login e o helper `getCurrentUser()`
+  (`src/server/auth/current-user.ts`), que já expõe
+  `canAccessRosaAdmin` a partir do papel real do usuário — mas a
+  interface administrativa completa da Rosa é a Sessão 2 do Dia 3. A
+  obrigatoriedade de toda ação de Rosa gerar um evento antes do efeito
+  continua responsabilidade da camada de aplicação, ainda não
+  implementada (ver `docs/THREAT_MODEL.md` T-04).
 
 ### REQ-ADM-02 — Transferência de projeto restrita e auditada
 
@@ -76,7 +80,11 @@
 - **Dia previsto:** Dia 3.
 - **Critério futuro de aceite:** funcionário consegue definir/alterar o
   nome de sua assistente.
-- **Situação atual:** Não implementado.
+- **Situação atual:** Armazenamento pronto desde o Dia 3, Sessão 1
+  (`app_users.assistant_name`, exibido em `/app`); Caio já tem
+  `assistant_name = 'Rosa'` via `supabase/seed.sql`. Falta a interface
+  para um funcionário comum definir/alterar o próprio nome — isso
+  continua não implementado.
 
 ### REQ-PRJ-01 — Código de projeto único, imutável, 5 algarismos
 
@@ -278,10 +286,11 @@
   (`supabase/migrations/20260807000002_rls_isolation.sql`), com a
   função `current_user_can_access_project()` restringindo `projects` ao
   proprietário/administrador ou ao gestor com atribuição atual em
-  `project_assignments`. Detalhado em `docs/RLS.md`. Falta validar
-  contra um Postgres real (Dia 3+, quando `auth.uid()` resolver para um
-  usuário de verdade) e resolver a divergência residual de
-  `organization_id` entre entidades relacionadas
+  `project_assignments`. Detalhado em `docs/RLS.md`. O código que
+  alimenta `auth.uid()` (Supabase Auth SSR) existe desde o Dia 3,
+  Sessão 1, mas ainda falta validar contra um Postgres/Supabase real
+  (nenhum projeto remoto conectado ainda) e resolver a divergência
+  residual de `organization_id` entre entidades relacionadas
   (`docs/THREAT_MODEL.md` T-15).
 
 ### REQ-SEC-02 — Evento de auditoria para toda ação sensível

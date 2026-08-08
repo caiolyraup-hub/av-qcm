@@ -98,6 +98,44 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Total após esta sessão: 117 testes, todos ainda sem rede, banco ou
   navegador.
 
+## Testes de autenticação (Dia 3, Sessão 1)
+
+- `tests/roles.test.ts` (novo) — testes diretos das funções puras de
+  papel em `src/server/auth/roles.ts` (`hasRole`, `isOwner`,
+  `isAdministrator`, `isOwnerOrAdministrator`, `canAccessRosaAdmin`),
+  incluindo o caso de papéis acumulados (owner + administrator + manager,
+  o caso de Caio) e o caso de lista vazia.
+- `tests/auth.test.ts` (novo) — testes estáticos, mesma estratégia de
+  `tests/schema.test.ts`/`tests/rls.test.ts` (leitura de arquivo como
+  texto, sem rede/banco/Supabase real), cobrindo: existência e conteúdo
+  dos três clientes Supabase (`browser.ts`/`server.ts`/`proxy.ts`,
+  usando `@supabase/ssr` e o padrão `getAll`/`setAll`, nunca
+  `@supabase/auth-helpers`); existência de `src/proxy.ts` e ausência de
+  qualquer `middleware.ts`; que o proxy protege `/app` e redireciona
+  para `/login`; que `.env.example` documenta as variáveis do Supabase
+  sem nenhum valor preenchido; que nenhum arquivo em `src/app`/
+  `src/components` contém `service_role`; que `current-user.ts`/
+  `roles.ts` nunca acessam `.user_metadata` e que os papéis vêm de
+  `user_roles`/`roles`; que `current-user.ts` usa `getClaims()` e nunca
+  `getSession()` para autorizar; que `app_users.auth_user_id` já existe
+  e é usado para resolver o usuário atual; que o seed prevê Caio como
+  gestor `001` e Rosa como sua assistente virtual (`assistant_name`);
+  que não existe cadastro público (`/login` não linka para nenhuma rota
+  de cadastro, e nenhuma rota `/signup`/`/cadastro`/`/registro` existe);
+  que as quatro rotas mínimas existem (`/login`, `/auth/callback`,
+  `/logout`, `/app`); que `/app` exige `getCurrentUser()`, redireciona
+  para `/login` quando ausente e usa `dynamic = "force-dynamic"` para
+  evitar cache indevido de dados de sessão; e que `RUNBOOK.md`/
+  `docs/RLS.md` documentam o setup de autenticação.
+- Como nas sessões anteriores, isto é validação estática — nenhuma
+  chamada real a `supabase.auth.signInWithPassword`/`getClaims` é feita
+  aqui, porque não há projeto Supabase conectado (Dia 3, Sessão 1).
+  Testes de comportamento real (login de fato funcionando, proxy
+  redirecionando uma requisição de verdade) ficam para quando houver um
+  Supabase real, local ou remoto.
+- Total após esta sessão: 154 testes, todos ainda sem rede, banco ou
+  navegador.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

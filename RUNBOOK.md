@@ -59,10 +59,12 @@ Resposta esperada (exemplo):
 
 ## Como lidar com variáveis de ambiente ausentes
 
-Nesta sessão, nenhuma variável de ambiente é obrigatória: a aplicação
-compila e roda sem `.env.local`. Para simular um ambiente específico, copie
-`.env.example` para `.env.local` e ajuste `APP_ENV`. Nunca versione
-`.env.local`.
+Nenhuma variável de ambiente é obrigatória para compilar ou rodar o
+projeto: sem `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+o build passa normalmente e `/login` mostra uma mensagem explicando que o
+Supabase ainda não está configurado, em vez de quebrar. Para simular um
+ambiente específico, copie `.env.example` para `.env.local` e ajuste os
+valores. Nunca versione `.env.local`.
 
 ## Como diagnosticar falha na CI
 
@@ -161,14 +163,71 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
   corresponde a ninguém, então esse comportamento é esperado, não um
   bug.
 
+## Como criar o usuário real de Caio no Supabase (Dia 3+)
+
+> O código de autenticação (Supabase Auth SSR, `/login`, `/auth/callback`,
+> `/logout`, rota protegida `/app`) já existe desde o Dia 3, Sessão 1 —
+> esta seção é o roteiro para quando um projeto Supabase remoto existir de
+> verdade. Nada disso foi executado nesta sessão; nenhuma conta real foi
+> criada, nenhum segredo foi pedido ou registrado.
+
+1. Criar um projeto Supabase (console do Supabase, fora deste
+   repositório).
+2. Aplicar as migrations em `supabase/migrations/`, na ordem dos nomes
+   (`20260807000001_core_schema.sql`, `20260807000002_rls_isolation.sql`,
+   `20260808000001_auth_users_rosa.sql`), contra o Postgres desse
+   projeto.
+3. Aplicar `supabase/seed.sql` — cria a organização QCM Digital, os cinco
+   papéis do sistema, e Caio Lyra como usuário/gestor `001` com
+   `assistant_name = 'Rosa'`.
+4. No painel de Authentication do Supabase (ou via API administrativa),
+   criar um usuário real para `caiolyra.up@gmail.com`, com uma senha
+   definida diretamente no painel — nunca neste repositório, em nenhum
+   arquivo, commit ou log.
+5. Copiar o UUID gerado para esse usuário (`auth.users.id`) e rodar, uma
+   única vez, contra o mesmo projeto:
+   ```sql
+   update app_users
+   set auth_user_id = '<uuid-do-usuario-criado-no-passo-4>'
+   where email = 'caiolyra.up@gmail.com';
+   ```
+6. Confirmar que Caio tem os papéis esperados
+   (`select roles.code from user_roles join roles on roles.id = user_roles.role_id join app_users on app_users.id = user_roles.user_id where app_users.email = 'caiolyra.up@gmail.com';`
+   deve incluir `owner`, `administrator` e `manager`) e que
+   `manager_profiles.manager_code = '001'` para ele.
+7. Preencher `.env.local` (nunca `.env.example`) com
+   `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   reais desse projeto, e entrar pela tela `/login` com o e-mail e a
+   senha definidos no passo 4.
+8. Verificar que `/app` carrega o perfil (não redireciona de volta para
+   `/login`) e mostra e-mail, código de gestor, papéis e assistente
+   virtual.
+9. Confirmar que a assistente virtual exibida é "Rosa" e que
+   "Acesso administrativo (Rosa)" aparece como "Sim" — isso confirma que
+   o papel `owner`/`administrator` foi resolvido a partir do banco, não
+   de um valor fixo no código.
+
+## Como testar o login localmente sem um Supabase real
+
+Sem `.env.local` preenchido, `/login` mostra a mensagem "Supabase ainda
+não está configurado" em vez de quebrar — isso é esperado e testado em
+`tests/auth.test.ts`. Para testar o fluxo completo, é necessário um
+projeto Supabase real (local via `supabase start`, quando o CLI estiver
+instalado, ou remoto) e seguir os passos da seção anterior.
+
 ## O que ainda não existe
 
-- Autenticação real, projeto Supabase remoto conectado e qualquer
-  integração externa (OpenAI, Anthropic, Google, Trello, Cremona, Meta
-  Ads). O schema físico e a RLS existem localmente
-  (`supabase/migrations/`) desde o Dia 2, mas nada disso está aplicado
-  a um banco de verdade.
+- Um projeto Supabase remoto conectado. O código de autenticação
+  (Supabase Auth SSR, clientes `browser`/`server`/`proxy`, `/login`,
+  `/auth/callback`, `/logout`, `/app`) existe desde o Dia 3, Sessão 1,
+  mas nenhuma conta real foi criada e nenhuma credencial foi usada nesta
+  sessão.
+- Qualquer integração externa (OpenAI, Anthropic, Google, Trello,
+  Cremona, Meta Ads). O schema físico e a RLS existem localmente
+  (`supabase/migrations/`) desde o Dia 2.
+- Cadastro público, portal de cliente e matriz administrativa completa
+  da Rosa (painel além do perfil mostrado em `/app`) — fora de escopo
+  desta sessão, ver `DECISIONS.md`.
 - Deploy configurado (Vercel). A CI local existe (`.github/workflows/
 ci.yml`) mas ainda não foi executada no GitHub — não há remote
   configurado.
-- Qualquer funcionalidade além da página inicial e da rota `/api/health`.
