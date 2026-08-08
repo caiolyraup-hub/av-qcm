@@ -118,6 +118,27 @@
   usa o padrão `Empresa — Decisor — Código`.
 - **Situação atual:** Não implementado.
 
+### REQ-UI-01 — Shell interno e navegação operacional
+
+- **Regra de negócio:** `PRODUCT.md` princípio 6 — AV como interface
+  conversacional central.
+- **Fluxo relacionado:** suporte transversal para todos os fluxos internos.
+- **Módulo responsável:** `MODULES.md` módulo 2 (Usuários e assistentes
+  virtuais), módulo 3 (Administração da Rosa) e módulos operacionais do Dia 4
+  em diante.
+- **Risco relacionado:** `RISKS.md` R-31 (ritmo/organização do MVP) e R-03
+  (poder administrativo da Rosa sem clareza/auditoria).
+- **Dia previsto:** Dia 4.
+- **Critério de aceite:** usuário interno entende quem está logado, qual é sua
+  AV, qual é seu papel, onde conversar com a AV e onde acessar Hoje, Clientes,
+  Produção, Aprovações, Relatórios, Reuniões, Carteira, Configurações e Rosa.
+- **Situação atual:** Implementado na Dia 4, Sessão 1. `src/app/app/layout.tsx`
+  aplica `AppShell` em toda a área interna; `src/config/navigation.ts` define
+  as áreas obrigatórias; `src/components/app/*` concentra os componentes
+  reutilizáveis; `/app/av` posiciona a AV como comando central sem IA real; e
+  `/app/rosa` mantém autorização por `canUseRosa()`. Coberto por
+  `tests/app-shell.test.ts`.
+
 ### REQ-ONB-01 — Onboarding não conclui sem declaração de lançamento
 
 - **Regra de negócio:** `DOMAIN.md` seção 5.2 e invariantes seção 8.

@@ -944,3 +944,23 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   uma única vez.
 - **Consequência:** nenhuma — correção puramente editorial, sem efeito
   em código ou schema.
+
+---
+
+## Dia 4, Sessão 1 — Shell funcional da aplicação
+
+### Shell comum em `/app`, com AV como comando central
+
+- **Data:** 2026-08-08.
+- **Contexto:** a primeira interface interna precisava organizar Hoje, AV,
+  Clientes, Produção, Aprovações, Relatórios, Reuniões, Carteira,
+  Configurações e Rosa sem virar um CRM tradicional.
+- **Decisão:** criar um shell comum em `src/app/app/layout.tsx`, com
+  navegação em `src/config/navigation.ts` e componentes reutilizáveis em
+  `src/components/app/`. A área `/app` e a rota `/app/av` colocam
+  `AssistantPanel` como centro da experiência, com campo de mensagem
+  desabilitado e dados de demonstração explícitos até a camada real de IA.
+- **Consequência:** todas as rotas internas compartilham estrutura visual e
+  proteção server-side; Rosa continua condicionada a `canUseRosa()`. Nenhuma
+  integração externa, IA real, Supabase remoto, segredo ou portal de cliente foi
+  introduzido nesta sessão.

@@ -28,6 +28,22 @@ npm run test
 npm run build
 ```
 
+## Como validar o shell interno localmente
+
+1. Rode `npm run dev`.
+2. Acesse `http://localhost:3000/login` se o Supabase ainda não estiver
+   configurado; isso deve mostrar a mensagem de configuração ausente, não uma
+   quebra da aplicação.
+3. Quando houver Supabase real e login válido, acesse `/app` e confira o shell:
+   navegação, usuário logado, nome da AV, papel, central Hoje e painel da AV.
+4. Confira as rotas internas: `/app/av`, `/app/clientes`, `/app/producao`,
+   `/app/aprovacoes`, `/app/relatorios`, `/app/reunioes`, `/app/carteira`,
+   `/app/configuracoes` e `/app/rosa`.
+5. Em `/app/av`, o campo de mensagem deve estar desabilitado e marcado como
+   futuro. Isso é esperado: não há IA real nesta sessão.
+6. Em `/app/rosa`, o acesso continua condicionado à autorização server-side
+   (`canUseRosa()`), herdando a matriz de permissões do Dia 3.
+
 ## Como resolver falhas comuns de instalação
 
 - **Erro de versão do Node**: confirme a versão ativa com `node -v` e

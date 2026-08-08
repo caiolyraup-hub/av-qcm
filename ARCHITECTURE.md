@@ -222,6 +222,26 @@ estabelecida pela RLS (Dia 2, Sessão 3) e pelo login (Dia 3, Sessão 1):
   ou alteração de papéis com efeito no banco — só o contrato de
   permissão, proteção e auditoria que essas funcionalidades vão usar.
 
+## Shell interno (Dia 4, Sessão 1)
+
+A área interna da aplicação passou a usar um shell compartilhado em
+`src/app/app/layout.tsx`. Esse layout chama `getCurrentUser()` no servidor,
+redireciona acesso sem sessão para `/login?next=/app`, evita cache indevido com
+`dynamic = "force-dynamic"` e envolve todas as rotas internas em `AppShell`.
+
+Componentes reutilizáveis vivem em `src/components/app/`: `AppShell`,
+`Sidebar`, `Topbar`, `PageHeader`, `StatusBadge`, `StateBlock`, `MetricTile`,
+`TaskList`, `ProjectSwitcher`, `AssistantPanel` e `PlaceholderPage`. A
+navegação obrigatória vive em `src/config/navigation.ts`.
+
+Rotas criadas/preparadas nesta sessão: `/app`, `/app/av`, `/app/clientes`,
+`/app/producao`, `/app/aprovacoes`, `/app/relatorios`, `/app/reunioes`,
+`/app/carteira`, `/app/configuracoes`, `/app/admin` e `/app/rosa`.
+`/app/rosa` continua usando `canUseRosa()`; `/app/admin` continua usando
+`canAccessAdminArea()`. Os placeholders usam dados de demonstração em
+`src/lib/demo/shell-data.ts`, sem qualquer consulta real a Supabase, IA ou
+integrações externas.
+
 ## Integração Auth + Permissões + RLS (Dia 3, Sessão 3)
 
 As três camadas de segurança do Dia 3 formam uma única cadeia, cada elo

@@ -390,3 +390,34 @@ retention`.
   `tests/access-scenarios.test.ts`), `npm run build` — todos com
   sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 4, Sessão 1
+
+- **Objetivo da sessão:** criar o shell funcional da aplicação interna da AV
+  da QCM — layout, navegação, componentes básicos, estados principais e
+  placeholders das áreas Hoje, AV, Clientes, Produção, Aprovações, Relatórios,
+  Reuniões, Carteira, Configurações e Rosa — mantendo a AV como centro
+  conversacional e sem implementar IA real, integração externa, portal de
+  cliente, Supabase remoto ou deploy.
+- **Data de execução:** 2026-08-08.
+- **Ferramenta executora:** Codex (GPT-5).
+- **Baseline:** branch `d04-s01-shell-interface`, commit `b2b4c8c`, árvore
+  limpa antes das alterações.
+- **Arquivos criados:** `src/app/app/layout.tsx`, rotas de `/app/av`,
+  `/app/clientes`, `/app/producao`, `/app/aprovacoes`, `/app/relatorios`,
+  `/app/reunioes`, `/app/carteira`, `/app/configuracoes`,
+  `src/config/navigation.ts`, `src/lib/demo/shell-data.ts`, `src/types/ui.ts`,
+  componentes em `src/components/app/` e `tests/app-shell.test.ts`.
+- **Arquivos atualizados:** `/app`, `/app/admin`, `/app/rosa`, `README.md`,
+  `PRODUCT.md`, `ARCHITECTURE.md`, `TASKS.md`, `TESTING.md`, `RUNBOOK.md`,
+  `docs/TRACEABILITY.md`, `docs/ADMIN_EXPERIENCE.md`, `DECISIONS.md` e este
+  log.
+- **Resultado:** shell interno criado com navegação principal, topo com usuário
+  logado, AV/papel, área Hoje, comando central da AV com campo desabilitado,
+  placeholders úteis das áreas operacionais, estados visuais básicos e Rosa
+  como visão proprietária condicionada a `canUseRosa()`. Dados exibidos são de
+  demonstração explícita.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (248/248), `npm run build` e
+  `npm run format:check` — todos com sucesso.
+- **Commit final:** ver hash registrado no relatório final da sessão.

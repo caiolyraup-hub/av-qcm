@@ -15,6 +15,13 @@
 > abaixo já está corretamente amarrada a uma permissão real — ver
 > [`docs/ACCESS_TEST_PLAN.md`](./ACCESS_TEST_PLAN.md).
 
+## Atualização do Dia 4, Sessão 1
+
+`/app/rosa` agora usa o shell interno da aplicação, comunica visão
+proprietária, acesso global, riscos/carga/custos futuros e modo "ver como
+usuário" futuro. A rota continua condicionada a `canUseRosa()` e não consulta
+dados reais de projeto, conversa, gestor ou custo.
+
 ## 1. Princípio geral: a AV é conversa primeiro, painel depois
 
 Regra de produto obrigatória desta sessão: a AV da QCM deve ser tratada

@@ -226,6 +226,21 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Total após esta sessão: 235 testes, todos ainda sem rede, banco ou
   navegador.
 
+## Testes do shell interno (Dia 4, Sessão 1)
+
+- `tests/app-shell.test.ts` valida, por leitura estática e imports puros, que
+  o shell interno existe (`AppShell`, `Sidebar`, `Topbar`, layout de `/app`),
+  que a navegação contém as dez áreas obrigatórias, que as rotas principais
+  existem, que as páginas internas usam estrutura comum, que a AV aparece como
+  área central, que Rosa aparece como área proprietária usando autorização,
+  que não existe portal de cliente, que os estados visuais básicos existem e
+  que os labels de status são consistentes.
+- O mesmo teste reforça que a interface interna não usa `service_role`, não
+  importa provedor real de IA nem integrações externas, e que a documentação
+  registra a Dia 4, Sessão 1 mantendo a regra da AV como ChatGPT interno.
+- Como nas sessões anteriores, esses testes não usam navegador, banco,
+  Supabase remoto, rede ou credenciais reais.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

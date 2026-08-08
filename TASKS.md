@@ -2,12 +2,11 @@
 
 ## Sessão atual
 
-Dia 3 concluído (Sessões 1, 2 e 3) — Autenticação, matriz de
-permissões, experiência administrativa inicial e testes integrados de
-fronteira de acesso, provando que cada papel (Proprietário/Rosa,
-Administrador, Vendedor, Gestor, Operacional) faz o que deve e é
-bloqueado do que não deve. Próxima: Dia 4 (interface funcional / shell),
-conforme cronograma em `docs/MODULES.md`.
+Dia 4, Sessão 1 concluída — shell funcional da aplicação interna: layout
+comum, navegação principal, página Hoje, área AV, placeholders das áreas
+operacionais, estados visuais e Rosa integrada à autorização existente.
+Próxima: Dia 4, Sessão 2, aprofundando a experiência de interface prevista no
+cronograma em `docs/MODULES.md`.
 
 ## Concluído
 
@@ -224,6 +223,30 @@ sessão):**
 - **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhuma
   biblioteca pesada (Playwright etc.) instalada — todos os testes
   continuam unitários/estáticos.
+
+**Dia 4, Sessão 1 (shell funcional da aplicação, esta sessão):**
+
+- `src/app/app/layout.tsx` criado para aplicar shell comum em toda área
+  interna, com usuário atual e proteção server-side.
+- Navegação principal criada para Hoje, AV, Clientes, Produção, Aprovações,
+  Relatórios, Reuniões, Carteira, Configurações e Rosa.
+- Componentes reutilizáveis criados em `src/components/app`: shell, sidebar,
+  topbar, cabeçalho de página, badges de status, estados vazio/carregando/
+  erro/acesso negado, métricas, tarefas, seletor de projeto, painel da AV e
+  placeholder comum.
+- Rotas criadas: `/app/av`, `/app/clientes`, `/app/producao`,
+  `/app/aprovacoes`, `/app/relatorios`, `/app/reunioes`, `/app/carteira`,
+  `/app/configuracoes`; `/app`, `/app/admin` e `/app/rosa` foram integradas ao
+  shell.
+- A AV aparece como comando central, com ações futuras e campo de mensagem
+  desabilitado. Rosa aparece como visão proprietária, com acesso global,
+  permissões administrativas, riscos/carga/custos futuros e modo "ver como
+  usuário" futuro, mantendo `canUseRosa()`.
+- `tests/app-shell.test.ts` criado para validar shell, navegação, rotas,
+  estados, Rosa, ausência de portal de cliente, ausência de service role e
+  documentação da regra da AV como ChatGPT interno.
+- Nenhuma IA real, integração externa, portal de cliente, Supabase remoto,
+  segredo real ou deploy foi criado.
 
 ## Em andamento
 

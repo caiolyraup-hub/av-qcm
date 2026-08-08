@@ -8,6 +8,16 @@ não têm acesso a esta aplicação. Veja o produto em detalhe em
 
 ## Estado atual do projeto
 
+**Dia 4, Sessão 1 concluída — shell funcional da área interna.**
+
+A aplicação agora tem uma primeira experiência interna utilizável: shell comum
+em `/app`, navegação principal, topo com usuário/papel/AV, central "Hoje",
+área `/app/av` como comando conversacional, placeholders úteis para Clientes,
+Produção, Aprovações, Relatórios, Reuniões, Carteira e Configurações, e Rosa
+como visão proprietária condicionada à autorização já criada no Dia 3. Todos os
+dados exibidos nesta etapa são demonstração explícita; não há chat com IA real,
+integrações externas, Supabase remoto, portal de cliente ou deploy.
+
 **Dia 3 concluído — Autenticação, papéis, matriz de permissões e testes
 de fronteira de acesso.**
 
@@ -61,6 +71,22 @@ Acesse `http://localhost:3000`.
 | `npm run test:watch`   | Executa os testes em modo observador     |
 | `npm run format`       | Formata o código com Prettier            |
 | `npm run format:check` | Verifica formatação sem alterar arquivos |
+
+## Shell interno (Dia 4, Sessão 1)
+
+- `src/app/app/layout.tsx` protege a área interna, resolve o usuário atual e
+  aplica `AppShell` em todas as rotas de `/app`.
+- `src/config/navigation.ts` define a navegação: Hoje, AV, Clientes,
+  Produção, Aprovações, Relatórios, Reuniões, Carteira, Configurações e Rosa.
+- `src/components/app/*` concentra os componentes reutilizáveis do shell:
+  `AppShell`, `Sidebar`, `Topbar`, `PageHeader`, `StatusBadge`,
+  `StateBlock`, `MetricTile`, `TaskList`, `ProjectSwitcher`,
+  `AssistantPanel` e `PlaceholderPage`.
+- `/app/av` deixa claro que a AV será o centro do uso, mas o campo de mensagem
+  está desabilitado e marcado como "em breve".
+- `/app/rosa` mantém `canUseRosa()` server-side e comunica visão proprietária,
+  acesso global, permissões administrativas, riscos/carga/custos futuros e modo
+  "ver como usuário" futuro.
 
 ## Estrutura principal
 

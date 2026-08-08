@@ -85,6 +85,12 @@ substituídas abruptamente por ele.
    conversa" — ver [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md)
    seção 4.
 
+**Atualização do Dia 4, Sessão 1:** essa regra já aparece na interface. A
+primeira tela interna (`/app`) e a rota `/app/av` colocam o painel de comando
+da AV em destaque, com seletor de projeto, ações futuras e campo de mensagem
+desabilitado. Isso ainda não é IA real; é o shell visual que prepara a
+experiência de conversar com a AV antes de navegar por cadastros.
+
 ## Módulos planejados
 
 Ver o mapa completo de 21 módulos, com finalidade, responsabilidades,
