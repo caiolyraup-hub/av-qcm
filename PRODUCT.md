@@ -50,6 +50,11 @@ substituídas abruptamente por ele.
   do sistema; **um usuário pode acumular mais de um papel** (decisão
   confirmada — ver `docs/DOMAIN.md` seção 3.1). O código de gestor
   identifica a pessoa, não cada papel individualmente.
+- A matriz completa de permissões por papel (o que cada um pode ver,
+  criar, alterar, aprovar, transferir ou arquivar) vive em
+  [`docs/PERMISSIONS.md`](./docs/PERMISSIONS.md), criada no Dia 3,
+  Sessão 2. Nenhum papel de cliente existe nessa matriz — clientes nunca
+  são usuários do sistema.
 
 ## Princípios do produto
 
@@ -64,6 +69,16 @@ substituídas abruptamente por ele.
    engenharia.
 5. **Crescimento incremental e reversível.** Cada sessão de desenvolvimento
    entrega uma fundação confiável antes de avançar para a próxima camada.
+6. **A AV é uma interface conversacional central, não um CRM.** Painéis,
+   cadastros e tabelas são apoio — o produto final faz o funcionário
+   passar a maior parte do tempo **conversando** com a própria AV:
+   escolher um projeto, pedir análises, receber tarefas, revisar
+   sugestões e autorizar ações, em vez de navegar por telas
+   administrativas tradicionais. Regra confirmada no Dia 3, Sessão 2 —
+   ver [`docs/PERMISSIONS.md`](./docs/PERMISSIONS.md) seção 7 e
+   [`docs/ADMIN_EXPERIENCE.md`](./docs/ADMIN_EXPERIENCE.md) seção 1 para
+   como isso é protegido tecnicamente (escopo de conversa por papel) e
+   documentado em produto.
 
 ## Módulos planejados
 

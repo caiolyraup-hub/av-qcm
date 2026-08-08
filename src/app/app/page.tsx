@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { canAccessAdminArea, canUseRosa } from "@/server/auth/authorize";
 
 // Always re-checks the session — an internal profile must never be served
 // from a cache shared between different signed-in users.
@@ -54,6 +55,21 @@ export default async function AppHomePage() {
           </div>
         </dl>
       </Card>
+
+      {canAccessAdminArea(user.roles) || canUseRosa(user.roles) ? (
+        <nav className="flex gap-4 text-sm">
+          {canAccessAdminArea(user.roles) ? (
+            <a href="/app/admin" className="underline">
+              Administração
+            </a>
+          ) : null}
+          {canUseRosa(user.roles) ? (
+            <a href="/app/rosa" className="underline">
+              Painel de {user.assistantName ?? "Rosa"}
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
 
       <form action="/logout" method="post">
         <button

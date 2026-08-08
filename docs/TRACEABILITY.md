@@ -22,13 +22,15 @@
   append-only desde o Dia 2 Sessão 1; RLS do Dia 2 Sessão 3 restringe
   quem pode gravar em nome de quem (`actor_user_id` não pode ser
   forjado) e quem pode ler (`docs/RLS.md` seção 4). O Dia 3, Sessão 1
-  implementou o login e o helper `getCurrentUser()`
-  (`src/server/auth/current-user.ts`), que já expõe
-  `canAccessRosaAdmin` a partir do papel real do usuário — mas a
-  interface administrativa completa da Rosa é a Sessão 2 do Dia 3. A
-  obrigatoriedade de toda ação de Rosa gerar um evento antes do efeito
-  continua responsabilidade da camada de aplicação, ainda não
-  implementada (ver `docs/THREAT_MODEL.md` T-04).
+  implementou o login e o helper `getCurrentUser()`; o Dia 3, Sessão 2
+  formalizou a matriz de permissões e a experiência administrativa
+  documentada (`docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`),
+  incluindo a exigência de que toda ação sensível de Rosa (transferir
+  projeto, alterar papéis, acessar conversa de outro usuário, entre
+  outras — seção 6) exija confirmação humana e gere auditoria quando a
+  funcionalidade real existir. A obrigatoriedade de fato (a
+  funcionalidade gravando o evento na mesma transação do efeito) ainda
+  não está implementada — ver `docs/THREAT_MODEL.md` T-04.
 
 ### REQ-ADM-02 — Transferência de projeto restrita e auditada
 
@@ -324,6 +326,30 @@
   carteira de um gestor ultrapassa o teto seguro (15–18 sem editor, 20–25
   com editor).
 - **Situação atual:** Não implementado.
+
+### REQ-SEC-03 — Matriz de permissões por papel, negação por padrão
+
+- **Regra de negócio:** `DOMAIN.md` seção 3.1 (papéis acumuláveis) e
+  seção 5.10 (nenhuma ação sensível sem aprovação humana).
+- **Fluxo relacionado:** não aplicável a um fluxo específico — controle
+  transversal de autorização de aplicação.
+- **Módulo responsável:** `MODULES.md` módulo 3 (Administração da Rosa)
+  e módulo 20 (Auditoria, segurança e privacidade).
+- **Risco relacionado:** `docs/THREAT_MODEL.md` T-17 (nova).
+- **Dia previsto:** Dia 3, Sessão 2.
+- **Critério futuro de aceite:** toda tela/ação nova consulta
+  `hasPermission`/`hasAnyPermission`/`hasAllPermissions` antes de se
+  mostrar/executar; nenhuma permissão nova é concedida sem checar a
+  política de RLS correspondente.
+- **Situação atual:** Implementado — catálogo de 43 permissões em 8
+  domínios e matriz por papel (`src/lib/permissions/`), com união de
+  permissões para papéis acumulados, negação por padrão para qualquer
+  permissão não concedida, e proteção dedicada contra remoção do papel
+  `owner` (`isProtectedOwnerRoleRemoval`/`canChangeUserRoles`).
+  Detalhado em `docs/PERMISSIONS.md`; 47 testes novos em
+  `tests/permissions.test.ts`/`tests/authorize.test.ts`. Ainda sem
+  nenhuma funcionalidade real (transferência, alteração de papel) que
+  consuma essa matriz em produção.
 
 ### REQ-INT-01 — Trello, Drive e Cremona como projeções, nunca fonte da verdade
 

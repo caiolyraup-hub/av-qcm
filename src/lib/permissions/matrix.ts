@@ -1,0 +1,92 @@
+import type { RoleCode } from "@/types/domain";
+import { PERMISSIONS, type PermissionKey } from "./catalog";
+
+const ALL_PERMISSION_KEYS = PERMISSIONS.map((permission) => permission.key);
+
+/**
+ * Role → permission matrix for the MVP. This is an app-level refinement
+ * layered on top of RLS, never a replacement for it (docs/RLS.md remains
+ * the barrier that actually filters rows in the database) — a role here
+ * can only be equal to or *narrower* than what its RLS policies allow,
+ * never wider. Where the app matrix is intentionally stricter than RLS
+ * (e.g. `projects.archive`/`projects.reactivate` reserved for
+ * owner/administrator even though RLS would technically let an assigned
+ * manager update `stage` to `archived`), that narrowing is a product
+ * decision, not a security bug — RLS is still what would stop an actual
+ * bypass attempt.
+ *
+ * Owner and Administrator intentionally hold the identical flat set
+ * (mirrors `current_user_is_owner_or_admin()` in
+ * `supabase/migrations/20260807000002_rls_isolation.sql`, and docs/RLS.md
+ * seção 3: "Administrador: Mesmas permissões que Proprietário/Rosa"). The
+ * one asymmetry the session requires — an administrator must never strip
+ * the owner role from whoever holds it — is enforced by
+ * `canChangeUserRoles`/`isProtectedOwnerRoleRemoval` in
+ * `src/server/auth/authorize.ts`, not by removing a permission here. That
+ * mirrors how the database itself protects owner-level invariants: by a
+ * dedicated rule (trigger/function), not by carving a second class of
+ * "owner-only" flat permissions that would only duplicate the real rule.
+ */
+export const ROLE_PERMISSIONS: Record<RoleCode, PermissionKey[]> = {
+  owner: [...ALL_PERMISSION_KEYS],
+  administrator: [...ALL_PERMISSION_KEYS],
+
+  salesperson: [
+    "projects.create",
+    "projects.view.draft",
+    "projects.edit.commercial",
+    "conversations.use",
+    "conversations.view.own",
+    "conversations.archive.own",
+    "audit.create",
+    "ai.chat.own_scope",
+    "ai.chat.sales_support",
+  ],
+
+  manager: [
+    "projects.view.assigned",
+    "projects.edit.commercial",
+    "projects.edit.stage",
+    "projects.edit.health",
+    "onboarding.create",
+    "onboarding.edit",
+    "onboarding.version",
+    "design_brief.edit",
+    "onboarding.history.view",
+    "conversations.use",
+    "conversations.view.own",
+    "conversations.archive.own",
+    "audit.view",
+    "audit.create",
+    "ai.chat.own_scope",
+    "ai.chat.assigned_projects",
+  ],
+
+  operational: [
+    "projects.view.assigned",
+    "onboarding.create",
+    "onboarding.edit",
+    "onboarding.version",
+    "design_brief.edit",
+    "onboarding.history.view",
+    "conversations.use",
+    "conversations.view.own",
+    "conversations.archive.own",
+    "audit.create",
+    "ai.chat.own_scope",
+    "ai.chat.operational_tasks",
+  ],
+};
+
+/** Union of every permission held by any of the given roles (accumulable roles — docs/DOMAIN.md 3.1). */
+export function permissionsForRoles(roles: RoleCode[]): Set<PermissionKey> {
+  const union = new Set<PermissionKey>();
+
+  for (const role of roles) {
+    for (const permission of ROLE_PERMISSIONS[role]) {
+      union.add(permission);
+    }
+  }
+
+  return union;
+}

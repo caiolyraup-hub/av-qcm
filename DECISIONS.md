@@ -781,3 +781,95 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   depois que alguém, fora deste repositório, criar o usuário real e
   rodar o `UPDATE` de vínculo — isso é esperado e documentado, não um
   bug desta sessão.
+
+---
+
+## Dia 3, Sessão 2 — Matriz de permissões e experiência administrativa
+
+### Matriz de permissões em código, não em tabelas novas do banco
+
+- **Data:** 2026-08-08.
+- **Contexto:** o schema físico já tem `roles`/`user_roles` (Dia 2,
+  Sessão 1) e RLS por papel (Dia 2, Sessão 3). Esta sessão precisava de
+  uma matriz mais fina — permissão por ação, não só por papel — sem
+  saber ainda se essa granularidade vai precisar ser configurável em
+  tempo de execução (ex.: Rosa editando permissões por uma tela) ou se
+  o catálogo fixo do MVP basta.
+- **Decisão:** manter a matriz (catálogo de permissões, ações
+  sensíveis, papel → permissão) inteiramente em código TypeScript
+  (`src/lib/permissions/`), não criar `permissions`/`role_permissions`
+  no banco. `roles`/`user_roles` continuam sendo a única fonte de
+  verdade sobre quais papéis um usuário tem — a matriz só traduz esse
+  conjunto de papéis em permissões de aplicação.
+- **Por que não a opção de tabelas novas:** o prompt desta sessão
+  autorizava criar `permissions`/`role_permissions` "se for coerente
+  com o schema atual e não exigir refatoração grande". Duas tabelas
+  novas exigiriam decidir, nesta mesma sessão, como elas se relacionam
+  com a RLS já existente (a RLS filtra por **papel**, não por
+  permissão-linha) sem duplicar ou contradizer as políticas do Dia 2,
+  Sessão 3 — um trabalho de modelagem maior do que "adicionar uma
+  matriz", e prematuro sem uma tela real que precise ler essas tabelas
+  em vez de uma constante de código.
+- **Consequência:** adicionar/remover uma permissão nesta fase é uma
+  mudança de código revisável em diff (`src/lib/permissions/catalog.ts`),
+  não uma migration. Se uma sessão futura precisar de permissões
+  configuráveis em tempo de execução, a migração para tabelas é aditiva
+  e não quebra `roles`/`user_roles` — documentado em `DATA_MODEL.md`,
+  seção "Matriz de permissões (Dia 3, Sessão 2)".
+
+### Administrador com o mesmo conjunto de permissões que Proprietário/Rosa, protegido por regra dedicada
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt exige que um administrador tenha "administração
+  delegada", mas nunca possa remover ou alterar o proprietário — sem
+  especificar se isso deveria ser uma segunda lista de "permissões
+  exclusivas do dono" separada da matriz principal.
+- **Decisão:** Administrador recebe exatamente o mesmo conjunto de
+  permissões que Proprietário/Rosa (mesmo padrão já usado pela RLS,
+  `current_user_is_owner_or_admin()`); a única proteção real —
+  ninguém pode remover o papel `owner` de quem o tem — é uma regra
+  dedicada (`isProtectedOwnerRoleRemoval`/`canChangeUserRoles` em
+  `src/server/auth/authorize.ts`), avaliada antes de qualquer alteração
+  de papel, não uma permissão a menos na matriz do administrador.
+- **Consequência:** a matriz de permissões (`docs/PERMISSIONS.md`)
+  fica mais simples de auditar (só duas colunas idênticas para owner/
+  administrator), e a proteção do proprietário fica em um único lugar
+  testável, em vez de espalhada implicitamente pela ausência de
+  permissões específicas em várias linhas da matriz.
+
+### Escopo de conversa da AV (`ai.*`) como parte formal da matriz de permissões
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt desta sessão introduziu a regra de produto de
+  que a AV é uma interface conversacional central (ChatGPT interno),
+  não um CRM — e pediu que o escopo do que cada papel pode pedir à IA
+  fosse parte da matriz de permissões, não uma nota solta de produto.
+- **Decisão:** o domínio de permissões `ai.*`
+  (`ai.chat.own_scope`/`.assigned_projects`/`.sales_support`/
+  `.operational_tasks`/`.global_scope`) entra no mesmo catálogo e na
+  mesma matriz das demais permissões — a lógica é a mesma: a IA só
+  pode responder dentro do escopo que a permissão do papel já cobre,
+  nunca um escopo maior "porque é só uma conversa". Nenhuma ação da
+  lista de ações sensíveis é executável de forma autônoma pela AV.
+- **Consequência:** quando o chat com IA for implementado (Dia 8+),
+  ele consome `ai.chat.*` da mesma forma que qualquer outra tela
+  consome `hasPermission` — não precisa reinventar um sistema de escopo
+  próprio para conversa.
+
+### Rotas `/app/admin` e `/app/rosa` mínimas, sem funcionalidade real
+
+- **Data:** 2026-08-08.
+- **Contexto:** o prompt permitia criar rotas mínimas "se fizer sentido
+  e for simples", mostrando usuário atual, papéis, permissões
+  principais e aviso de acesso negado — mas proibia um painel completo
+  (Dia 4 é interface).
+- **Decisão:** `/app/admin` e `/app/rosa` foram criadas exatamente
+  nesse escopo mínimo: usuário, papéis, lista de permissões concedidas
+  (`/app/admin`) ou lista textual do que Rosa fará quando implementada
+  (`/app/rosa`), e mensagem de acesso negado via `canAccessAdminArea`/
+  `canUseRosa` quando a permissão falta. Nenhuma consulta a projeto,
+  cliente, transferência ou conversa real acontece nessas rotas.
+- **Consequência:** o Dia 4 (interface) e as sessões de Rosa completa
+  substituem o conteúdo dessas páginas, mas não precisam recriar a
+  checagem de autorização — `canAccessAdminArea`/`canUseRosa` já
+  existem e são testados.

@@ -136,6 +136,53 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Total após esta sessão: 154 testes, todos ainda sem rede, banco ou
   navegador.
 
+## Testes da matriz de permissões (Dia 3, Sessão 2)
+
+- `tests/permissions.test.ts` (novo) — testes diretos do catálogo
+  (`src/lib/permissions/catalog.ts`) e da matriz
+  (`src/lib/permissions/matrix.ts`): chaves de permissão únicas;
+  ausência de qualquer permissão de apagar auditoria/histórico;
+  ausência de papel de cliente e correspondência exata entre
+  `ROLE_PERMISSIONS` e os cinco papéis de `ROLE_CODES`; proprietário
+  com todas as permissões do catálogo; administrador com o mesmo
+  conjunto de permissões do proprietário; vendedor podendo criar/editar
+  dados comerciais sem poder transferir/alterar saúde-estágio; gestor
+  atuando em projetos atribuídos sem permissão global; operacional com
+  estritamente menos permissões que o gestor; união de permissões para
+  múltiplos papéis sem abrir `users.roles.manage` nem qualquer
+  permissão de apagar; negação por padrão de permissão inexistente
+  (`hasPermission`/`hasAnyPermission`/`hasAllPermissions`).
+- `tests/authorize.test.ts` (novo) — testes diretos de
+  `src/server/auth/authorize.ts`: detecção de remoção do papel `owner`
+  (`isProtectedOwnerRoleRemoval`); administrador podendo alterar papéis
+  comuns mas nunca removendo `owner` de ninguém, nem o próprio owner
+  usando a função para se auto-remover (`canChangeUserRoles`); acesso
+  administrativo/Rosa restrito a proprietário e administrador
+  (`canAccessAdminArea`/`canUseRosa`), negado por padrão sem papel
+  algum; leitura de conversa própria sempre permitida, leitura de
+  conversa de outro exigindo `conversations.view.corporate` e sempre
+  gerando a obrigatoriedade de auditoria (`canReadConversation`/
+  `requiresAuditForConversationAccess`); modo "ver como usuário" sempre
+  `readOnly: true`, `null` para quem não tem permissão
+  (`canEnterViewAsMode`/`startViewAsSession`); lista mínima de onze
+  ações sensíveis coberta e reconhecida por `isSensitiveAction`.
+- `tests/admin-experience.test.ts` (novo) — testes estáticos, mesma
+  estratégia de `tests/auth.test.ts`: `docs/PERMISSIONS.md` e
+  `docs/ADMIN_EXPERIENCE.md` existem, cobrem os cinco papéis e
+  documentam a regra da AV como interface conversacional/ChatGPT
+  interno; rotas `/app/admin` e `/app/rosa` existem, chamam
+  `getCurrentUser()` e o helper de autorização certo, mostram mensagem
+  de acesso negado e evitam cache indevido (`dynamic = "force-dynamic"`);
+  nenhum arquivo da camada de permissões usa `.user_metadata` ou
+  menciona `service_role`.
+- Como nas sessões anteriores, isto é validação estática/unitária pura
+  — nenhuma chamada real a Supabase acontece, porque não há projeto
+  conectado (Dia 3, Sessão 2). Testes de comportamento real (a
+  transferência de projeto realmente exigindo confirmação na interface,
+  por exemplo) ficam para quando a funcionalidade em si existir.
+- Total após esta sessão: 201 testes, todos ainda sem rede, banco ou
+  navegador.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

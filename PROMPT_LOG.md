@@ -277,4 +277,63 @@ retention`.
   `npm run typecheck`, `npm run test` (154/154 — 37 testes novos em
   `tests/auth.test.ts` e `tests/roles.test.ts`), `npm run build` —
   todos com sucesso.
+- **Commit final:** `5c0b0ef` — `feat: add authentication foundation`.
+
+## Dia 3, Sessão 2
+
+- **Objetivo da sessão:** criar a matriz de permissões e a experiência
+  administrativa inicial da AV — especialmente para Rosa, Proprietário,
+  Administrador, Vendedor, Gestor e Operacional — deixando claro o que
+  cada papel pode ver, criar, alterar, aprovar, transferir, arquivar ou
+  apenas consultar, e protegendo a regra de produto de que a AV é uma
+  interface conversacional central (ChatGPT interno), não um CRM — sem
+  criar Supabase remoto, sem chat com IA, sem painel visual completo e
+  sem integrações externas.
+- **Data de execução:** 2026-08-08.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d03-s01-auth-users-rosa`, commit `5c0b0ef`,
+  árvore limpa, sem remote — confirmado via `git status` e
+  `git log --oneline -5` antes de qualquer alteração. Branch
+  `d03-s02-permissoes-admin` criada a partir de `5c0b0ef`. Nenhuma
+  migration foi necessária nesta sessão (decisão: matriz em código —
+  ver `DECISIONS.md`), então o Supabase CLI não precisou ser usado.
+- **Arquivos criados:** `src/types/permissions.ts`,
+  `src/lib/permissions/catalog.ts`, `src/lib/permissions/matrix.ts`,
+  `src/server/auth/permissions.ts`, `src/server/auth/authorize.ts`,
+  `src/app/app/admin/page.tsx`, `src/app/app/rosa/page.tsx`,
+  `docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`,
+  `tests/permissions.test.ts`, `tests/authorize.test.ts`,
+  `tests/admin-experience.test.ts`.
+- **Arquivos atualizados:** `src/app/app/page.tsx` (links condicionais
+  para `/app/admin`/`/app/rosa`), `PRODUCT.md`, `ARCHITECTURE.md`,
+  `DATA_MODEL.md`, `DECISIONS.md`, `TASKS.md`, `TESTING.md`,
+  `RUNBOOK.md`, `docs/RLS.md`, `docs/THREAT_MODEL.md`,
+  `docs/TRACEABILITY.md`. `docs/OPEN_QUESTIONS.md` não precisou de
+  alteração — nenhuma questão de produto foi decidida nesta sessão de
+  engenharia sobre decisões já tomadas.
+- **Resultado:** catálogo de 43 permissões em 8 domínios (usuários,
+  papéis, projetos, onboarding, conversas corporativas, auditoria,
+  Rosa/administração, AV-como-ChatGPT-interno) e 11 ações sensíveis
+  (`src/lib/permissions/catalog.ts`); matriz papel → permissão para os
+  cinco papéis do sistema, com união de permissões para múltiplos
+  papéis (`src/lib/permissions/matrix.ts`); helpers de autorização
+  puros e testáveis sem Supabase (`hasPermission`/`hasAnyPermission`/
+  `hasAllPermissions`, `canAccessAdminArea`/`canUseRosa`,
+  `isProtectedOwnerRoleRemoval`/`canChangeUserRoles`,
+  `canReadConversation`/`requiresAuditForConversationAccess`,
+  `canEnterViewAsMode`/`startViewAsSession`, `isSensitiveAction`);
+  administrador com o mesmo conjunto de permissões que Rosa/
+  Proprietário, mas incapaz de remover o papel `owner` de quem o tem,
+  por regra dedicada; rotas mínimas `/app/admin` e `/app/rosa` com
+  mensagem de acesso negado; `docs/PERMISSIONS.md` (matriz completa,
+  relação com RLS) e `docs/ADMIN_EXPERIENCE.md` (as oito regras de Rosa
+  e a experiência dos demais papéis) criados; decisão de manter a
+  matriz em código registrada em `DECISIONS.md`, sem nova migration.
+  **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhum
+  chat com IA implementado.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (201/201 — 47 testes novos em
+  `tests/permissions.test.ts`, `tests/authorize.test.ts` e
+  `tests/admin-experience.test.ts`), `npm run build` — todos com
+  sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.

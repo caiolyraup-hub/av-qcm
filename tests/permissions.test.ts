@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import { ROLE_CODES, type RoleCode } from "@/types/domain";
+import { PERMISSIONS, type PermissionKey } from "@/lib/permissions/catalog";
+import {
+  ROLE_PERMISSIONS,
+  permissionsForRoles,
+} from "@/lib/permissions/matrix";
+import {
+  hasAllPermissions,
+  hasAnyPermission,
+  hasPermission,
+} from "@/server/auth/permissions";
+
+/**
+ * Direct unit tests for the permission matrix — no database, no
+ * Supabase, no network. Mirrors the "sem depender de Supabase remoto"
+ * strategy already used by tests/roles.test.ts.
+ */
+
+describe("catálogo de permissões", () => {
+  it("toda chave de permissão é única", () => {
+    const keys = PERMISSIONS.map((permission) => permission.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("não existe permissão de apagar auditoria ou histórico de atribuição", () => {
+    const keys = PERMISSIONS.map((permission) => permission.key.toLowerCase());
+
+    for (const key of keys) {
+      const looksLikeAuditOrHistoryDelete =
+        (key.includes("audit") || key.includes("assignment")) &&
+        key.includes("delete");
+      expect(looksLikeAuditOrHistoryDelete).toBe(false);
+    }
+  });
+});
+
+describe("não existe papel de cliente", () => {
+  it("ROLE_CODES não inclui client/cliente/customer", () => {
+    const forbidden = ["client", "cliente", "customer"];
+    for (const role of ROLE_CODES) {
+      expect(forbidden).not.toContain(role);
+    }
+  });
+
+  it("ROLE_PERMISSIONS só tem entradas para os cinco papéis do sistema", () => {
+    const matrixRoles = Object.keys(ROLE_PERMISSIONS).sort();
+    expect(matrixRoles).toEqual([...ROLE_CODES].sort());
+  });
+});
+
+describe("proprietário tem permissões globais", () => {
+  it("owner tem todas as permissões do catálogo", () => {
+    const allKeys = PERMISSIONS.map((permission) => permission.key).sort();
+    const ownerKeys = [...permissionsForRoles(["owner"])].sort();
+    expect(ownerKeys).toEqual(allKeys);
+  });
+});
+
+describe("administrador tem administração delegada", () => {
+  it("administrator tem o mesmo conjunto de permissões que owner nesta sessão", () => {
+    const ownerKeys = [...permissionsForRoles(["owner"])].sort();
+    const adminKeys = [...permissionsForRoles(["administrator"])].sort();
+    expect(adminKeys).toEqual(ownerKeys);
+  });
+
+  // A proteção real contra "administrador remove poder do proprietário"
+  // não é uma diferença de permissão bruta — é a regra dedicada
+  // canChangeUserRoles/isProtectedOwnerRoleRemoval, testada em
+  // tests/authorize.test.ts.
+});
+
+describe("vendedor", () => {
+  const salesperson: RoleCode[] = ["salesperson"];
+
+  it("pode criar/editar dados comerciais permitidos", () => {
+    expect(hasPermission(salesperson, "projects.create")).toBe(true);
+    expect(hasPermission(salesperson, "projects.edit.commercial")).toBe(true);
+    expect(hasPermission(salesperson, "projects.view.draft")).toBe(true);
+  });
+
+  it("não pode transferir projeto nem alterar saúde/estágio operacional", () => {
+    expect(hasPermission(salesperson, "projects.transfer")).toBe(false);
+    expect(hasPermission(salesperson, "projects.edit.stage")).toBe(false);
+    expect(hasPermission(salesperson, "projects.edit.health")).toBe(false);
+    expect(hasPermission(salesperson, "projects.archive")).toBe(false);
+    expect(hasPermission(salesperson, "projects.reactivate")).toBe(false);
+  });
+
+  it("não tem nenhuma permissão de usuários, papéis ou Rosa", () => {
+    const granted = permissionsForRoles(salesperson);
+    for (const permission of granted) {
+      expect(permission.startsWith("users.")).toBe(false);
+      expect(permission.startsWith("roles.")).toBe(false);
+      expect(permission.startsWith("rosa.")).toBe(false);
+    }
+  });
+});
+
+describe("gestor", () => {
+  const manager: RoleCode[] = ["manager"];
+
+  it("pode atuar em projetos atribuídos", () => {
+    expect(hasPermission(manager, "projects.view.assigned")).toBe(true);
+    expect(hasPermission(manager, "projects.edit.stage")).toBe(true);
+    expect(hasPermission(manager, "projects.edit.health")).toBe(true);
+    expect(hasPermission(manager, "onboarding.edit")).toBe(true);
+  });
+
+  it("não tem permissão global por padrão", () => {
+    expect(hasPermission(manager, "projects.view.all")).toBe(false);
+    expect(hasPermission(manager, "rosa.overview.view")).toBe(false);
+    expect(hasPermission(manager, "users.roles.manage")).toBe(false);
+    expect(hasPermission(manager, "projects.transfer")).toBe(false);
+  });
+});
+
+describe("operacional", () => {
+  const operational: RoleCode[] = ["operational"];
+
+  it("só tem permissões operacionais limitadas", () => {
+    expect(hasPermission(operational, "onboarding.edit")).toBe(true);
+    expect(hasPermission(operational, "design_brief.edit")).toBe(true);
+    expect(hasPermission(operational, "projects.view.assigned")).toBe(true);
+
+    expect(hasPermission(operational, "projects.edit.stage")).toBe(false);
+    expect(hasPermission(operational, "projects.edit.health")).toBe(false);
+    expect(hasPermission(operational, "projects.edit.commercial")).toBe(false);
+    expect(hasPermission(operational, "projects.create")).toBe(false);
+    expect(hasPermission(operational, "audit.view")).toBe(false);
+  });
+
+  it("tem estritamente menos permissões que o gestor", () => {
+    const operationalCount = permissionsForRoles(operational).size;
+    const managerCount = permissionsForRoles(["manager"]).size;
+    expect(operationalCount).toBeLessThan(managerCount);
+  });
+});
+
+describe("acumulação de papéis", () => {
+  it("usuário com múltiplos papéis recebe a união das permissões permitidas", () => {
+    const combined = permissionsForRoles(["salesperson", "manager"]);
+    expect(combined.has("projects.create")).toBe(true); // do vendedor
+    expect(combined.has("projects.edit.stage")).toBe(true); // do gestor
+  });
+
+  it("acumular vendedor + gestor não concede alterar o proprietário nem apagar auditoria", () => {
+    const combined = permissionsForRoles(["salesperson", "manager"]);
+    expect(combined.has("users.roles.manage")).toBe(false);
+    for (const permission of combined) {
+      expect(permission.toLowerCase().includes("delete")).toBe(false);
+    }
+  });
+});
+
+describe("permissões inexistentes são negadas por padrão", () => {
+  it("hasPermission nega uma chave que nenhum papel concede", () => {
+    // "roles.permissions.manage" só é concedida a owner/administrator.
+    expect(hasPermission(["manager"], "roles.permissions.manage")).toBe(false);
+    expect(hasPermission([], "roles.permissions.manage")).toBe(false);
+  });
+
+  it("hasAnyPermission/hasAllPermissions negam por padrão sem papel algum", () => {
+    const anyPermission: PermissionKey = "conversations.use";
+    expect(hasAnyPermission([], [anyPermission])).toBe(false);
+    expect(hasAllPermissions([], [anyPermission])).toBe(false);
+  });
+});
+
+describe("hasAnyPermission / hasAllPermissions", () => {
+  it("hasAnyPermission é true se pelo menos uma permissão for concedida", () => {
+    expect(
+      hasAnyPermission(
+        ["salesperson"],
+        ["projects.transfer", "projects.create"],
+      ),
+    ).toBe(true);
+  });
+
+  it("hasAllPermissions exige todas as permissões", () => {
+    expect(
+      hasAllPermissions(
+        ["manager"],
+        ["projects.edit.stage", "projects.transfer"],
+      ),
+    ).toBe(false);
+    expect(
+      hasAllPermissions(
+        ["manager"],
+        ["projects.edit.stage", "projects.edit.health"],
+      ),
+    ).toBe(true);
+  });
+});

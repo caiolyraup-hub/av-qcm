@@ -237,7 +237,29 @@ referencia — isso fica para validação na camada de aplicação).
   `stage`/`health`/`current_manager_id`), a solução foi um trigger
   dedicado, documentado na seção 3.
 
-## 9. Testes de isolamento
+## 9. Relação com a matriz de permissões da aplicação (Dia 3, Sessão 2)
+
+O Dia 3, Sessão 2 criou uma matriz de permissões em código
+(`src/lib/permissions/`, detalhada em
+[`docs/PERMISSIONS.md`](./PERMISSIONS.md)) que decide o que a
+**interface** oferece a cada papel — que botão mostrar, que rota
+liberar, que ação pedir confirmação. Isso não muda nada do que está
+descrito nas seções 1 a 8 acima: **RLS continua sendo a única barreira
+que realmente impede um acesso indevido no banco**, mesmo que a
+aplicação tenha um bug ou esqueça uma checagem. A relação entre as duas
+camadas é sempre na mesma direção — a matriz de permissões pode ser
+igual ou mais restritiva do que a RLS permite, nunca mais permissiva.
+Nenhuma permissão de aplicação libera, na prática, algo que uma
+política desta migration negaria; onde a matriz é deliberadamente mais
+estrita que o mínimo tecnicamente permitido pela RLS (ex.:
+`projects.archive`/`.reactivate` restritas a Proprietário/
+Administrador na aplicação, embora a RLS hoje permita a um gestor
+atribuído mudar `stage` para `archived`), isso é uma decisão de
+produto documentada em `docs/PERMISSIONS.md`, não uma lacuna — a RLS
+seguiria impedindo qualquer tentativa de contornar essa restrição pela
+API diretamente, fora da interface.
+
+## 10. Testes de isolamento
 
 `tests/rls.test.ts` cobre, por leitura de string (sem banco real):
 RLS habilitada em todas as tabelas centrais; toda tabela tem ao menos

@@ -2,9 +2,11 @@
 
 ## Sessão atual
 
-Dia 3, Sessão 1 concluída — Fundação de autenticação, organização,
-usuários internos e vínculo com a AV Rosa. Próxima: Dia 3, Sessão 2
-(matriz administrativa da Rosa).
+Dia 3, Sessão 2 concluída — Matriz de permissões e experiência
+administrativa inicial (Rosa, Proprietário, Administrador, Vendedor,
+Gestor, Operacional). Próxima: Dia 3, Sessão 3 (integração) ou Dia 4
+(interface funcional / shell), conforme cronograma em
+`docs/MODULES.md`.
 
 ## Concluído
 
@@ -147,6 +149,45 @@ sessão):**
 - **Nenhum projeto Supabase remoto foi criado ou conectado** — login não
   exercitado ponta a ponta; roteiro completo em `RUNBOOK.md`.
 
+**Dia 3, Sessão 2 (matriz de permissões e experiência administrativa,
+esta sessão):**
+
+- Catálogo de permissões (`src/types/permissions.ts`,
+  `src/lib/permissions/catalog.ts`) com 43 permissões em 8 domínios
+  (usuários, papéis, projetos, onboarding, conversas, auditoria, Rosa/
+  administração, AV-como-ChatGPT-interno) e 11 ações sensíveis.
+- Matriz papel → permissão (`src/lib/permissions/matrix.ts`) para os
+  cinco papéis do sistema, com união de permissões para múltiplos
+  papéis (`permissionsForRoles`).
+- Helpers de autorização criados: `hasPermission`/`hasAnyPermission`/
+  `hasAllPermissions` (`src/server/auth/permissions.ts`, negação por
+  padrão); `canAccessAdminArea`/`canUseRosa`/
+  `isProtectedOwnerRoleRemoval`/`canChangeUserRoles`/
+  `canReadConversation`/`requiresAuditForConversationAccess`/
+  `canEnterViewAsMode`/`startViewAsSession`/`isSensitiveAction`
+  (`src/server/auth/authorize.ts`).
+- Proteção do proprietário: administrador tem o mesmo conjunto de
+  permissões que Rosa/Proprietário, mas nenhuma alteração de papéis,
+  por ninguém, remove o papel `owner` de quem o tem.
+- Rotas mínimas `/app/admin` e `/app/rosa` criadas — usuário atual,
+  papéis, permissões (`/app/admin`) ou lista textual do que Rosa fará
+  (`/app/rosa`), com mensagem de acesso negado quando aplicável.
+  Nenhum painel completo.
+- Decisão registrada: matriz de permissões em código, não em tabelas
+  novas do banco (`DECISIONS.md`); nenhuma migration criada nesta
+  sessão.
+- `tests/permissions.test.ts`, `tests/authorize.test.ts`,
+  `tests/admin-experience.test.ts` criados — 201 testes no total,
+  todos sem Supabase remoto.
+- `docs/PERMISSIONS.md` e `docs/ADMIN_EXPERIENCE.md` criados;
+  `PRODUCT.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `DECISIONS.md`,
+  `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`, `docs/THREAT_MODEL.md`,
+  `docs/TRACEABILITY.md` atualizados.
+- **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhum
+  chat com IA implementado; nenhuma funcionalidade real de
+  transferência de projeto ou alteração de papéis com efeito no banco
+  — só o contrato de permissão que essas funcionalidades vão usar.
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
@@ -155,31 +196,38 @@ sessão):**
 
 ## Próximas sessões (Dia 3 em diante)
 
-| Dia | Tema                                     | Depende de   |
-| --: | ---------------------------------------- | ------------ |
-|   3 | Matriz administrativa da Rosa (Sessão 2) | Sessão 1     |
-|   4 | Interface funcional (shell)              | Dia 3        |
-|   5 | Projetos e carteira (+ webhook Cremona)  | Dia 2, Dia 3 |
+| Dia | Tema                                    | Depende de   |
+| --: | --------------------------------------- | ------------ |
+|   4 | Interface funcional (shell)             | Dia 3        |
+|   5 | Projetos e carteira (+ webhook Cremona) | Dia 2, Dia 3 |
 
 Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
-- Nenhum bloqueio técnico ou de produto que impeça a Sessão 2 do Dia 3.
-  Login real depende de um projeto Supabase remoto que ainda não existe
-  (`RUNBOOK.md`), o que não bloqueia a Sessão 2 (trabalha sobre o mesmo
-  código preparado nesta sessão). Questões abertas remanescentes (ver
-  `docs/OPEN_QUESTIONS.md`) são classificadas como "bloqueia um dia
-  futuro", "não bloqueadora", "decisão configurável pela Rosa" ou
-  "validação de piloto" — nenhuma como "bloqueia o Dia 3".
+- Nenhum bloqueio técnico ou de produto que impeça o Dia 4. Login real
+  e validação real de RLS/permissões dependem de um projeto Supabase
+  remoto que ainda não existe (`RUNBOOK.md`), o que não bloqueia o
+  trabalho de interface do Dia 4 (pode ser desenvolvido e testado com
+  Supabase não configurado, mostrando os avisos já implementados).
+  Questões abertas remanescentes (ver `docs/OPEN_QUESTIONS.md`) são
+  classificadas como "bloqueia um dia futuro", "não bloqueadora",
+  "decisão configurável pela Rosa" ou "validação de piloto" — nenhuma
+  como "bloqueia o Dia 4".
 
 ## Dívidas técnicas
 
-- Nenhum projeto Supabase remoto existe ainda — o código de autenticação
-  e as políticas de RLS estão prontos e validados apenas por leitura/
-  teste estático (`tests/auth.test.ts`, `tests/rls.test.ts`); validação
-  real de login e de isolamento de dados só é possível depois do roteiro
-  em `RUNBOOK.md`.
+- Nenhum projeto Supabase remoto existe ainda — o código de
+  autenticação, as políticas de RLS e a matriz de permissões estão
+  prontos e validados apenas por leitura/teste estático/unitário puro
+  (`tests/auth.test.ts`, `tests/rls.test.ts`, `tests/permissions.test.ts`,
+  `tests/authorize.test.ts`); validação real de login e de isolamento
+  de dados só é possível depois do roteiro em `RUNBOOK.md`.
+- A matriz de permissões (Dia 3, Sessão 2) ainda não tem nenhuma
+  funcionalidade real que a consuma (transferência de projeto,
+  alteração de papéis, leitura de conversa corporativa) — só o
+  contrato de permissão/proteção/auditoria que essas funcionalidades
+  vão usar quando forem implementadas nos dias correspondentes.
 - `projects.current_manager_id` e `.decision_maker_id` continuam
   opcionais no schema físico, apesar da invariante "todo projeto tem
   gestor responsável" (`docs/DOMAIN.md` seção 8) — decisão adiada

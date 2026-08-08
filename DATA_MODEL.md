@@ -588,3 +588,17 @@ real, não testes de string):**
   `roles.ts`) o consulta. Toda decisão de papel/permissão vem de
   `user_roles`/`roles`, tabelas internas que só Proprietário/Rosa e
   Administrador conseguem escrever.
+
+## Matriz de permissões (Dia 3, Sessão 2) — sem mudança de schema
+
+O Dia 3, Sessão 2 criou uma matriz de permissões (papel → permissão)
+inteiramente em código (`src/lib/permissions/`), sem nenhuma tabela
+nova (`permissions`/`role_permissions`) — decisão registrada em
+`DECISIONS.md` e justificada em `docs/PERMISSIONS.md` seção 1. `roles`
+e `user_roles` (Dia 2, Sessão 1) continuam sendo a única fonte de
+verdade sobre **quais papéis** um usuário tem; a matriz em código só
+traduz esse conjunto de papéis em permissões concretas de aplicação.
+Se uma sessão futura precisar de permissões configuráveis em tempo de
+execução (ex.: Rosa alterando a matriz por uma tela, não por deploy),
+isso vira uma migration aditiva (`permissions`, `role_permissions`,
+seed de permissões padrão) sem quebrar `roles`/`user_roles` existentes.

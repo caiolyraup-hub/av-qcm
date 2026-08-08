@@ -207,6 +207,35 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
    o papel `owner`/`administrator` foi resolvido a partir do banco, não
    de um valor fixo no código.
 
+## Cuidados ao alterar papéis e permissões (Dia 3, Sessão 2)
+
+- A matriz de permissões vive em código
+  (`src/lib/permissions/catalog.ts`, `src/lib/permissions/matrix.ts`) —
+  editar quem tem qual permissão é uma mudança de código normal
+  (revisável em diff, coberta por `tests/permissions.test.ts`), não uma
+  migration. Ver `docs/PERMISSIONS.md` para o significado de cada
+  permissão antes de mudar a matriz.
+- **Nunca** remova a checagem `isProtectedOwnerRoleRemoval` de
+  `canChangeUserRoles` (`src/server/auth/authorize.ts`) para "resolver"
+  um caso de uso — essa é a única barreira de aplicação que impede
+  alguém (inclusive um administrador, inclusive o próprio Proprietário
+  por engano) de remover o papel `owner` de quem o tem. Se um caso de
+  uso legítimo parecer exigir isso, é sinal de que o caso de uso precisa
+  ser repensado, não a proteção.
+- Adicionar uma permissão nova ao catálogo não a concede a ninguém
+  automaticamente — é preciso adicioná-la também a
+  `ROLE_PERMISSIONS` no papel certo, em `src/lib/permissions/matrix.ts`.
+  O padrão é negação por padrão: uma permissão só existente no catálogo,
+  sem estar em nenhuma lista de papel, nunca é concedida a ninguém.
+- A matriz de permissões em código nunca deve conceder algo que a RLS
+  (`docs/RLS.md`) negaria — ela pode ser igual ou mais restritiva que a
+  RLS, nunca mais permissiva. Antes de conceder uma permissão nova a um
+  papel, confira a política de RLS da tabela envolvida.
+- Toda ação da lista de ações sensíveis (`docs/PERMISSIONS.md` seção 6)
+  deve, quando a funcionalidade real for implementada, exigir
+  confirmação explícita do usuário e gravar um evento em `audit_logs`
+  antes/junto do efeito — nunca depois, nunca "opcionalmente".
+
 ## Como testar o login localmente sem um Supabase real
 
 Sem `.env.local` preenchido, `/login` mostra a mensagem "Supabase ainda
@@ -225,9 +254,11 @@ instalado, ou remoto) e seguir os passos da seção anterior.
 - Qualquer integração externa (OpenAI, Anthropic, Google, Trello,
   Cremona, Meta Ads). O schema físico e a RLS existem localmente
   (`supabase/migrations/`) desde o Dia 2.
-- Cadastro público, portal de cliente e matriz administrativa completa
-  da Rosa (painel além do perfil mostrado em `/app`) — fora de escopo
-  desta sessão, ver `DECISIONS.md`.
+- Cadastro público, portal de cliente e painel administrativo completo
+  da Rosa — a matriz de permissões e a experiência documentada existem
+  desde o Dia 3, Sessão 2 (`docs/PERMISSIONS.md`,
+  `docs/ADMIN_EXPERIENCE.md`), mas `/app/admin`/`/app/rosa` continuam
+  rotas mínimas; painel completo é Dia 4 em diante.
 - Deploy configurado (Vercel). A CI local existe (`.github/workflows/
 ci.yml`) mas ainda não foi executada no GitHub — não há remote
   configurado.

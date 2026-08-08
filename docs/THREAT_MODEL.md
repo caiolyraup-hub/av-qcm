@@ -8,7 +8,9 @@
 > todo. Onde uma ameaça aqui já tem um risco correspondente em
 > `RISKS.md`, o ID é referenciado em vez de duplicar a descrição.
 >
-> IDs estáveis `T-01`…`T-16`. **Atualização da Sessão 3 (Dia 2):** a
+> IDs estáveis `T-01`…`T-17` (`T-17` adicionada no Dia 3, Sessão 2, ao
+> lado da matriz de permissões da aplicação). **Atualização da Sessão 3
+> (Dia 2):** a
 > primeira versão funcional de RLS foi aplicada em
 > `supabase/migrations/20260807000002_rls_isolation.sql`, documentada em
 > [`docs/RLS.md`](./RLS.md). Isso muda o status de T-01 a T-04 (de
@@ -429,6 +431,40 @@ linha do schema físico.
 - **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
   ameaça nova identificada nesta revisão.
 
+### T-17 — Matriz de permissões da aplicação divergindo da RLS (Dia 3, Sessão 2)
+
+- **Descrição:** a matriz de permissões em código
+  (`src/lib/permissions/`) concede, por engano, uma permissão que a
+  política de RLS correspondente negaria — por exemplo, se uma sessão
+  futura adicionar `projects.transfer` à lista de um gestor sem
+  perceber que `project_assignments_insert_owner_or_admin`/
+  `project_assignments_update_owner_or_admin` continuam restritas a
+  Proprietário/Administrador. A interface mostraria um botão que a
+  chamada ao banco rejeitaria — um bug de UX, não uma falha de
+  segurança, porque a RLS ainda barra a escrita real.
+- **Impacto:** Baixo a médio — a pior consequência é uma ação que
+  parece disponível na interface e falha ao ser executada (erro do
+  Postgres repassado à aplicação), nunca um dado sendo exposto ou
+  alterado indevidamente, porque a RLS (T-01 a T-03) continua sendo a
+  barreira real.
+- **Probabilidade inicial:** Média ao longo do tempo — é o tipo de
+  drift natural entre duas camadas mantidas por pessoas/sessões
+  diferentes, se nenhuma delas checar a outra antes de conceder uma
+  permissão nova.
+- **Mitigação prevista no MVP:** regra explícita registrada em
+  `docs/RLS.md` seção 9 e `docs/PERMISSIONS.md` seção 1 — "a matriz de
+  permissões pode ser igual ou mais restritiva que a RLS, nunca mais
+  permissiva"; `RUNBOOK.md` orienta conferir a política de RLS da
+  tabela envolvida antes de conceder uma permissão nova a um papel.
+  Não há verificação automática cruzando os dois lados nesta sessão.
+- **O que deve ser testado depois:** um teste de integração real (Dia
+  3+, quando houver Postgres conectado) que, para cada permissão
+  concedida a um papel na matriz de aplicação, confirme que a política
+  de RLS correspondente também permitiria a operação — hoje só a
+  disciplina de revisão manual (`RUNBOOK.md`) previne o drift.
+- **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
+  ameaça nova identificada nesta sessão.
+
 ---
 
 ## Resumo de responsabilidade
@@ -446,3 +482,4 @@ linha do schema físico.
 | T-14        | Regra de domínio já decidida; aguarda UI                                 | Sem mudança                                                                                                                                   |
 | T-15        | Identificado, documentado, correção adiada                               | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6) |
 | T-16        | Identificado, documentado, correção adiada para o Dia 5                  | Sem mudança                                                                                                                                   |
+| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão      | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda                              |

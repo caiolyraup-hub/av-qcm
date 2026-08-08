@@ -183,6 +183,45 @@ Supabase:
   as políticas de RLS além do necessário para preparar o vínculo com
   `auth.uid()` (que já existia desde o Dia 2, Sessão 3).
 
+## Matriz de permissões (Dia 3, Sessão 2)
+
+Camada de autorização de aplicação, em código, sobre a base já
+estabelecida pela RLS (Dia 2, Sessão 3) e pelo login (Dia 3, Sessão 1):
+
+- **Onde vive:** `src/types/permissions.ts` (formatos), `src/lib/permissions/catalog.ts`
+  (catálogo de permissões e ações sensíveis), `src/lib/permissions/matrix.ts`
+  (`ROLE_PERMISSIONS`, união para múltiplos papéis),
+  `src/server/auth/permissions.ts` (`hasPermission`/`hasAnyPermission`/
+  `hasAllPermissions`) e `src/server/auth/authorize.ts` (regras
+  compostas: proteção do proprietário, acesso administrativo/Rosa,
+  conversas corporativas, modo "ver como usuário", ações sensíveis).
+  Detalhamento completo em [`docs/PERMISSIONS.md`](./docs/PERMISSIONS.md).
+- **Relação com a RLS:** a RLS continua sendo a única barreira que
+  realmente impede um acesso indevido no banco, mesmo com um bug de
+  aplicação (`docs/RLS.md`). A matriz de permissões em código decide o
+  que a **interface oferece** (que botão mostrar, que rota liberar, que
+  ação pedir confirmação) e pode ser igual ou mais restritiva que a
+  RLS, nunca mais permissiva — nenhuma permissão de aplicação libera
+  algo que a RLS negaria. Onde a matriz é deliberadamente mais estrita
+  (ex.: `projects.archive`/`.reactivate` restritas a Proprietário/
+  Administrador, embora a RLS hoje permitisse um gestor atribuído mudar
+  `stage` para `archived`), isso é uma decisão de produto documentada
+  em `docs/PERMISSIONS.md`, não uma lacuna de segurança.
+- **Papéis nunca vêm de `user_metadata`:** os papéis efetivos de um
+  usuário continuam vindo de `user_roles`/`roles` via
+  `src/server/auth/current-user.ts` (Dia 3, Sessão 1); a matriz só
+  traduz esse conjunto de papéis em permissões concretas.
+- **Rotas mínimas:** `/app/admin` e `/app/rosa`
+  (`src/app/app/admin/page.tsx`, `src/app/app/rosa/page.tsx`) usam
+  `canAccessAdminArea`/`canUseRosa` e mostram uma mensagem de acesso
+  negado quando a permissão falta — ainda não são o painel completo
+  (Dia 4 em diante).
+- **O que esta sessão não faz:** não cria tabela nova de permissões no
+  banco (decisão registrada em `DECISIONS.md`), não implementa chat com
+  IA, não implementa a funcionalidade real de transferência de projeto
+  ou alteração de papéis com efeito no banco — só o contrato de
+  permissão, proteção e auditoria que essas funcionalidades vão usar.
+
 ## Camada futura de IA
 
 Acesso a OpenAI e Anthropic será unificado por uma camada única de
@@ -253,10 +292,14 @@ Essa regra vale desde a primeira integração implementada.
 - Conexão com um projeto Supabase remoto e criação do usuário real de
   Caio (`RUNBOOK.md`) — o código de login (Dia 3, Sessão 1) já existe,
   falta a infraestrutura real.
-- Matriz administrativa completa da Rosa (Dia 3, Sessão 2).
-- Validação das políticas de RLS (Dia 2, Sessão 3) e do login (Dia 3,
-  Sessão 1) contra um Postgres/Supabase real — hoje validados só por
-  leitura e teste de string/estático.
+- Painel visual completo da Rosa e da administração (Dia 4 em diante)
+  — a matriz de permissões e a experiência documentada existem desde o
+  Dia 3, Sessão 2 (`docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`),
+  mas `/app/admin`/`/app/rosa` ainda são rotas mínimas.
+- Validação das políticas de RLS (Dia 2, Sessão 3), do login (Dia 3,
+  Sessão 1) e da matriz de permissões (Dia 3, Sessão 2) contra um
+  Postgres/Supabase real — hoje validados só por leitura e teste de
+  string/estático/unitário puro.
 - Camada de provedores de IA.
 - Integrações externas listadas acima.
 - Pipeline de deploy (a CI local já existe; deploy continua fora de
