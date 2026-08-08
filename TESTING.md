@@ -241,6 +241,24 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Como nas sessões anteriores, esses testes não usam navegador, banco,
   Supabase remoto, rede ou credenciais reais.
 
+## Testes de arquitetura da informação (Dia 4, Sessão 2)
+
+- `tests/app-shell.test.ts` foi atualizado para a navegação agrupada, a
+  configuração central de rotas, a centralidade da AV e a ausência de dados
+  fictícios.
+- `tests/information-architecture.test.ts` valida que as rotas principais estão
+  centralizadas, cada rota tem título/propósito distinto em PT-BR, Rosa e
+  Administração são permission-aware, rotas restritas continuam com checagem
+  server-side, `/app/av` declara IA real indisponível, Cliente 360 trata projeto
+  inexistente honestamente, não há portal de cliente, nem campos de segredo,
+  nem promessa de integração real.
+- `tests/user-flows.test.ts` valida os caminhos futuros representados na
+  interface: Hoje → Cliente 360, Hoje → AV, Reunião → Transcrição → Revisão →
+  Tarefas → AV → Trello, Produção → Aprovações, Relatório → correção do gestor
+  e Rosa → risco → projeto/gestor.
+- Todos continuam unitários/estáticos, sem Supabase remoto, navegador, rede ou
+  serviço real.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

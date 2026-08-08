@@ -6,17 +6,29 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 4, Sessão 2
+
+A área interna agora tem arquitetura da informação centralizada: navegação em
+grupos, metadados tipados de rotas, páginas com hierarquia operacional distinta
+e fluxos futuros documentados sem declarar funcionamento real. A AV continua em
+destaque como comando central, Rosa permanece como área proprietária protegida,
+e as telas informam quando banco, IA ou integrações ainda não estão conectados.
+
+Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHITECTURE.md)
+e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
+
 ## Estado atual do projeto
 
-**Dia 4, Sessão 1 concluída — shell funcional da área interna.**
+**Dia 4, Sessão 2 concluída — shell e arquitetura da informação da área interna.**
 
 A aplicação agora tem uma primeira experiência interna utilizável: shell comum
 em `/app`, navegação principal, topo com usuário/papel/AV, central "Hoje",
 área `/app/av` como comando conversacional, placeholders úteis para Clientes,
 Produção, Aprovações, Relatórios, Reuniões, Carteira e Configurações, e Rosa
-como visão proprietária condicionada à autorização já criada no Dia 3. Todos os
-dados exibidos nesta etapa são demonstração explícita; não há chat com IA real,
-integrações externas, Supabase remoto, portal de cliente ou deploy.
+como visão proprietária condicionada à autorização já criada no Dia 3. A Sessão
+2 removeu dados fictícios operacionais e reorganizou as telas com estados
+honestos de indisponibilidade; não há chat com IA real, integrações externas,
+Supabase remoto, portal de cliente ou deploy.
 
 **Dia 3 concluído — Autenticação, papéis, matriz de permissões e testes
 de fronteira de acesso.**

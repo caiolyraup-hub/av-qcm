@@ -1,23 +1,69 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { AssistantPanel } from "@/components/app/AssistantPanel";
-import { MetricTile } from "@/components/app/MetricTile";
 import { PageHeader } from "@/components/app/PageHeader";
-import { AccessDeniedState } from "@/components/app/StateBlock";
-import { getCurrentUser } from "@/server/auth/current-user";
+import { AccessDeniedState, StateBlock } from "@/components/app/StateBlock";
+import { StatusBadge } from "@/components/app/StatusBadge";
 import { canUseRosa } from "@/server/auth/authorize";
+import { getCurrentUser } from "@/server/auth/current-user";
 
-// Sempre reavalia a sessao e o papel.
+// Sempre reavalia a sessão e o papel.
 export const dynamic = "force-dynamic";
 
-const ROSA_CAPABILITIES = [
-  "Responder perguntas globais da operação por conversa, não apenas por painel.",
-  "Mostrar todos os gestores e projetos da organização.",
-  "Transferir um projeto entre gestores, com justificativa obrigatória.",
-  "Alterar papéis de um usuário, sempre com evento de auditoria.",
-  "Ler conversas corporativas de qualquer funcionário, com aviso e log de acesso.",
-  'Preparar o modo "ver como usuário", somente leitura.',
-  "Destacar riscos, atrasos, carga por gestor e custos de IA.",
-  "Nunca executar ação sensível sem confirmação humana explícita.",
+const ROSA_AREAS = [
+  {
+    title: "Visão geral da organização",
+    status: "normal" as const,
+    description:
+      "Mostrará saúde da operação inteira quando projetos e métricas reais existirem.",
+  },
+  {
+    title: "Projetos críticos",
+    status: "risk" as const,
+    description:
+      "Levará do risco ao projeto ou gestor responsável, sem decisão automática.",
+  },
+  {
+    title: "Gestores e capacidade observada",
+    status: "attention" as const,
+    description:
+      "Capacidade será baseada em dados observados, ainda não validada em operação.",
+  },
+  {
+    title: "Falhas de automação",
+    status: "blocked" as const,
+    description:
+      "Trello, Google, Cremona e Meta Ads ainda não estão conectados.",
+  },
+  {
+    title: "Custos de IA",
+    status: "blocked" as const,
+    description: "Não há camada de IA nem custo real registrado.",
+  },
+  {
+    title: "Conversas corporativas",
+    status: "blocked" as const,
+    description:
+      "Acesso futuro exige auditoria; conversas reais ainda não existem.",
+  },
+  {
+    title: "Auditoria",
+    status: "normal" as const,
+    description:
+      "A estrutura de auditoria existe no banco, mas a tela de consulta real ainda não.",
+  },
+  {
+    title: "Usuários e permissões",
+    status: "normal" as const,
+    description:
+      "A matriz de permissões existe em código; edição real em tela ainda não foi criada.",
+  },
+  {
+    title: 'Modo "ver como usuário"',
+    status: "blocked" as const,
+    description:
+      "Modo futuro será somente leitura e condicionado por permissão.",
+  },
 ];
 
 export default async function RosaPage() {
@@ -37,37 +83,11 @@ export default async function RosaPage() {
       <PageHeader
         eyebrow="Rosa"
         title={`${user.assistantName ?? "Rosa"} · visão proprietária`}
-        description={`Visão administrativa da AV de ${user.fullName}. Leitura sensível, riscos, carga, custos e modo ver como usuário continuam preparados como áreas futuras e condicionadas por permissão.`}
+        description="Área proprietária para a visão administrativa da organização. A rota continua condicionada a canUseRosa() e não consulta dados reais de projeto, conversa, gestor ou custo."
+        actions={<StatusBadge status="blocked" label="Sem dados reais" />}
       />
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricTile
-          label="Acesso global"
-          value="Preparado"
-          status="normal"
-          helper="Condicionado a canUseRosa()."
-        />
-        <MetricTile
-          label="Riscos"
-          value="Futuro"
-          status="risk"
-          helper="Sem cálculo real nesta sessão."
-        />
-        <MetricTile
-          label="Carga"
-          value="Futuro"
-          status="attention"
-          helper="Capacidade por gestor vem depois."
-        />
-        <MetricTile
-          label="Custos de IA"
-          value="Futuro"
-          status="blocked"
-          helper="Não há IA real conectada."
-        />
-      </section>
-
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]">
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.78fr)]">
         <AssistantPanel
           assistantName={user.assistantName ?? "Rosa"}
           ownerName={user.fullName}
@@ -75,20 +95,53 @@ export default async function RosaPage() {
         />
 
         <Card>
-          <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-            Área proprietária preparada
+          <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+            Caminhos proprietários futuros
           </h2>
-          <ul className="flex flex-col gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-            {ROSA_CAPABILITIES.map((capability) => (
-              <li key={capability} className="flex items-start gap-2">
-                <span aria-hidden="true" className="mt-0.5 text-zinc-400">
-                  •
-                </span>
-                <span>{capability}</span>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+            Rosa deverá conectar risco, carteira, gestor, auditoria e conversa
+            em um fluxo administrativo único, sempre com confirmação humana para
+            ações sensíveis.
+          </p>
+          <div className="mt-4 grid gap-2">
+            <Link
+              href="/app/carteira"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Ver estrutura da carteira
+            </Link>
+            <Link
+              href="/app/clientes"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Ver estrutura de clientes
+            </Link>
+            <button
+              type="button"
+              disabled
+              title="Disponível apenas quando usuários reais e auditoria estiverem conectados."
+              className="rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 text-left text-sm font-medium text-zinc-500 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
+            >
+              Entrar no modo ver como usuário
+            </button>
+          </div>
         </Card>
+      </section>
+
+      <section>
+        <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+          Organização da visão Rosa
+        </h2>
+        <div className="mt-3 grid gap-4 lg:grid-cols-3">
+          {ROSA_AREAS.map((area) => (
+            <StateBlock
+              key={area.title}
+              status={area.status}
+              title={area.title}
+              description={area.description}
+            />
+          ))}
+        </div>
       </section>
 
       <Card className="p-4">
@@ -96,9 +149,9 @@ export default async function RosaPage() {
           Limite desta sessão
         </h2>
         <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-          Nenhum dado de projeto, gestor, conversa ou custo real é consultado. A
-          rota referencia autorização server-side por canUseRosa() e mantém a
-          interface pronta para as próximas fases.
+          Nenhuma leitura cruzada de conversas, transferência de projeto, gestão
+          de usuários, impersonação ou consulta real de custo foi implementada.
+          A tela apenas organiza a arquitetura da área proprietária.
         </p>
       </Card>
     </>

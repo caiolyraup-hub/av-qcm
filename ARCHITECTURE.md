@@ -67,6 +67,21 @@ Next.js (nenhuma delas vira serviço separado sem decisão registrada em
 - **Tipos (`src/types`)**: contratos de dados compartilhados entre
   camadas.
 
+### Shell e arquitetura da informação — Dia 4, Sessão 2
+
+O shell interno usa `src/app/app/layout.tsx` como layout comum e centraliza a
+navegação em `src/config/navigation.ts`. A estrutura de cada área operacional
+vive em `src/config/information-architecture.ts`, evitando rótulos e propósitos
+espalhados entre páginas.
+
+As rotas usam Server Components por padrão, `next/link` para navegação interna
+e mantêm autorização server-side nas áreas restritas: `/app/rosa` usa
+`canUseRosa()` e `/app/admin` usa `canAccessAdminArea()`. As páginas de
+Clientes, Produção, Aprovações, Relatórios, Reuniões, Carteira e Configurações
+renderizam `OperationalRoutePage`, mas cada uma recebe seções, ações futuras e
+conexões próprias. `/app/clientes/[projectCode]` existe como modelo estrutural
+do Cliente 360 e aguarda `params` como `Promise`, conforme o App Router atual.
+
 ## Next.js e Vercel
 
 - App Router com `src/` e alias `@/*`.
@@ -238,9 +253,9 @@ Rotas criadas/preparadas nesta sessão: `/app`, `/app/av`, `/app/clientes`,
 `/app/producao`, `/app/aprovacoes`, `/app/relatorios`, `/app/reunioes`,
 `/app/carteira`, `/app/configuracoes`, `/app/admin` e `/app/rosa`.
 `/app/rosa` continua usando `canUseRosa()`; `/app/admin` continua usando
-`canAccessAdminArea()`. Os placeholders usam dados de demonstração em
-`src/lib/demo/shell-data.ts`, sem qualquer consulta real a Supabase, IA ou
-integrações externas.
+`canAccessAdminArea()`. As telas usam estados honestos de ausência ou
+indisponibilidade, sem dados fictícios operacionais e sem qualquer consulta real
+a Supabase, IA ou integrações externas.
 
 ## Integração Auth + Permissões + RLS (Dia 3, Sessão 3)
 

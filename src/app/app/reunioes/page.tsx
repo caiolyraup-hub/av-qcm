@@ -1,6 +1,5 @@
-import { PlaceholderPage } from "@/components/app/PlaceholderPage";
-import { PLACEHOLDER_AREAS } from "@/lib/demo/shell-data";
+import { OperationalRoutePage } from "@/components/app/OperationalRoutePage";
 
 export default function ReunioesPage() {
-  return <PlaceholderPage {...PLACEHOLDER_AREAS.reunioes} />;
+  return <OperationalRoutePage routeKey="reunioes" />;
 }

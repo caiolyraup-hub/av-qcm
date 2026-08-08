@@ -421,3 +421,28 @@ retention`.
   `npm run typecheck`, `npm run test` (248/248), `npm run build` e
   `npm run format:check` — todos com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 4, Sessão 2
+
+- **Objetivo da sessão:** transformar o shell funcional em uma arquitetura da
+  informação clara para a operação interna, com navegação agrupada, propósito
+  distinto por rota e fluxos futuros representados sem implementar dados reais,
+  IA, integrações, workflows ou portal de cliente.
+- **Data de execução:** 2026-08-08.
+- **Ferramenta executora:** Codex (GPT-5).
+- **Baseline:** branch `d04-s01-shell-interface`, commit `c0ecb0c`, árvore
+  limpa, remote `https://github.com/caiolyraup-hub/av-qcm.git` confirmado.
+  Branch `d04-s02-information-architecture` criada a partir dessa baseline.
+- **Arquivos criados:** `src/config/information-architecture.ts`,
+  `src/components/app/OperationalRoutePage.tsx`,
+  `src/app/app/clientes/[projectCode]/page.tsx`,
+  `docs/INFORMATION_ARCHITECTURE.md`, `docs/USER_FLOWS.md`,
+  `tests/information-architecture.test.ts`, `tests/user-flows.test.ts`.
+- **Arquivos atualizados:** navegação, shell, painel da AV, páginas internas,
+  Rosa, Administração, testes do shell e documentação central.
+- **Resultado:** arquitetura da informação centralizada, navegação em grupos,
+  rotas com hierarquia própria, Cliente 360 estrutural, AV como comando central
+  explícito e Rosa organizada como visão proprietária futura. Dados fictícios
+  de clientes/métricas foram removidos.
+- **Limites:** nenhum Supabase remoto, IA real, integração externa, segredo,
+  portal de cliente, deploy ou PR foi criado.

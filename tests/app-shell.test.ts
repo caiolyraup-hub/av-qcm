@@ -1,7 +1,12 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { APP_NAVIGATION } from "@/config/navigation";
+import {
+  APP_NAVIGATION,
+  NAVIGATION_GROUPS,
+  type AppNavigationItem,
+} from "@/config/navigation";
+import { ASSISTANT_FUTURE_ACTIONS } from "@/config/information-architecture";
 import { STATUS_LABELS } from "@/components/app/StatusBadge";
 import type { StatusKind } from "@/types/ui";
 
@@ -33,6 +38,12 @@ const REQUIRED_AREAS = [
   ["Rosa", "/app/rosa"],
 ] as const;
 
+function routeByLabel(label: string): AppNavigationItem {
+  const route = APP_NAVIGATION.find((item) => item.label === label);
+  expect(route).toBeDefined();
+  return route as AppNavigationItem;
+}
+
 describe("shell interno da aplicação", () => {
   it("tem AppShell, Sidebar, Topbar e layout comum em /app", () => {
     for (const file of [
@@ -59,15 +70,38 @@ describe("shell interno da aplicação", () => {
     }
   });
 
+  it("a navegação está agrupada em Operação, Execução, Gestão e Administração", () => {
+    expect(NAVIGATION_GROUPS.map((group) => group.label)).toEqual([
+      "Operação",
+      "Execução",
+      "Gestão",
+      "Administração",
+    ]);
+
+    expect(routeByLabel("Hoje").group).toBe("operacao");
+    expect(routeByLabel("Produção").group).toBe("execucao");
+    expect(routeByLabel("Carteira").group).toBe("gestao");
+    expect(routeByLabel("Rosa").group).toBe("administracao");
+  });
+
   it("as rotas principais existem", () => {
     for (const [, href] of REQUIRED_AREAS) {
       const routePath =
         href === "/app" ? "src/app/app/page.tsx" : `src/app${href}/page.tsx`;
       expect(existsSync(path.join(ROOT, routePath))).toBe(true);
     }
+
+    expect(existsSync(path.join(ROOT, "src/app/app/admin/page.tsx"))).toBe(
+      true,
+    );
+    expect(
+      existsSync(
+        path.join(ROOT, "src/app/app/clientes/[projectCode]/page.tsx"),
+      ),
+    ).toBe(true);
   });
 
-  it("as páginas internas usam o shell ou a estrutura comum de placeholder", () => {
+  it("as páginas internas usam estrutura comum de arquitetura operacional", () => {
     const layout = read("src/app/app/layout.tsx");
     expect(layout).toContain("<AppShell");
 
@@ -81,7 +115,7 @@ describe("shell interno da aplicação", () => {
       "configuracoes",
     ]) {
       expect(read(`src/app/app/${route}/page.tsx`)).toContain(
-        "PlaceholderPage",
+        "OperationalRoutePage",
       );
     }
   });
@@ -98,18 +132,18 @@ describe("AV como centro da operação", () => {
     expect(source).toContain("ProjectSwitcher");
     expect(source).toContain("textarea");
     expect(source).toContain("disabled");
-    expect(source).toContain("A conversa real será implementada");
+    expect(source).toMatch(/A IA real ainda não está\s+conectada/);
 
-    const data = read("src/lib/demo/shell-data.ts");
-    for (const action of [
-      "Analisar projeto",
-      "Gerar mensagem de bom dia",
-      "Ver pendências do cliente",
-      "Preparar relatório",
-      "Sugerir próximos passos",
-    ]) {
-      expect(data).toContain(action);
-    }
+    expect(ASSISTANT_FUTURE_ACTIONS).toEqual(
+      expect.arrayContaining([
+        "Analisar projeto",
+        "Preparar relatório",
+        "Gerar mensagem de bom dia",
+        "Revisar tarefas",
+        "Resumir reunião",
+        "Ver riscos da carteira",
+      ]),
+    );
   });
 
   it("não implementa provedor de IA nem integrações externas no shell", () => {
@@ -130,8 +164,21 @@ describe("Rosa no shell", () => {
     const rosa = read("src/app/app/rosa/page.tsx");
     expect(rosa).toContain("canUseRosa");
     expect(rosa).toContain("visão proprietária");
-    expect(rosa).toContain("Acesso global");
-    expect(rosa).toContain('modo "ver como usuário"');
+    expect(rosa).toContain("Visão geral da organização");
+    expect(rosa).toContain('Modo "ver como usuário"');
+  });
+
+  it("Rosa e Administração são entradas condicionadas por permissão", () => {
+    const rosa = routeByLabel("Rosa");
+    const admin = routeByLabel("Administração");
+
+    expect(rosa.requiredPermissions).toContain("rosa.overview.view");
+    expect(rosa.rosaOnly).toBe(true);
+    expect(admin.requiredPermissions).toEqual([
+      "users.view",
+      "roles.matrix.view",
+    ]);
+    expect(admin.administrationOnly).toBe(true);
   });
 
   it("a navegação inclui Rosa, sem criar portal de cliente", () => {
@@ -186,7 +233,7 @@ describe("segurança e documentação do shell", () => {
     }
   });
 
-  it("documentação foi atualizada para Dia 4 Sessão 1 e mantém AV como ChatGPT interno", () => {
+  it("documentação mantém AV como ChatGPT interno", () => {
     const docs = [
       read("README.md"),
       read("PRODUCT.md"),
@@ -199,7 +246,6 @@ describe("segurança e documentação do shell", () => {
       read("docs/ADMIN_EXPERIENCE.md"),
     ].join("\n");
 
-    expect(docs).toContain("Dia 4, Sessão 1");
     expect(docs).toMatch(/ChatGPT interno|interface conversacional central/);
   });
 });

@@ -91,6 +91,14 @@ da AV em destaque, com seletor de projeto, ações futuras e campo de mensagem
 desabilitado. Isso ainda não é IA real; é o shell visual que prepara a
 experiência de conversar com a AV antes de navegar por cadastros.
 
+**Atualização do Dia 4, Sessão 2:** a interface agora organiza cada rota como
+parte de uma arquitetura da informação, não como tela isolada. Hoje aponta para
+AV e Cliente 360, Clientes prepara busca/filtros, Produção prepara fila,
+Aprovações reforça revisão humana, Relatórios deixa claro que precisa de dados,
+Reuniões mostra o fluxo futuro de transcrição até tarefas, Carteira evita
+prometer capacidade validada e Rosa organiza a visão proprietária. Todas as
+áreas deixam explícito quando IA, banco ou integração ainda não existem.
+
 ## Módulos planejados
 
 Ver o mapa completo de 21 módulos, com finalidade, responsabilidades,

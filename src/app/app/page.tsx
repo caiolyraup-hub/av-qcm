@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { AssistantPanel } from "@/components/app/AssistantPanel";
-import { MetricTile } from "@/components/app/MetricTile";
 import { PageHeader } from "@/components/app/PageHeader";
-import { TaskList } from "@/components/app/TaskList";
+import { StateBlock } from "@/components/app/StateBlock";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { TODAY_SECTIONS } from "@/config/information-architecture";
 import { getCurrentUser } from "@/server/auth/current-user";
-import { DEMO_NOTICE, TODAY_METRICS, TODAY_TASKS } from "@/lib/demo/shell-data";
 
 // Always re-checks the session. The /app layout redirects unauthenticated
 // access before this page renders.
@@ -23,35 +24,72 @@ export default async function AppHomePage() {
       <PageHeader
         eyebrow="Hoje"
         title={`Olá, ${user.fullName}`}
-        description="Central operacional do dia. A AV fica em primeiro plano para orientar análise, pendências e próximas ações."
+        description="Central operacional do dia. Aqui a equipe entende o que precisa de atenção e usa a AV como caminho principal para analisar, revisar e autorizar ações."
+        actions={<StatusBadge status="blocked" label="Dados reais ausentes" />}
       />
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {TODAY_METRICS.map((metric) => (
-          <MetricTile key={metric.label} {...metric} />
-        ))}
-      </section>
-
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]">
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
         <AssistantPanel
           assistantName={user.assistantName ?? "AV"}
           ownerName={user.fullName}
         />
 
-        <Card className="p-5">
+        <Card>
           <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-            Precisa ser feito hoje
+            Caminhos rápidos
           </h2>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Lista de demonstração para o shell operacional.
+          <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+            Atalhos para as áreas que vão alimentar a conversa com a AV. Eles
+            não executam automações reais nesta sessão.
           </p>
-          <TaskList items={TODAY_TASKS} />
+          <div className="mt-4 grid gap-2">
+            <Link
+              href="/app/av"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Conversar com a AV
+            </Link>
+            <Link
+              href="/app/clientes/00000"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Ver modelo Cliente 360
+            </Link>
+            <button
+              type="button"
+              disabled
+              title="Disponível quando houver tarefas reais."
+              className="rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 text-left text-sm font-medium text-zinc-500 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
+            >
+              Revisar tarefas reais
+            </button>
+          </div>
         </Card>
       </section>
 
+      <section>
+        <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+          O que precisa ser feito hoje?
+        </h2>
+        <div className="mt-3 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          {TODAY_SECTIONS.map((section) => (
+            <StateBlock
+              key={section.title}
+              status={section.status}
+              title={section.title}
+              description={`${section.description} ${section.items.join(" ")}`}
+            />
+          ))}
+        </div>
+      </section>
+
       <Card className="p-4">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {DEMO_NOTICE}
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+          Estado atual
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+          Nenhum dado real disponível. Banco operacional, IA, Trello, Google,
+          Cremona, Meta Ads e rotinas automáticas ainda não estão conectados.
         </p>
       </Card>
     </>

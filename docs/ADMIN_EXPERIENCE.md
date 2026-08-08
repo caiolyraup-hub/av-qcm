@@ -22,6 +22,16 @@ proprietária, acesso global, riscos/carga/custos futuros e modo "ver como
 usuário" futuro. A rota continua condicionada a `canUseRosa()` e não consulta
 dados reais de projeto, conversa, gestor ou custo.
 
+## Atualização do Dia 4, Sessão 2
+
+`/app/rosa` foi reorganizada como arquitetura proprietária futura: visão geral
+da organização, projetos críticos, gestores, capacidade observada, falhas de
+automação, custos de IA, conversas corporativas, auditoria, usuários e
+permissões, e modo "ver como usuário" somente leitura. A rota continua
+condicionada a `canUseRosa()` e nenhuma dessas áreas executa leitura cruzada,
+transferência, gestão de usuário, impersonação ou consulta real de custo nesta
+sessão.
+
 ## 1. Princípio geral: a AV é conversa primeiro, painel depois
 
 Regra de produto obrigatória desta sessão: a AV da QCM deve ser tratada

@@ -1,6 +1,8 @@
+import { Card } from "@/components/ui/Card";
 import { AssistantPanel } from "@/components/app/AssistantPanel";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StateBlock } from "@/components/app/StateBlock";
+import { StatusBadge } from "@/components/app/StatusBadge";
 import { getCurrentUser } from "@/server/auth/current-user";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +19,20 @@ export default async function AvPage() {
       <PageHeader
         eyebrow="AV"
         title={`Comando central · ${user.assistantName ?? "AV"}`}
-        description="Área dedicada para conversar com a AV, escolher projeto, pedir análises, revisar sugestões e autorizar ações futuras."
+        description="Área dedicada para conversar com a AV, escolher contexto, pedir análises, revisar sugestões e autorizar ações futuras."
+        actions={<StatusBadge status="blocked" label="IA real indisponível" />}
       />
+
+      <Card className="p-4">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+          Uso corporativo
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+          As conversas futuras com a AV serão registros corporativos da QCM. Use
+          este espaço apenas para temas da operação, projetos, clientes,
+          reuniões, tarefas, aprovações e decisões internas.
+        </p>
+      </Card>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
         <AssistantPanel
@@ -33,8 +47,13 @@ export default async function AvPage() {
           />
           <StateBlock
             status="normal"
-            title="Centro da operação"
-            description="As demais áreas apoiam a conversa, mas o fluxo principal será pedir, revisar e autorizar pela AV."
+            title="Escopo da organização"
+            description="Rosa poderá usar visão global quando as permissões, dados reais e auditoria estiverem funcionando."
+          />
+          <StateBlock
+            status="empty"
+            title="Escopo do projeto"
+            description="Nenhum projeto real está selecionado. O contexto por projeto será usado quando Cliente 360 e banco estiverem conectados."
           />
           <StateBlock
             status="attention"

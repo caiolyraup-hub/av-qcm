@@ -1,6 +1,5 @@
-import { PlaceholderPage } from "@/components/app/PlaceholderPage";
-import { PLACEHOLDER_AREAS } from "@/lib/demo/shell-data";
+import { OperationalRoutePage } from "@/components/app/OperationalRoutePage";
 
 export default function CarteiraPage() {
-  return <PlaceholderPage {...PLACEHOLDER_AREAS.carteira} />;
+  return <OperationalRoutePage routeKey="carteira" />;
 }

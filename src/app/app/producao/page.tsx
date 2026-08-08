@@ -1,6 +1,5 @@
-import { PlaceholderPage } from "@/components/app/PlaceholderPage";
-import { PLACEHOLDER_AREAS } from "@/lib/demo/shell-data";
+import { OperationalRoutePage } from "@/components/app/OperationalRoutePage";
 
 export default function ProducaoPage() {
-  return <PlaceholderPage {...PLACEHOLDER_AREAS.producao} />;
+  return <OperationalRoutePage routeKey="producao" />;
 }

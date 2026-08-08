@@ -1,6 +1,5 @@
-import { PlaceholderPage } from "@/components/app/PlaceholderPage";
-import { PLACEHOLDER_AREAS } from "@/lib/demo/shell-data";
+import { OperationalRoutePage } from "@/components/app/OperationalRoutePage";
 
 export default function AprovacoesPage() {
-  return <PlaceholderPage {...PLACEHOLDER_AREAS.aprovacoes} />;
+  return <OperationalRoutePage routeKey="aprovacoes" />;
 }

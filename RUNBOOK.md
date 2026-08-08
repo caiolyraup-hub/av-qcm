@@ -44,6 +44,22 @@ npm run build
 6. Em `/app/rosa`, o acesso continua condicionado à autorização server-side
    (`canUseRosa()`), herdando a matriz de permissões do Dia 3.
 
+## Como validar a arquitetura da informação localmente
+
+1. Rode `npm run dev`.
+2. Acesse `/app` com um login real quando o Supabase existir; sem Supabase real,
+   a rota interna continua protegida e o login completo não será exercitado.
+3. Confira os grupos da navegação: Operação, Execução, Gestão e Administração.
+4. Verifique que `/app/av` mostra a AV como comando central, mas com campo de
+   mensagem desabilitado e aviso de IA real indisponível.
+5. Abra `/app/clientes`, `/app/producao`, `/app/aprovacoes`, `/app/relatorios`,
+   `/app/reunioes`, `/app/carteira` e `/app/configuracoes`; cada área deve
+   explicar seu propósito e o que ainda não está conectado.
+6. Abra `/app/clientes/00000`; a página deve mostrar o modelo Cliente 360 sem
+   inventar cliente ou projeto.
+7. Confirme que Rosa/Administração aparecem apenas para usuários com permissão e
+   que `/app/rosa` continua usando `canUseRosa()`.
+
 ## Como resolver falhas comuns de instalação
 
 - **Erro de versão do Node**: confirme a versão ativa com `node -v` e

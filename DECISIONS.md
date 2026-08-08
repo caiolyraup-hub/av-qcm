@@ -964,3 +964,30 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   proteção server-side; Rosa continua condicionada a `canUseRosa()`. Nenhuma
   integração externa, IA real, Supabase remoto, segredo ou portal de cliente foi
   introduzido nesta sessão.
+
+## Dia 4, Sessão 2 — Arquitetura da informação da área interna
+
+### Metadados centralizados de navegação e áreas operacionais
+
+- **Data:** 2026-08-08.
+- **Contexto:** o shell da Sessão 1 criou rotas e placeholders, mas a navegação
+  ainda era uma lista simples e parte do texto operacional ficava espalhada por
+  componentes e dados de demonstração.
+- **Decisão:** centralizar grupos, rótulos, descrições, permissões e estado das
+  rotas em `src/config/navigation.ts`, e centralizar hierarquias, ações futuras,
+  indisponibilidades e conexões em `src/config/information-architecture.ts`.
+- **Consequência:** as páginas internas explicam o propósito de cada área sem
+  simular dados reais. Rosa/Administração ficam permission-aware na navegação e
+  continuam protegidas server-side pelas rotas.
+
+### Dados fictícios removidos da interface operacional
+
+- **Data:** 2026-08-08.
+- **Contexto:** a Sessão 1 usava dados de demonstração com nomes fictícios para
+  mostrar o shell. A Sessão 2 exige arquitetura honesta, sem clientes, métricas,
+  custos ou prazos inventados.
+- **Decisão:** remover os dados de demonstração da interface interna e trocar por
+  estados explícitos de “nenhum dado real disponível”, “integração ainda não
+  configurada” e “IA real indisponível”.
+- **Consequência:** a interface fica mais fiel ao estágio atual do produto, sem
+  parecer conectada a uma operação que ainda não existe no sistema.

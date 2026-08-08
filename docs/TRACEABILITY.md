@@ -118,6 +118,24 @@
   usa o padrão `Empresa — Decisor — Código`.
 - **Situação atual:** Não implementado.
 
+### REQ-UI-02 — Arquitetura da informação interna
+
+- **Regra de negócio:** `PRODUCT.md` princípio 6 — AV como interface
+  conversacional central.
+- **Fluxo relacionado:** `docs/USER_FLOWS.md` e `docs/FLOWS.md` seção 21.
+- **Módulo responsável:** Dia 4 — Interface funcional.
+- **Risco relacionado:** `RISKS.md` R-31 (clareza de escopo/ritmo) e R-03
+  (clareza da visão proprietária da Rosa).
+- **Dia previsto:** Dia 4, Sessão 2.
+- **Critério de aceite:** rotas internas com propósito claro, navegação
+  agrupada, AV central, Rosa restrita, Cliente 360 estrutural, estados honestos
+  e nenhuma promessa falsa de IA, integração ou dado real.
+- **Situação atual:** Implementado em `src/config/navigation.ts`,
+  `src/config/information-architecture.ts`, `OperationalRoutePage`,
+  `/app/clientes/[projectCode]` e páginas internas. Coberto por
+  `tests/information-architecture.test.ts`, `tests/user-flows.test.ts` e
+  `tests/app-shell.test.ts`.
+
 ### REQ-UI-01 — Shell interno e navegação operacional
 
 - **Regra de negócio:** `PRODUCT.md` princípio 6 — AV como interface

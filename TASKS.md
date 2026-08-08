@@ -1,5 +1,13 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 4, Sessão 2
+
+Concluída a arquitetura da informação da área interna: navegação agrupada,
+metadados de rota centralizados, páginas operacionais com propósito distinto,
+Cliente 360 estrutural, fluxos futuros documentados e estados honestos sem
+dados fictícios. Próxima: Dia 4, Sessão 3, revisão visual, responsividade e
+acessibilidade.
+
 ## Sessão atual
 
 Dia 4, Sessão 1 concluída — shell funcional da aplicação interna: layout

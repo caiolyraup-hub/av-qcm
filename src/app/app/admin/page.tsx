@@ -1,11 +1,12 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/app/PageHeader";
-import { AccessDeniedState } from "@/components/app/StateBlock";
-import { getCurrentUser } from "@/server/auth/current-user";
+import { AccessDeniedState, StateBlock } from "@/components/app/StateBlock";
 import { canAccessAdminArea } from "@/server/auth/authorize";
+import { getCurrentUser } from "@/server/auth/current-user";
 import { permissionsForRoles } from "@/lib/permissions/matrix";
 
-// Sempre reavalia a sessao e o papel.
+// Sempre reavalia a sessão e o papel.
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
@@ -27,7 +28,7 @@ export default async function AdminPage() {
       <PageHeader
         eyebrow="Administração"
         title="Permissões e administração"
-        description="Área administrativa interna. Continua sem dados reais de usuários, projetos ou transferências nesta sessão."
+        description="Área administrativa interna para usuários, papéis e matriz de permissões. Continua sem gestão real de usuários, projetos ou transferências nesta sessão."
       />
 
       <section className="grid gap-4 lg:grid-cols-[minmax(280px,0.45fr)_minmax(0,1fr)]">
@@ -58,11 +59,29 @@ export default async function AdminPage() {
         </Card>
       </section>
 
+      <section className="grid gap-3 lg:grid-cols-3">
+        <StateBlock
+          status="normal"
+          title="Matriz de permissões"
+          description="A matriz existe em código e continua sem edição real por tela."
+        />
+        <StateBlock
+          status="blocked"
+          title="Usuários reais"
+          description="Criação, edição e desativação de usuários ainda não estão implementadas."
+        />
+        <StateBlock
+          status="attention"
+          title="Rosa"
+          description="A visão proprietária completa segue separada e condicionada por canUseRosa()."
+        />
+      </section>
+
       <p className="text-sm text-zinc-500 dark:text-zinc-400">
         A visão proprietária completa vive em{" "}
-        <a href="/app/rosa" className="underline">
+        <Link href="/app/rosa" className="underline">
           /app/rosa
-        </a>
+        </Link>
         .
       </p>
     </>

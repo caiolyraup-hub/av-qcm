@@ -570,3 +570,19 @@ flowchart LR
   estado atualizado refletindo a decisão tomada.
 - **Evento de auditoria necessário:** risco identificado/mitigado; decisão
   de escalonamento registrada.
+
+## 21. Navegação da interface interna (Dia 4, Sessão 2)
+
+Este fluxo não substitui os fluxos operacionais acima. Ele descreve apenas como
+o usuário deve se orientar no shell enquanto os módulos reais ainda não existem:
+
+1. O usuário entra em `/app` e vê Hoje como central diária.
+2. Hoje destaca a AV como caminho principal para análise e decisão futura.
+3. Quando uma pendência apontar para um projeto, o caminho será abrir Cliente
+   360 e voltar para a AV com contexto do projeto.
+4. Reuniões, Produção, Aprovações e Relatórios mostram os caminhos futuros entre
+   registros, revisão humana e tarefas.
+5. Carteira e Rosa mostram o caminho futuro de risco até projeto ou gestor
+   responsável.
+
+Detalhe dos caminhos de interface em `docs/USER_FLOWS.md`.
