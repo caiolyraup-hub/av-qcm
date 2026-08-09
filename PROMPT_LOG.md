@@ -446,3 +446,60 @@ retention`.
   de clientes/métricas foram removidos.
 - **Limites:** nenhum Supabase remoto, IA real, integração externa, segredo,
   portal de cliente, deploy ou PR foi criado.
+
+## Dia 4, Sessão 3
+
+- **Objetivo da sessão:** fechar o Dia 4 revisando e melhorando
+  responsividade, acessibilidade, uso de teclado, consistência visual,
+  comportamento de navegação e estados vazios/indisponíveis honestos do
+  shell interno — sem implementar capacidade operacional real.
+- **Data de execução:** 2026-08-09.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d04-s02-information-architecture`, commit
+  `0566ffa`, árvore limpa, remote
+  `https://github.com/caiolyraup-hub/av-qcm.git` confirmado — verificado
+  via `git status`, `git status -sb`, `git log --oneline` e
+  `git branch -vv` antes de qualquer alteração. Branch
+  `d04-s03-accessibility-visual` criada a partir dessa baseline. Aviso de
+  `core.excludesFile` não reproduzido nesta sessão
+  (`git config --show-origin --get core.excludesFile` não retornou valor).
+- **Arquivos criados:** `src/components/app/NavLink.tsx`,
+  `src/components/app/MobileNav.tsx`, `docs/ACCESSIBILITY.md`,
+  `docs/VISUAL_VERIFICATION.md`, `tests/accessibility.test.ts`,
+  `tests/responsive-shell.test.ts`, `tests/navigation-semantics.test.ts`.
+- **Arquivos atualizados:** `src/components/app/AppShell.tsx` (skip link,
+  `main` como alvo de foco), `src/components/app/Sidebar.tsx` (navegação
+  completa só a partir do `lg`, uso de `NavLink`/`MobileNav`),
+  `src/components/app/AssistantPanel.tsx`,
+  `src/components/app/OperationalRoutePage.tsx`, `src/app/app/page.tsx`,
+  `src/app/app/rosa/page.tsx` (explicação visível para ações desabilitadas,
+  não só `title`), `src/app/globals.css` (`:focus-visible` consistente,
+  `prefers-reduced-motion`), `README.md`, `ARCHITECTURE.md`,
+  `DECISIONS.md`, `TASKS.md`, `TESTING.md`, `RUNBOOK.md`.
+- **Resultado:** navegação mobile passou de lista sempre expandida para um
+  drawer real (botão com `aria-expanded`/`aria-controls`, `role="dialog"`,
+  fechamento por `Escape`, foco travado e devolvido ao botão de origem, sem
+  biblioteca externa); link "Pular para o conteúdo" adicionado; rota ativa
+  exposta via `aria-current="page"`; indicador de foco consistente em todo
+  elemento interativo; ações futuras desabilitadas passaram a ter
+  explicação sempre visível associada por `aria-describedby`; regra
+  defensiva de `prefers-reduced-motion` adicionada (não havia animação real
+  a corrigir). Verificação em navegador real usando o Chrome já instalado
+  no ambiente, controlado via Chrome DevTools Protocol (sem instalar
+  Playwright nem outra dependência) — rotas públicas `/` e `/login`
+  renderizadas nos três viewports pedidos, sem overflow horizontal, sem
+  overlay de erro, com conteúdo presente. Um suposto corte de texto
+  horizontal observado inicialmente com a flag `--screenshot` isolada do
+  Chrome headless foi investigado e descartado como artefato da própria
+  flag (sem overflow real, confirmado via CDP) — ver `DECISIONS.md` e
+  `docs/VISUAL_VERIFICATION.md`. Rotas internas (`/app/*`) não puderam ser
+  abertas em navegador com sessão real (nenhum Supabase remoto conectado,
+  nenhum bypass de autenticação criado) — verificadas por build de
+  produção e testes estáticos, documentado explicitamente em
+  `docs/VISUAL_VERIFICATION.md`.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (300/300 — 31 testes novos em
+  `tests/accessibility.test.ts`, `tests/responsive-shell.test.ts` e
+  `tests/navigation-semantics.test.ts`), `npm run build`,
+  `npm run format:check` — todos com sucesso.
+- **Commit final:** ver hash registrado no relatório final da sessão.

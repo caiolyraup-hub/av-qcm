@@ -259,6 +259,46 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
 - Todos continuam unitários/estáticos, sem Supabase remoto, navegador, rede ou
   serviço real.
 
+## Testes de acessibilidade e responsividade do shell (Dia 4, Sessão 3)
+
+- `tests/accessibility.test.ts` (novo) — valida, por leitura estática do
+  código-fonte: skip link presente em `AppShell` apontando para
+  `#main-content`; `MobileNav` usa botão real com `aria-expanded`/
+  `aria-controls`, fecha com `Escape`, devolve foco ao botão de origem,
+  trava foco dentro do painel, bloqueia rolagem de fundo, e reutiliza a
+  mesma configuração central de navegação (sem lista duplicada, sem
+  reimplementar checagem de permissão no cliente); `NavLink` marca
+  `aria-current` via `usePathname()`; ações futuras desabilitadas
+  (`AssistantPanel`, `OperationalRoutePage`, `/app`, `/app/rosa`) têm
+  explicação associada por `aria-describedby`, não apenas `title`; o
+  seletor de projeto mantém explicação visível; `globals.css` define
+  `:focus-visible` consistente e respeita `prefers-reduced-motion`.
+- `tests/responsive-shell.test.ts` (novo) — confirma, por leitura de
+  classes Tailwind no código-fonte: a barra lateral completa só aparece a
+  partir do breakpoint `lg`; a navegação mobile só aparece abaixo dele;
+  alvo de toque do menu mobile com tamanho mínimo recomendado (44px); o
+  conteúdo principal usa largura fluida com limite máximo, sem largura
+  fixa em pixels; grades operacionais e o painel da AV reorganizam
+  colunas por breakpoint; o topo do usuário empilha em telas estreitas.
+- `tests/navigation-semantics.test.ts` (novo) — confirma landmarks
+  (`nav` com nome acessível distinto no desktop e no mobile, `main` único
+  por página), ícones decorativos escondidos de tecnologia assistiva, o
+  drawer mobile exposto como diálogo modal com nome acessível, Rosa e
+  Administração continuando dependentes de permissão na configuração
+  central de navegação, rotas restritas continuando protegidas
+  server-side (sem virar Client Component), e que apenas os componentes
+  que precisam de interação no navegador (`NavLink`, `MobileNav`) são
+  Client Components — o resto do shell permanece Server Component.
+- Como nas sessões anteriores, isto é validação estática de código-fonte,
+  não uma execução real de interação em navegador — a verificação em
+  navegador real desta sessão (Chrome local via Chrome DevTools Protocol,
+  sem biblioteca nova instalada) está documentada separadamente em
+  [`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md), incluindo
+  o que foi e o que não foi possível testar sem uma sessão Supabase real.
+- Total após esta sessão: 300 testes, todos ainda sem rede, banco ou
+  navegador (a verificação de navegador real ficou fora da suíte
+  automatizada, documentada separadamente).
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

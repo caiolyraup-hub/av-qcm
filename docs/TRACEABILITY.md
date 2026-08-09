@@ -155,7 +155,11 @@
   as áreas obrigatórias; `src/components/app/*` concentra os componentes
   reutilizáveis; `/app/av` posiciona a AV como comando central sem IA real; e
   `/app/rosa` mantém autorização por `canUseRosa()`. Coberto por
-  `tests/app-shell.test.ts`.
+  `tests/app-shell.test.ts`. O Dia 4, Sessão 3 endureceu a navegação para uso
+  por teclado e telas estreitas (menu mobile real, rota ativa exposta por
+  `aria-current`, skip link) sem alterar a estrutura de rotas ou a
+  autorização — ver `docs/ACCESSIBILITY.md` e
+  `tests/accessibility.test.ts`/`tests/navigation-semantics.test.ts`.
 
 ### REQ-ONB-01 — Onboarding não conclui sem declaração de lançamento
 

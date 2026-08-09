@@ -28,6 +28,12 @@ permissões correspondentes. Isso não substitui segurança: `/app/rosa` continu
 protegida server-side por `canUseRosa()` e `/app/admin` por
 `canAccessAdminArea()`.
 
+**Atualização do Dia 4, Sessão 3:** abaixo do breakpoint `lg`, a navegação
+completa passou a viver em um menu (drawer) aberto por um botão real, em vez
+de uma lista sempre expandida acima do conteúdo — mesma configuração central
+(`src/config/navigation.ts`), mesma filtragem por permissão, sem segunda fonte
+de rotas. Ver [`docs/ACCESSIBILITY.md`](./ACCESSIBILITY.md).
+
 ## Rotas
 
 | Rota                          | Usuário principal                          | O que mostra agora                                                                   | Ações futuras                                                                     | Restrições                                      |

@@ -1,5 +1,14 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 4, Sessão 3
+
+Fechado o Dia 4: revisão de acessibilidade, responsividade e consistência
+visual do shell interno — navegação mobile real (drawer), skip link, rota
+ativa exposta por `aria-current`, foco visível consistente, ações futuras
+desabilitadas com explicação sempre visível, `prefers-reduced-motion`
+respeitado. Nenhuma capacidade operacional real foi implementada. Próxima:
+Dia 5, projetos e carteira (mais webhook do Cremona).
+
 ## Atualização Dia 4, Sessão 2
 
 Concluída a arquitetura da informação da área interna: navegação agrupada,
@@ -256,18 +265,50 @@ sessão):**
 - Nenhuma IA real, integração externa, portal de cliente, Supabase remoto,
   segredo real ou deploy foi criado.
 
+**Dia 4, Sessão 3 (acessibilidade, responsividade e consistência visual,
+esta sessão):**
+
+- `src/components/app/NavLink.tsx` criado: Client Component que marca
+  `aria-current="page"` na rota ativa via `usePathname()`, usado tanto na
+  navegação desktop quanto na mobile.
+- `src/components/app/MobileNav.tsx` criado: drawer de navegação mobile
+  com botão real, `aria-expanded`/`aria-controls`, `role="dialog"`,
+  fechamento por `Escape`, retorno de foco ao botão de origem e
+  travamento de foco dentro do painel — sem biblioteca externa.
+- `src/components/app/Sidebar.tsx` atualizado: a navegação completa só
+  aparece a partir do breakpoint `lg`; abaixo disso, `MobileNav` assume,
+  recebendo os grupos já filtrados por permissão como prop.
+- `src/components/app/AppShell.tsx` atualizado: link "Pular para o
+  conteúdo" e `<main id="main-content" tabIndex={-1}>` como alvo estável.
+- Ações futuras desabilitadas (`AssistantPanel`, `OperationalRoutePage`,
+  `/app`, `/app/rosa`) passaram a ter explicação sempre visível associada
+  por `aria-describedby`, em vez de depender apenas de `title`.
+- `src/app/globals.css` atualizado: indicador de foco consistente
+  (`:focus-visible`) e regra defensiva de `prefers-reduced-motion`.
+- `tests/accessibility.test.ts`, `tests/responsive-shell.test.ts` e
+  `tests/navigation-semantics.test.ts` criados — 300 testes no total.
+- `docs/ACCESSIBILITY.md` e `docs/VISUAL_VERIFICATION.md` criados.
+- Verificação em navegador real (Chrome local via Chrome DevTools
+  Protocol, sem instalar dependência nova) nas rotas públicas `/` e
+  `/login`, nos três viewports pedidos — ver `docs/VISUAL_VERIFICATION.md`
+  para o que foi e o que não foi testado em navegador (rotas `/app/*`
+  continuam sem sessão Supabase real).
+- **Nenhum projeto Supabase remoto foi criado ou conectado**; nenhuma
+  biblioteca de teste de navegador foi instalada; nenhum bypass de
+  autenticação foi criado; nenhuma capacidade operacional real foi
+  implementada.
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
-  (`format`, `lint`, `typecheck`, `test`, `build`) passaram — ver
-  `PROMPT_LOG.md`.
+  (`format`, `lint`, `typecheck`, `test`, `build`, `format:check`)
+  passaram — ver `PROMPT_LOG.md`.
 
-## Próximas sessões (Dia 4 em diante)
+## Próximas sessões (Dia 5 em diante)
 
-| Dia | Tema                                    | Depende de   |
-| --: | --------------------------------------- | ------------ |
-|   4 | Interface funcional (shell)             | Dia 3        |
-|   5 | Projetos e carteira (+ webhook Cremona) | Dia 2, Dia 3 |
+| Dia | Tema                                    | Depende de          |
+| --: | --------------------------------------- | ------------------- |
+|   5 | Projetos e carteira (+ webhook Cremona) | Dia 2, Dia 3, Dia 4 |
 
 Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 

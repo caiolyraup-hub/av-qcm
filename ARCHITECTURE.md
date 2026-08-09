@@ -82,6 +82,22 @@ renderizam `OperationalRoutePage`, mas cada uma recebe seções, ações futuras
 conexões próprias. `/app/clientes/[projectCode]` existe como modelo estrutural
 do Cliente 360 e aguarda `params` como `Promise`, conforme o App Router atual.
 
+### Acessibilidade e responsividade do shell — Dia 4, Sessão 3
+
+O shell ganhou dois novos Client Components pequenos e dedicados —
+`src/components/app/NavLink.tsx` (marca `aria-current="page"` via
+`usePathname()`) e `src/components/app/MobileNav.tsx` (drawer de navegação
+para telas abaixo do breakpoint `lg`, com `aria-expanded`, `Escape`,
+travamento de foco e retorno de foco ao botão de origem) — o restante do
+shell (`AppShell`, `Sidebar`, `Topbar`, `OperationalRoutePage`) permanece
+Server Component. `Sidebar` continua a única fonte de filtragem de
+navegação por permissão (`navigationByGroup()` + `hasAnyPermission`); o
+drawer mobile recebe os grupos já filtrados como prop serializável, sem
+reimplementar checagem de permissão no cliente. Detalhamento completo em
+[`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) e evidência de
+verificação em navegador em
+[`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md).
+
 ## Next.js e Vercel
 
 - App Router com `src/` e alias `@/*`.

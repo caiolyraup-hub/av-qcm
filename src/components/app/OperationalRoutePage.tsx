@@ -16,6 +16,15 @@ interface OperationalRoutePageProps {
   routeKey: Exclude<AppRouteKey, "hoje" | "av" | "rosa" | "admin">;
 }
 
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 function FutureActionItem({ action }: { action: FutureAction }) {
   if (action.href && !action.disabledReason) {
     return (
@@ -28,15 +37,26 @@ function FutureActionItem({ action }: { action: FutureAction }) {
     );
   }
 
+  const reasonId = action.disabledReason
+    ? `future-action-reason-${slugify(action.label)}`
+    : undefined;
+
   return (
-    <button
-      type="button"
-      disabled
-      title={action.disabledReason}
-      className="rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-500 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
-    >
-      {action.label}
-    </button>
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        disabled
+        aria-describedby={reasonId}
+        className="rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-medium text-zinc-500 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
+      >
+        {action.label}
+      </button>
+      {action.disabledReason ? (
+        <p id={reasonId} className="text-xs text-zinc-500 dark:text-zinc-400">
+          {action.disabledReason}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -112,7 +132,7 @@ export function OperationalRoutePage({ routeKey }: OperationalRoutePageProps) {
             Ações que orientam a navegação, sem executar workflow real nesta
             sessão.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap items-start gap-2">
             {information.futureActions.map((action) => (
               <FutureActionItem key={action.label} action={action} />
             ))}

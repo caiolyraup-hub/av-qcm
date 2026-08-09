@@ -60,6 +60,30 @@ npm run build
 7. Confirme que Rosa/Administração aparecem apenas para usuários com permissão e
    que `/app/rosa` continua usando `canUseRosa()`.
 
+## Como validar acessibilidade e responsividade do shell localmente
+
+1. Rode `npm run dev`.
+2. Acesse `/` e `/login` (rotas públicas) e redimensione a janela para as
+   três classes de viewport usadas na Sessão 3: desktop (~1440×900),
+   tablet (~1024×768) e mobile (~390×844) — confirme que não há rolagem
+   horizontal em nenhuma delas.
+3. Abaixo do breakpoint `lg`, confirme que a navegação vira um botão
+   "Menu" real (não uma lista sempre expandida): abra o painel, confirme
+   que `Escape` fecha e devolve o foco ao botão "Menu", e que clicar em
+   uma rota fecha o painel automaticamente.
+4. Use `Tab` a partir do topo da página em `/app` (com sessão real, ver
+   seção seguinte) — o primeiro elemento focável deve ser o link "Pular
+   para o conteúdo"; ativá-lo deve mover o foco para o conteúdo principal.
+5. Confirme visualmente que o item de navegação da rota atual tem destaque
+   diferente dos demais (rota ativa).
+6. Este roteiro depende de sessão real para `/app/*` (ver "Como validar o
+   shell interno localmente" acima) — sem Supabase configurado, apenas `/`
+   e `/login` podem ser exercitadas em navegador. Ver
+   [`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md) para o
+   registro exato do que foi e não foi verificado em navegador na Sessão 3
+   e [`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) para o
+   comportamento esperado completo.
+
 ## Como resolver falhas comuns de instalação
 
 - **Erro de versão do Node**: confirme a versão ativa com `node -v` e

@@ -6,6 +6,17 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 4, Sessão 3
+
+O shell interno passou por uma revisão de acessibilidade, responsividade e
+consistência visual: navegação mobile real (drawer com botão, `aria-expanded`,
+`Escape`, foco travado), link "Pular para o conteúdo", rota ativa exposta via
+`aria-current`, indicador de foco consistente, `prefers-reduced-motion`
+respeitado, e ações futuras desabilitadas com explicação sempre visível (não
+apenas `title`). Nenhuma capacidade operacional real foi implementada. Ver
+[`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) e
+[`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md).
+
 ## Atualização — Dia 4, Sessão 2
 
 A área interna agora tem arquitetura da informação centralizada: navegação em
@@ -18,6 +29,13 @@ Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHIT
 e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
+
+**Dia 4, Sessão 3 concluída — acessibilidade, responsividade e consistência
+visual do shell interno.**
+
+Ver detalhes completos em [`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) e
+[`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md). Nenhum dado
+real, IA real, integração externa ou Supabase remoto foi conectado.
 
 **Dia 4, Sessão 2 concluída — shell e arquitetura da informação da área interna.**
 
@@ -174,6 +192,10 @@ sessões em [`TASKS.md`](./TASKS.md).
   de Rosa e dos demais papéis
 - [`docs/ACCESS_TEST_PLAN.md`](./docs/ACCESS_TEST_PLAN.md) — plano de
   testes de acesso por persona
+- [`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) — acessibilidade do
+  shell interno (Dia 4, Sessão 3)
+- [`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md) — registro
+  de verificação visual em navegador (Dia 4, Sessão 3)
 
 ### Engenharia e processo
 

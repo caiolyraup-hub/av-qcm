@@ -991,3 +991,82 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   configurada” e “IA real indisponível”.
 - **Consequência:** a interface fica mais fiel ao estágio atual do produto, sem
   parecer conectada a uma operação que ainda não existe no sistema.
+
+## Dia 4, Sessão 3 — Acessibilidade, responsividade e consistência visual
+
+### Nenhuma dependência de teste de navegador instalada; Chrome local via CDP
+
+- **Data:** 2026-08-09.
+- **Contexto:** a sessão pede a verificação mais forte possível em navegador
+  real. Não havia Playwright, Cypress nem `agent-browser` disponíveis; instalar
+  Playwright exigiria baixar binários de navegador (~300MB) e uma dependência
+  nova sem uso comprovado além desta sessão.
+- **Decisão:** usar o Google Chrome já instalado localmente no ambiente,
+  controlado via Chrome DevTools Protocol (CDP) por um script Node temporário
+  fora do repositório (pasta de scratchpad, nunca commitado), em vez de
+  instalar uma biblioteca de automação de navegador.
+- **Consequência:** a verificação em navegador desta sessão é real (motor
+  Chrome de verdade, não apenas leitura de HTML estático), mas não deixa
+  nenhuma infraestrutura de teste de navegador reutilizável no repositório —
+  uma sessão futura que precise de testes de navegador recorrentes deve avaliar
+  Playwright como dependência de desenvolvimento formal, não este script
+  avulso.
+
+### `--screenshot` da CLI do Chrome headless não é confiável para viewports estreitos
+
+- **Data:** 2026-08-09.
+- **Contexto:** a primeira tentativa de captura
+  (`chrome --headless=new --window-size=390,844 --screenshot=...`) produziu
+  imagens com texto cortado horizontalmente em `/` e `/login` no viewport
+  mobile, sugerindo overflow horizontal real.
+- **Decisão:** antes de tratar isso como defeito de código, o overflow foi
+  investigado via CDP (`Emulation.setDeviceMetricsOverride` explícito +
+  `document.body.scrollWidth`/`clientWidth`) — o resultado provou que não há
+  elemento mais largo que o viewport, e uma captura via
+  `Page.captureScreenshot` no mesmo viewport (mesmo processo Chrome) renderiza
+  o texto corretamente quebrado. A flag `--screenshot` isolada foi descartada
+  como método de captura; todas as capturas usadas nesta sessão vieram do
+  fluxo CDP com `Emulation.setDeviceMetricsOverride`.
+- **Consequência:** nenhuma alteração de CSS/layout foi feita para "corrigir"
+  esse item, porque não era um defeito real — registrar isso evita que uma
+  sessão futura reintroduza uma correção desnecessária ao repetir a mesma
+  observação com a mesma flag isolada. Ver
+  [`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md) seção 1.
+
+### Navegação mobile como drawer real, não lista sempre expandida
+
+- **Data:** 2026-08-09.
+- **Contexto:** o shell da Sessão 1/2 renderizava a navegação completa (onze
+  itens em quatro grupos) sempre visível acima do conteúdo em telas estreitas,
+  sem forma de recolher — o usuário precisava rolar por toda a navegação antes
+  de alcançar o conteúdo da página em todo carregamento no celular.
+- **Decisão:** criar `src/components/app/MobileNav.tsx`, um Client Component
+  dedicado com botão real (`aria-expanded`, `aria-controls`), painel modal
+  (`role="dialog"`, `aria-modal`), fechamento por `Escape`, retorno de foco ao
+  botão de origem e travamento de foco dentro do painel — sem biblioteca
+  externa. `Sidebar` continua sendo a única fonte de verdade da navegação
+  filtrada por permissão; o drawer só recebe os grupos já calculados como
+  prop.
+- **Consequência:** o padrão App Router de "Server Component por padrão,
+  Client Component só onde há interação real" ganhou dois componentes
+  novos e pequenos (`NavLink`, `MobileNav`) em vez de converter todo o shell
+  em Client Component — o restante (`AppShell`, `Sidebar`, `Topbar`,
+  `OperationalRoutePage`) permanece Server Component sem alteração de
+  responsabilidade.
+
+### Contraste de bordas herdado registrado como limitação, não corrigido nesta sessão
+
+- **Data:** 2026-08-09.
+- **Contexto:** a revisão manual de cor/contraste (seção 7 do prompt desta
+  sessão) encontrou que bordas de botões/cards (`border-zinc-300`/
+  `border-zinc-700`) têm contraste não-textual relativamente baixo contra o
+  fundo em alguns pares — um padrão herdado do sistema visual criado na Sessão
+  1/2, presente em praticamente todo componente do shell.
+- **Decisão:** não alterar os tokens de cor nesta sessão — corrigir exigiria
+  revisar bordas em todos os componentes existentes, uma mudança de escopo
+  maior do que "endurecer acessibilidade do shell atual" e mais próxima de uma
+  redesenho de sistema visual, fora do escopo autorizado desta sessão
+  (`AGENTS.md` seção 6: não implementar além do escopo da sessão).
+- **Consequência:** registrado como limitação conhecida em
+  [`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) seção 10, para uma sessão
+  futura dedicada a tokens de design revisar.

@@ -93,13 +93,19 @@ export function AssistantPanel({
                 key={action}
                 type="button"
                 disabled
-                title="Disponível após conexão da IA e do banco."
+                aria-describedby="assistant-future-actions-note"
                 className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 disabled:cursor-not-allowed disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
               >
                 {action}
               </button>
             ))}
           </div>
+          <p
+            id="assistant-future-actions-note"
+            className="mt-2 text-xs text-zinc-500 dark:text-zinc-400"
+          >
+            Disponível após a conexão real da IA e do banco de dados.
+          </p>
         </div>
 
         <p className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs leading-5 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
