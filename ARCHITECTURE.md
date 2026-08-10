@@ -125,9 +125,12 @@ sincronizados para dentro dele, não o contrário.
   `DATA_MODEL.md`, seção "Modelo físico".
 - **Ambiente local:** as migrations rodam contra um Postgres local
   (Supabase CLI/`supabase start`, quando instalado) ou qualquer Postgres
-  compatível. **Nenhum projeto Supabase remoto foi criado ou conectado
-  nesta sessão** — não há credencial, URL de projeto ou chave real em
-  lugar nenhum do repositório.
+  compatível. **Dia 5, Sessão 1:** um projeto Supabase remoto real
+  (`qcm-creative-factory`) foi conectado e todas as migrations existentes
+  foram confirmadas aplicadas nele — ver
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md). Continua não
+  havendo credencial real em nenhum arquivo versionado deste repositório
+  (`.env.local` fica só na máquina local, ignorado por `.gitignore`).
 - **Seed local:** `supabase/seed.sql` cria a organização QCM e o usuário
   Caio Lyra (gestor `001`) para desenvolvimento local. Não contém
   segredo — é dado de organização/usuário, não credencial.
@@ -163,6 +166,17 @@ sincronizados para dentro dele, não o contrário.
   conexão com Supabase remoto, autenticação real ou validação contra um
   Postgres de verdade — as políticas são validadas por leitura e por
   testes de string (`tests/rls.test.ts`) nesta sessão.
+- **Dia 5, Sessão 1 (grants do Data API):** RLS sozinha deixou de ser
+  suficiente para uma tabela nova ser alcançável pela API do Supabase —
+  desde 30/05/2026, um `GRANT` explícito por tabela também é exigido.
+  `supabase/migrations/20260809162334_data_api_grants.sql` concede a
+  `authenticated` exatamente as operações que a RLS já permite (nunca
+  mais), e duas migrations adicionais corrigem um privilégio legado amplo
+  herdado do projeto Supabase reaproveitado e fecham a execução direta
+  das funções auxiliares de RLS por `anon`. Grant e RLS continuam duas
+  camadas independentes: uma falta de `GRANT` barra a consulta antes de
+  RLS ser sequer consultada. Detalhe completo em
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md).
 
 ## Supabase Auth SSR (Dia 3, Sessão 1)
 
@@ -381,9 +395,12 @@ Essa regra vale desde a primeira integração implementada.
 
 ## Decisões ainda a implementar em sessões futuras
 
-- Conexão com um projeto Supabase remoto e criação do usuário real de
-  Caio (`RUNBOOK.md`) — o código de login (Dia 3, Sessão 1) já existe,
-  falta a infraestrutura real.
+- **Atualizado no Dia 5, Sessão 1:** conexão com um projeto Supabase
+  remoto real e vínculo da conta de Caio já existem
+  (`docs/SUPABASE_REMOTE.md`). Pendente: usuários de teste reais
+  adicionais (papéis diferentes) para validar isolamento cruzado entre
+  organizações/gestores contra o Postgres real, não só por teste
+  estático.
 - Painel visual completo da Rosa e da administração (Dia 4 em diante)
   — a matriz de permissões e a experiência documentada existem desde o
   Dia 3, Sessão 2 (`docs/PERMISSIONS.md`, `docs/ADMIN_EXPERIENCE.md`),

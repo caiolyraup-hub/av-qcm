@@ -34,11 +34,21 @@ interface AppUserRow {
   email: string;
   full_name: string;
   assistant_name: string | null;
-  manager_profiles: { manager_code: string }[] | null;
+  // manager_profiles.user_id is `unique`, so PostgREST resolves this embed
+  // as a to-one relationship (a single object), not a to-many array — same
+  // reasoning as UserRoleRow.roles below.
+  manager_profiles: { manager_code: string } | null;
 }
 
 interface UserRoleRow {
-  roles: { code: string }[];
+  // Each user_roles row references exactly one roles row via role_id — a
+  // many-to-one ("belongs to") embed, which PostgREST always returns as a
+  // single object rather than an array, regardless of how many user_roles
+  // rows share the same role_id. Confirmed against the real Supabase
+  // project in the Dia 5, Sessão 1 login test (this was previously typed
+  // as an array and crashed with "row.roles.map is not a function" the
+  // first time it ran against real PostgREST instead of a static test).
+  roles: { code: string } | null;
 }
 
 /**
@@ -84,9 +94,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   // hardened alongside the `permissionsForRoles` fallback for the same
   // scenario).
   const roles = (roleRows ?? [])
-    .flatMap((row) => row.roles.map((role) => role.code))
-    .filter((code): code is RoleCode =>
-      (ROLE_CODES as readonly string[]).includes(code),
+    .map((row) => row.roles?.code)
+    .filter(
+      (code): code is RoleCode =>
+        typeof code === "string" &&
+        (ROLE_CODES as readonly string[]).includes(code),
     );
 
   return {
@@ -95,7 +107,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     organizationId: appUser.organization_id,
     email: appUser.email,
     fullName: appUser.full_name,
-    managerCode: appUser.manager_profiles?.[0]?.manager_code ?? null,
+    managerCode: appUser.manager_profiles?.manager_code ?? null,
     assistantName: appUser.assistant_name,
     roles,
     isOwner: isOwner(roles),

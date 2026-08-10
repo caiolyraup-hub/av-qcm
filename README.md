@@ -6,6 +6,17 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 5, Sessão 1
+
+Primeiro projeto Supabase remoto real conectado (`qcm-creative-factory`) e
+primeiro caminho de autenticação validado contra o serviço de verdade:
+migrations conferidas no banco real, grants do Data API corrigidos
+(achado real de segurança de um projeto reaproveitado), cadastro público e
+login anônimo desabilitados, acesso anônimo a dados operacionais negado
+por erro de permissão real. Ver
+[`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) e o relatório final
+da sessão para o que foi validado com a conta real de Caio.
+
 ## Atualização — Dia 4, Sessão 3
 
 O shell interno passou por uma revisão de acessibilidade, responsividade e
@@ -29,6 +40,13 @@ Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHIT
 e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
+
+**Dia 5, Sessão 1 concluída — primeira conexão real com Supabase.**
+
+Ver [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) para o detalhe
+completo. Nenhuma funcionalidade operacional nova (projetos, carteira,
+Cremona) foi implementada — o escopo desta sessão foi só a infraestrutura
+de autenticação/banco real.
 
 **Dia 4, Sessão 3 concluída — acessibilidade, responsividade e consistência
 visual do shell interno.**
@@ -90,17 +108,18 @@ Acesse `http://localhost:3000`.
 
 ## Comandos disponíveis
 
-| Comando                | Descrição                                |
-| ---------------------- | ---------------------------------------- |
-| `npm run dev`          | Sobe o servidor de desenvolvimento       |
-| `npm run build`        | Gera o build de produção                 |
-| `npm run start`        | Roda o build de produção                 |
-| `npm run lint`         | Executa o ESLint                         |
-| `npm run typecheck`    | Verifica os tipos com TypeScript         |
-| `npm run test`         | Executa a suíte de testes (Vitest)       |
-| `npm run test:watch`   | Executa os testes em modo observador     |
-| `npm run format`       | Formata o código com Prettier            |
-| `npm run format:check` | Verifica formatação sem alterar arquivos |
+| Comando                 | Descrição                                             |
+| ----------------------- | ----------------------------------------------------- |
+| `npm run dev`           | Sobe o servidor de desenvolvimento                    |
+| `npm run build`         | Gera o build de produção                              |
+| `npm run start`         | Roda o build de produção                              |
+| `npm run lint`          | Executa o ESLint                                      |
+| `npm run typecheck`     | Verifica os tipos com TypeScript                      |
+| `npm run test`          | Executa a suíte de testes (Vitest)                    |
+| `npm run test:watch`    | Executa os testes em modo observador                  |
+| `npm run format`        | Formata o código com Prettier                         |
+| `npm run format:check`  | Verifica formatação sem alterar arquivos              |
+| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`) |
 
 ## Shell interno (Dia 4, Sessão 1)
 
@@ -196,6 +215,9 @@ sessões em [`TASKS.md`](./TASKS.md).
   shell interno (Dia 4, Sessão 3)
 - [`docs/VISUAL_VERIFICATION.md`](./docs/VISUAL_VERIFICATION.md) — registro
   de verificação visual em navegador (Dia 4, Sessão 3)
+- [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) — conexão com o
+  Supabase remoto real, grants, Auth interno e recuperação de divergência
+  (Dia 5, Sessão 1)
 
 ### Engenharia e processo
 

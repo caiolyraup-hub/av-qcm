@@ -34,7 +34,11 @@
   Sessão 3 provou, com teste automatizado, que a proteção do papel
   `owner` e a exigência de confirmação para ações sensíveis se mantêm
   mesmo quando quem tenta a ação é o próprio Proprietário
-  (`tests/access-scenarios.test.ts`).
+  (`tests/access-scenarios.test.ts`). O Dia 5, Sessão 1 conectou um
+  projeto Supabase real e vinculou a conta de Caio
+  (`docs/SUPABASE_REMOTE.md`) — a obrigatoriedade de auditoria em ação
+  sensível real (T-04) continua não implementada, porque nenhuma
+  funcionalidade que executa uma ação sensível de verdade existe ainda.
 
 ### REQ-ADM-02 — Transferência de projeto restrita e auditada
 

@@ -280,3 +280,26 @@ gestor nunca recebe `projects.view.all`, que dispensaria o isolamento
 por atribuição que só a RLS aplica de fato). O plano completo, com cada
 persona ligada ao teste que a verifica, vive em
 [`docs/ACCESS_TEST_PLAN.md`](./ACCESS_TEST_PLAN.md).
+
+## 11. Camada de grants do Data API (Dia 5, Sessão 1)
+
+RLS decide **quais linhas** uma consulta permitida enxerga — mas desde a
+mudança do Supabase de 30/05/2026, uma tabela nova em `public` também
+precisa de um `GRANT` explícito de Postgres antes de ser alcançável pelo
+Data API, independentemente do que a RLS permitiria. As duas camadas são
+independentes e a falta de uma delas nunca é compensada pela outra:
+
+- **Falta de `GRANT`:** a consulta falha com erro de permissão
+  (`42501`) antes de RLS ser sequer avaliada.
+- **RLS nega:** a consulta é aceita pelo grant, mas devolve zero linhas
+  (ou rejeita o `INSERT`/`UPDATE`).
+
+`supabase/migrations/20260809162334_data_api_grants.sql` concede a
+`authenticated` exatamente as operações que as políticas das seções 1-9
+já permitem — nunca mais (nenhum `GRANT ALL`). `anon` não recebe grant
+algum em nenhuma tabela de aplicação. Duas migrations adicionais do Dia 5
+corrigem um privilégio legado que o projeto Supabase (reaproveitado de um
+produto antigo) já carregava antes desta sessão, e fecham a execução
+direta das funções auxiliares desta seção por `anon` via RPC. Detalhe
+completo, incluindo verificação real contra o serviço (não apenas leitura
+de SQL), em [`docs/SUPABASE_REMOTE.md`](./SUPABASE_REMOTE.md).

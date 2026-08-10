@@ -503,3 +503,81 @@ retention`.
   `tests/navigation-semantics.test.ts`), `npm run build`,
   `npm run format:check` — todos com sucesso.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 5, Sessão 1
+
+- **Objetivo da sessão:** conectar um projeto Supabase de desenvolvimento
+  real e validar o primeiro caminho completo de autenticação — login real
+  de Caio, navegação protegida, e prova de que um cliente não autenticado
+  não lê dado operacional nenhum — sem implementar funcionalidade de
+  produto nova (projetos, carteira, Cremona) e sem deploy.
+- **Data de execução:** 2026-08-09/2026-08-10.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d05-s01-supabase-remote`, commit `c643064`,
+  remote `https://github.com/caiolyraup-hub/av-qcm.git` confirmado. A
+  branch e três migrations (`20260809162334_data_api_grants.sql`,
+  `20260809163203_fix_legacy_default_grants.sql`,
+  `20260809163716_fix_function_security_advisories.sql`) já existiam,
+  não commitadas, de uma tentativa anterior desta mesma sessão — revisadas
+  e confirmadas corretas, não recriadas.
+- **Projeto Supabase:** `qcm-creative-factory` (ref `khtulmecbcjtrawntaqg`),
+  já vinculado localmente e reaproveitado de um produto antigo e
+  desativado — confirmado explicitamente por Caio como o projeto correto
+  antes de qualquer alteração, depois de o agente inspecionar o schema
+  `public` remoto (limpo: só as 12 tabelas da AV) e `auth.users` (vazio).
+- **Arquivos criados:** `docs/SUPABASE_REMOTE.md`,
+  `scripts/verify-remote-supabase.mjs`, `tests/supabase-remote.test.ts`,
+  `src/types/database.ts` (gerado por
+  `npx supabase gen types --linked typescript`), `.env.local` (local,
+  nunca commitado).
+- **Arquivos atualizados:** `supabase/config.toml` (cadastro público
+  desabilitado, URLs de redirecionamento locais), `package.json`
+  (`verify:remote`), `src/server/auth/current-user.ts` (correção de bug
+  real — ver abaixo), `src/lib/supabase/browser.ts`/`server.ts`/`proxy.ts`
+  (tipo `Database` gerado conectado aos três clientes),
+  `src/components/app/Sidebar.tsx` (correção de bug real — ver abaixo),
+  `tests/auth.test.ts`/`tests/responsive-shell.test.ts` (testes de
+  regressão), `README.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`,
+  `DECISIONS.md`, `TASKS.md`, `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`,
+  `docs/THREAT_MODEL.md`, `docs/TRACEABILITY.md`.
+- **Resultado:** projeto Supabase real conectado e confirmado; as seis
+  migrations já batiam entre `local`/`remote` (nenhum `db push` de
+  migration precisou rodar); `supabase/seed.sql` aplicado via
+  `supabase db query --linked -f` (não pelo `supabase seed`, que nesta
+  versão da CLI só cobre buckets de Storage); grants do Data API
+  revisados e confirmados least-privilege, sem `GRANT ALL`, sem acesso
+  para `anon`; `npx supabase db advisors --linked` sem achado `ERROR`, um
+  `WARN` aceito e documentado (funções auxiliares de RLS chamáveis via
+  RPC por `authenticated`, necessário para a própria RLS funcionar);
+  cadastro público e login anônimo desabilitados e confirmados rejeitados
+  pela API real (`signup_disabled`/`anonymous_provider_disabled`); acesso
+  anônimo a `projects`/`app_users` confirmado negado por erro de permissão
+  real (`42501`), não lista vazia; conta real de Caio criada por ele no
+  Dashboard e vinculada a `app_users.auth_user_id` pelo agente (sem nunca
+  ver ou registrar a senha); login, `/app` (nome "Caio Lyra"), `/app/rosa`
+  (assistente "Rosa"), `/app/admin` e logout confirmados por Caio contra o
+  serviço real, com novo login funcionando em seguida.
+  **Quatro problemas reais foram encontrados e corrigidos no processo,
+  nenhum detectável por teste estático:** (1) a primeira tentativa de
+  `supabase config push` alterou configuração de Auth pré-existente sem
+  intenção (corrigida antes do estado final); (2) o provedor "Email" do
+  Auth estava desligado no nível do projeto, herança do produto antigo
+  (Caio ativou no Dashboard); (3) `getCurrentUser()` tratava
+  `roles(code)`/`manager_profiles(manager_code)` como array quando o
+  PostgREST real devolve objeto único nesses embeds "para-um" — quebrava
+  com `row.roles.map is not a function` no primeiro carregamento real de
+  `/app` — corrigido, com tipos reais do banco gerados
+  (`src/types/database.ts`) conectados aos três clientes Supabase; (4) o
+  botão "Sair" ficava inalcançável no desktop porque a barra lateral fixa
+  não tinha rolagem própria — corrigido com `overflow-y-auto`. Detalhe
+  completo de cada um em `DECISIONS.md`. **O que não foi validado:**
+  isolamento entre organizações/gestores reais (só a conta de Caio existe;
+  `RUNBOOK.md` checklist itens 3-4 continuam pendentes de mais fixtures de
+  usuário — sessão futura dedicada).
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (321/321 — 21 testes novos em
+  `tests/supabase-remote.test.ts`, `tests/auth.test.ts` e
+  `tests/responsive-shell.test.ts`), `npm run build`,
+  `npm run format:check` — todos com sucesso. `npm run verify:remote`
+  rodado contra o serviço real — três verificações, todas passando.
+- **Commit final:** ver hash registrado no relatório final da sessão.

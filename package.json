@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "verify:remote": "node scripts/verify-remote-supabase.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

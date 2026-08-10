@@ -28,7 +28,7 @@ export function Sidebar({ assistantName, roles }: SidebarProps) {
       <MobileNav groups={groups} assistantName={assistantName} />
 
       <aside className="hidden border-r border-zinc-200 bg-white lg:block lg:min-h-screen lg:w-64 dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="flex h-full flex-col gap-5 px-4 py-4 lg:fixed lg:w-64 lg:px-5 lg:py-6">
+        <div className="flex h-full flex-col gap-5 overflow-y-auto px-4 py-4 lg:fixed lg:h-screen lg:w-64 lg:px-5 lg:py-6">
           <div>
             <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
               QCM Digital

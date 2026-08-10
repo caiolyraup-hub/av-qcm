@@ -1070,3 +1070,146 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
 - **Consequência:** registrado como limitação conhecida em
   [`docs/ACCESSIBILITY.md`](./docs/ACCESSIBILITY.md) seção 10, para uma sessão
   futura dedicada a tokens de design revisar.
+
+---
+
+## Dia 5, Sessão 1 — Conexão com Supabase remoto real
+
+### Reaproveitar o projeto Supabase já vinculado, em vez de criar um novo
+
+- **Data:** 2026-08-09/2026-08-10.
+- **Contexto:** ao iniciar esta sessão, o repositório já tinha uma branch
+  `d05-s01-supabase-remote` com três migrations de correção de grants não
+  commitadas, e o Supabase CLI já estava autenticado e vinculado a um
+  projeto real (`qcm-creative-factory`, ref `khtulmecbcjtrawntaqg`) — sinal
+  de uma tentativa anterior desta mesma sessão que não chegou a ser
+  commitada. Esse projeto foi reaproveitado de um produto antigo e
+  desativado (não criado do zero para a AV). Havia também um segundo
+  projeto Supabase na mesma conta, vazio e não vinculado.
+- **Decisão:** antes de prosseguir, o schema `public` remoto foi
+  inspecionado (12 tabelas da AV, nenhuma sobra do produto antigo,
+  `auth.users` vazio) e a escolha do projeto foi confirmada explicitamente
+  por Caio, não assumida. Optou-se por continuar com o projeto já
+  vinculado (`qcm-creative-factory`) em vez de criar um projeto novo ou
+  trocar para o outro projeto existente.
+- **Consequência:** nenhum projeto Supabase novo foi criado nesta sessão;
+  o histórico de migrations local já batia com o remoto
+  (`npx supabase migration list`), então nenhum `db push` de migration foi
+  necessário — apenas revisão e confirmação do estado já aplicado. Ver
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) seção 1.
+
+### `supabase config push` corrigido para não sobrescrever configuração de Auth pré-existente
+
+- **Data:** 2026-08-10.
+- **Contexto:** para desabilitar cadastro público (`enable_signup`) e
+  corrigir as URLs de redirecionamento, `npx supabase config push` foi
+  executado — mas esse comando sincroniza o `config.toml` inteiro, não só
+  as linhas alteradas. A primeira execução alterou, sem intenção, três
+  configurações de Auth que já existiam de propósito neste projeto antes
+  desta sessão (`auth.mfa.totp.enroll_enabled`/`.verify_enabled`, que eram
+  `true`; `auth.email.enable_confirmations`/`.max_frequency`/`.otp_length`)
+  e tentou habilitar Storage Vector Buckets, recurso pago indisponível no
+  plano atual (a chamada falhou com HTTP 402, o que interrompeu o push
+  antes de causar mais dano, mas depois que o serviço de Auth já havia
+  sido atualizado incorretamente).
+- **Decisão:** antes de qualquer novo `config push`, o `config.toml` foi
+  corrigido para restaurar exatamente os três valores de Auth ao estado
+  anterior (lidos do próprio diff impresso pelo comando) e o Storage
+  Vector foi desabilitado localmente para bater com o plano real do
+  projeto. Um segundo `config push` confirmou todos os serviços
+  (`api`/`db`/`auth`/`storage`) como `up_to_date`, ou seja, sem nenhuma
+  diferença restante — nem a intencional (`enable_signup`/redirect URLs,
+  já aplicada) nem a acidental (já revertida).
+- **Consequência:** lição registrada para qualquer sessão futura que use
+  `supabase config push` contra este projeto: sempre revisar o diff que o
+  próprio comando imprime antes de assumir que só a mudança pretendida foi
+  aplicada — o comando não aceita um escopo parcial. Detalhe completo em
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) seção 7.
+
+### Achado do advisor sobre funções `security definer` chamáveis por `authenticated`: aceito, não corrigido
+
+- **Data:** 2026-08-10.
+- **Contexto:** `npx supabase db advisors --linked` sinalizou (nível
+  `WARN`) que as funções auxiliares de RLS
+  (`current_app_user_id`/`current_organization_id`/etc.,
+  `prevent_salesperson_project_field_changes`) continuam executáveis
+  diretamente via RPC (`/rest/v1/rpc/...`) pelo papel `authenticated`.
+- **Decisão:** não revogar `EXECUTE` de `authenticated` nessas funções —
+  isso quebraria as próprias políticas de RLS, que dependem de chamá-las
+  com o privilégio de quem faz a consulta. A correção "completa" (mover as
+  funções para um schema não exposto ao Data API) é uma mudança maior,
+  fora do escopo desta sessão (`AGENTS.md` seção 6). Cada função só
+  devolve um booleano/id derivado da identidade de quem chama — nunca dado
+  de outra pessoa — o que limita o impacto real do achado.
+- **Consequência:** achado registrado como aceito, não silenciado, em
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) seção 5, para uma
+  sessão futura dedicada a esse endurecimento avaliar o custo/benefício de
+  mover as funções de schema.
+
+### Provedor de e-mail do Auth estava desligado no nível do projeto (herança do produto antigo)
+
+- **Data:** 2026-08-10.
+- **Contexto:** o primeiro login real de Caio falhou com "E-mail ou senha
+  inválidos" mesmo com credenciais corretas; a tentativa de recuperação de
+  senha revelou o erro real: "Email logins are disabled". Esse toggle
+  (provedor "Email" em Authentication → Sign In / Providers) não é
+  gerenciado por `supabase/config.toml` nem apareceu no diff de nenhum
+  `config push` desta sessão — é herança de configuração do produto antigo
+  que usava este projeto Supabase antes de ser reaproveitado para a AV.
+- **Decisão:** Caio ativou o provedor "Email" manualmente no Dashboard
+  (única forma disponível — não há alavanca de `config.toml`/CLI para essa
+  configuração específica confirmada nesta sessão).
+- **Consequência:** login por e-mail/senha passou a funcionar. Registrado
+  aqui para que uma sessão futura que precise reconfigurar Auth do zero
+  (ex.: em outro projeto Supabase) saiba conferir esse toggle
+  explicitamente — nenhum teste automatizado, local ou de
+  `verify-remote-supabase.mjs`, consegue detectar esse estado (não há
+  endpoint de leitura pública para ele).
+
+### Dois bugs reais encontrados só com login contra o Supabase real: embed "belongs to" tratado como array
+
+- **Data:** 2026-08-10.
+- **Contexto:** o primeiro carregamento real de `/app` quebrou com
+  `TypeError: row.roles.map is not a function` em
+  `src/server/auth/current-user.ts`. A causa: `user_roles.select("roles(code)")`
+  e `app_users.select("manager_profiles(manager_code)")` são embeds
+  "para-um" (cada `user_roles` referencia exatamente um `roles` via
+  `role_id`; `manager_profiles.user_id` é `unique`) — o PostgREST real
+  devolve um objeto único nesses casos, não uma lista. O código assumia
+  array nos dois (`row.roles.map(...)`, `manager_profiles?.[0]?.manager_code`),
+  o que só se manifestou como erro real no primeiro login contra
+  PostgREST de verdade — nenhum teste estático (`tests/auth.test.ts`)
+  pega esse tipo de erro de forma, porque eles nunca executaram a consulta
+  de verdade.
+- **Decisão:** os tipos `AppUserRow`/`UserRoleRow` e o código de leitura em
+  `current-user.ts` foram corrigidos para tratar os dois embeds como
+  objeto único (`| null`), não array. Além disso, tipos reais do banco
+  foram gerados (`npx supabase gen types --linked typescript` →
+  `src/types/database.ts`) e conectados aos três clientes Supabase
+  (`createBrowserClient<Database>`/`createServerClient<Database>`) — sem
+  esses tipos, o `tsc` não detectava a inconsistência (o cliente Supabase
+  sem tipo genérico infere embeds como array por padrão).
+- **Consequência:** `src/types/database.ts` é gerado, nunca escrito à mão
+  — deve ser regenerado com o mesmo comando sempre que o schema mudar
+  (nenhuma migration nova está completa sem isso, a partir de agora).
+  Regressão coberta por novos testes em `tests/auth.test.ts`.
+
+### Botão "Sair" inalcançável no desktop: barra lateral fixa sem rolagem própria
+
+- **Data:** 2026-08-10.
+- **Contexto:** Caio, autenticado de verdade, não encontrava o botão
+  "Sair" — o `Topbar` só mostra esse botão abaixo do breakpoint `lg`
+  (`lg:hidden`, por design, pensado para telas estreitas); no desktop, o
+  botão fica no rodapé da barra lateral fixa (`Sidebar.tsx`). Com quatro
+  grupos de navegação (~10 itens), o conteúdo da barra lateral podia
+  ultrapassar a altura da janela; a `<aside>` era `lg:fixed` sem
+  `overflow-y-auto`, então o excesso ficava simplesmente fora da área
+  visível, sem nenhuma forma de rolar até ele.
+- **Decisão:** adicionado `overflow-y-auto` e `lg:h-screen` ao contêiner
+  interno da barra lateral, para que ela role internamente quando o
+  conteúdo excede a altura da janela, mantendo "Sair" sempre alcançável.
+- **Consequência:** nenhuma mudança de comportamento em janelas onde o
+  conteúdo já cabia; regressão coberta por novo teste em
+  `tests/responsive-shell.test.ts`. Esse tipo de problema só aparece com
+  navegação real em janela real — nenhum teste estático de string o
+  pegaria sozinho.

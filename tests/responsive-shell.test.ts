@@ -14,6 +14,19 @@ describe("shell responsivo", () => {
     expect(source).toMatch(/<aside className="hidden border-r[^"]*lg:block/);
   });
 
+  it("a barra lateral fixa do desktop rola internamente, para o botão Sair nunca ficar inalcançável — regressão do Dia 5, Sessão 1", () => {
+    // Achado real desta sessão: com quatro grupos de navegação (~10 itens),
+    // a barra lateral `lg:fixed` sem `overflow-y-auto` podia empurrar o
+    // botão "Sair" para fora da altura visível da janela, sem nenhuma forma
+    // de rolar até ele — só apareceu testando com uma conta real, em uma
+    // janela real (ver docs/SUPABASE_REMOTE.md).
+    const source = read("src/components/app/Sidebar.tsx");
+
+    expect(source).toContain("overflow-y-auto");
+    expect(source).toContain("lg:h-screen");
+    expect(source).toMatch(/action="\/logout"[\s\S]*Sair/);
+  });
+
   it("a navegação mobile só aparece abaixo do breakpoint lg", () => {
     const source = read("src/components/app/MobileNav.tsx");
     expect(source).toContain("lg:hidden");

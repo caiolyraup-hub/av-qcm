@@ -49,6 +49,13 @@
   valor enviado pelo cliente) — ver `docs/RLS.md` seção 6. Validação
   real (uma consulta cross-org de fato sendo negada) só é possível
   contra um Postgres real com autenticação, ainda não conectados.
+- **Status (Dia 5, Sessão 1):** um projeto Supabase real agora existe e
+  está conectado, e o acesso _não autenticado_ a dados operacionais foi
+  confirmado negado contra o serviço real (erro de permissão, não lista
+  vazia — ver `docs/SUPABASE_REMOTE.md`). Ainda **não validado**: uma
+  segunda organização real com usuário autenticado próprio não existe
+  neste projeto (single-tenant hoje) — o teste cross-org de fato
+  continua pendente de fixtures futuras.
 - **Risco relacionado:** `docs/RISKS.md` R-01, R-35.
 
 ### T-02 — Gestor vendo projeto que não é dele

@@ -299,6 +299,39 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
   navegador (a verificação de navegador real ficou fora da suíte
   automatizada, documentada separadamente).
 
+## Testes do ambiente Supabase remoto (Dia 5, Sessão 1)
+
+- `tests/supabase-remote.test.ts` (novo) — estático, mesma estratégia das
+  sessões anteriores: `.gitignore` ignora `.env*` preservando
+  `.env.example`; `.env.example` sem valor real; o script
+  `scripts/verify-remote-supabase.mjs` lê configuração só de variável de
+  ambiente (nunca URL/chave fixa no código), nunca usa a service role,
+  falha com `exit 1` quando não configurado, e distingue erro de
+  permissão (`42501`) de resultado vazio por RLS; as três migrations de
+  grants do Dia 5 nunca usam `GRANT ALL` nem liberam `anon`; `enable_signup`
+  e `enable_anonymous_sign_ins` continuam `false` em `supabase/config.toml`;
+  nenhum documento versionado contém uma chave secreta ou senha real.
+- **Verificação real, fora desta suíte de propósito:**
+  `npm run verify:remote` (script acima) roda contra o Supabase remoto de
+  verdade — cliente com só a chave publicável recebe erro de permissão real
+  ao ler uma tabela operacional (não lista vazia), cadastro público e
+  login anônimo são rejeitados pela API real. Nunca deve ser adicionado a
+  `npm run test`: os testes locais continuam sem depender de rede
+  disponível (`AGENTS.md` seção 8).
+- Quatro problemas reais só apareceram testando contra o serviço/navegador
+  real (não pegos por nenhum teste estático): provedor de e-mail do Auth
+  desligado no projeto; `roles(code)`/`manager_profiles(manager_code)`
+  tratados como array quando o PostgREST real devolve objeto único
+  (`row.roles.map is not a function` no primeiro login); botão "Sair"
+  inalcançável no desktop por falta de rolagem na barra lateral fixa; e a
+  correção de `config push` já registrada acima. Os três com correção de
+  código/config têm teste de regressão novo — ver `DECISIONS.md` para o
+  relato completo de cada um.
+- Total após esta sessão: 321 testes locais (21 novos), todos ainda sem
+  rede, banco ou navegador — a verificação com rede real fica
+  deliberadamente fora da suíte, documentada em
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md).
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

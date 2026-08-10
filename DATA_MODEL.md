@@ -569,8 +569,10 @@ real, não testes de string):**
 - **Preenchimento:** `auth_user_id` continua `null` até alguém rodar,
   manualmente, um `UPDATE` ligando um `app_users.id` existente ao
   `auth.users.id` criado no painel do Supabase (`RUNBOOK.md`). Não há
-  fluxo de auto-vínculo nesta sessão — a criação de conta é manual, não
-  há cadastro público.
+  fluxo de auto-vínculo — a criação de conta é manual, não há cadastro
+  público. **Atualizado no Dia 5, Sessão 1:** esse vínculo foi executado
+  de verdade para Caio, contra o projeto Supabase real — ver
+  [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) seção 6.
 - **`app_users.assistant_name`** (nova coluna, Dia 3, Sessão 1): nome da
   assistente virtual pessoal de cada usuário (docs/DOMAIN.md glossário
   "Assistente virtual"; REQ-USR-02). Texto livre, nullable — a maioria

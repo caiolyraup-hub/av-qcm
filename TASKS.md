@@ -1,5 +1,23 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 5, Sessão 1
+
+Conectado o primeiro projeto Supabase remoto real (`qcm-creative-factory`)
+e validado o primeiro caminho de autenticação ponta a ponta, com login
+real de Caio: migrations aplicadas e conferidas no banco real, camada de
+grants do Data API corrigida (achado de segurança real de um projeto
+reaproveitado), cadastro público e login anônimo desabilitados no serviço
+real, acesso anônimo a dados operacionais confirmado como negado por erro
+de permissão real (não lista vazia), seed aplicado, conta real de Caio
+criada e vinculada a `app_users.auth_user_id`, login/`/app`/`/app/rosa`/
+`/app/admin`/logout confirmados por Caio contra o serviço real. Quatro
+problemas reais foram encontrados e corrigidos no processo — nenhum
+detectável por teste estático (ver seção "Concluído" abaixo e
+`DECISIONS.md`). Ver [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md)
+para o detalhe completo. Próxima: continuar o Dia 5 (projetos e carteira,
+webhook do Cremona) ou abrir uma sessão dedicada a mais fixtures de
+isolamento entre organizações/gestores.
+
 ## Atualização Dia 4, Sessão 3
 
 Fechado o Dia 4: revisão de acessibilidade, responsividade e consistência
@@ -298,6 +316,60 @@ esta sessão):**
   autenticação foi criado; nenhuma capacidade operacional real foi
   implementada.
 
+**Dia 5, Sessão 1 (conexão com Supabase remoto real, esta sessão):**
+
+- Projeto Supabase remoto confirmado com Caio e vinculado
+  (`qcm-creative-factory`, ref `khtulmecbcjtrawntaqg`) — reaproveitado de
+  um produto antigo, mas com schema `public` limpo (só as 12 tabelas da
+  AV) e `auth.users` vazio, verificado antes de usar.
+  `npx supabase migration list` já mostrava `local`/`remote` idênticos em
+  todas as seis migrations no início da sessão.
+- `supabase/migrations/20260809162334_data_api_grants.sql`,
+  `20260809163203_fix_legacy_default_grants.sql` e
+  `20260809163716_fix_function_security_advisories.sql` revisadas e
+  confirmadas: corrigem a mudança do Supabase (30/05/2026) que parou de
+  expor tabelas novas ao Data API automaticamente, revogam um privilégio
+  legado amplo (`anon`/`qcm_app`) herdado do produto antigo do projeto, e
+  fecham a execução direta de funções auxiliares de RLS por `anon`.
+  Nenhuma usa `GRANT ALL`; nenhuma libera algo para `anon`.
+- `.env.local` criado localmente (nunca versionado) com a URL e a chave
+  publicável reais do projeto.
+- `supabase/config.toml` corrigido: cadastro público desabilitado
+  (`enable_signup = false` em `[auth]`/`[auth.email]`), URLs de
+  redirecionamento limitadas ao app local desta sessão. Aplicado com
+  `supabase config push` — a primeira tentativa alterou configurações de
+  Auth pré-existentes sem intenção (ver `DECISIONS.md`), corrigido antes
+  de confirmar o estado final.
+- `npx supabase db advisors --linked` rodado: nenhum achado `ERROR`; um
+  `WARN` aceito e documentado (funções auxiliares de RLS chamáveis via RPC
+  por `authenticated`, necessário para o próprio funcionamento da RLS).
+- Verificação real contra o serviço (não teste estático): cliente com
+  apenas a chave publicável recebe erro de permissão real (`42501`) ao
+  tentar ler `projects`/`app_users`, não uma lista vazia; cadastro público
+  e login anônimo rejeitados pela API real (`signup_disabled`/
+  `anonymous_provider_disabled`); nenhum usuário criado por essas
+  tentativas.
+- `scripts/verify-remote-supabase.mjs` criado (`npm run verify:remote`) —
+  reproduz as verificações acima a qualquer momento, fora da suíte
+  `npm run test` de propósito.
+- `docs/SUPABASE_REMOTE.md` criado — como o ambiente remoto é configurado,
+  operado e recuperado de divergência, sem nenhum segredo.
+- `tests/supabase-remote.test.ts` criado — 17 testes estáticos novos.
+- Login real de Caio validado ponta a ponta: `/app` (nome "Caio Lyra"),
+  `/app/rosa` (assistente "Rosa"), `/app/admin`, logout e novo login em
+  seguida — todos confirmados funcionando contra o serviço real.
+  Quatro problemas reais foram encontrados e corrigidos no processo (só
+  apareceram testando contra o serviço/navegador real, nenhum em teste
+  estático): provedor de e-mail do Auth desligado no projeto reaproveitado
+  (ativado por Caio no Dashboard); `roles(code)`/`manager_profiles(manager_code)`
+  tratados como array quando o PostgREST real devolve objeto único
+  (`src/server/auth/current-user.ts`, com tipos reais do banco gerados em
+  `src/types/database.ts`); botão "Sair" inalcançável no desktop por falta
+  de rolagem na barra lateral fixa (`Sidebar.tsx`); e a correção do
+  `config push` já registrada acima. Ver `DECISIONS.md` para o relato
+  completo de cada um e `tests/auth.test.ts`/`tests/responsive-shell.test.ts`
+  para os testes de regressão.
+
 ## Em andamento
 
 - Nenhum item em andamento. Verificações obrigatórias desta sessão
@@ -314,27 +386,29 @@ Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
-- Nenhum bloqueio técnico ou de produto que impeça o Dia 4. Login real
-  e validação real de RLS/permissões dependem de um projeto Supabase
-  remoto que ainda não existe (`RUNBOOK.md`), o que não bloqueia o
-  trabalho de interface do Dia 4 (pode ser desenvolvido e testado com
-  Supabase não configurado, mostrando os avisos já implementados).
-  Questões abertas remanescentes (ver `docs/OPEN_QUESTIONS.md`) são
-  classificadas como "bloqueia um dia futuro", "não bloqueadora",
-  "decisão configurável pela Rosa" ou "validação de piloto" — nenhuma
-  como "bloqueia o Dia 4".
+- Nenhum bloqueio técnico ou de produto conhecido. Login real e a
+  primeira validação real de RLS/permissões, que dependiam de um projeto
+  Supabase remoto, foram destravados no Dia 5, Sessão 1
+  (`docs/SUPABASE_REMOTE.md`) — permanece pendente apenas a validação de
+  isolamento cruzado entre organizações/gestores, que exige mais
+  usuários de teste reais (ver "Dívidas técnicas"). Questões abertas
+  remanescentes (ver `docs/OPEN_QUESTIONS.md`) são classificadas como
+  "bloqueia um dia futuro", "não bloqueadora", "decisão configurável pela
+  Rosa" ou "validação de piloto" — nenhuma bloqueia a sessão atual.
 
 ## Dívidas técnicas
 
-- Nenhum projeto Supabase remoto existe ainda — o código de
-  autenticação, as políticas de RLS, a matriz de permissões e os
-  cenários integrados por persona estão prontos e validados apenas por
-  leitura/teste estático/unitário puro (`tests/auth.test.ts`,
-  `tests/rls.test.ts`, `tests/permissions.test.ts`,
-  `tests/authorize.test.ts`, `tests/access-scenarios.test.ts`);
-  validação real de login e de isolamento de dados só é possível
-  depois do roteiro em `RUNBOOK.md` (ver também
-  `docs/ACCESS_TEST_PLAN.md` seção 5).
+- **Atualizado no Dia 5, Sessão 1:** um projeto Supabase remoto real
+  existe e está conectado (`docs/SUPABASE_REMOTE.md`); a conta real de
+  Caio foi criada e vinculada; login, `/app`, `/app/rosa`, `/app/admin` e
+  logout foram validados contra o serviço real (não mais apenas
+  leitura/teste estático) — ver `RUNBOOK.md`, checklist manual, itens 1-2
+  e 5-6. O que continua pendente: isolamento entre organizações e entre
+  gestores (T-01/T-02) segue validado apenas pelos testes estáticos por
+  persona (`tests/access-scenarios.test.ts`) — só a conta única de Caio
+  foi criada de verdade; um segundo/terceiro usuário real, com papéis
+  diferentes, é necessário para provar isolamento cruzado de fato
+  (`RUNBOOK.md`, checklist manual, itens 3–4).
 - A matriz de permissões (Dia 3, Sessão 2) ainda não tem nenhuma
   funcionalidade real que a consuma (transferência de projeto,
   alteração de papéis, leitura de conversa corporativa) — só o

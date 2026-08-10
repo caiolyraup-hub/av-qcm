@@ -221,11 +221,12 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
 
 ## Como criar o usuário real de Caio no Supabase (Dia 3+)
 
-> O código de autenticação (Supabase Auth SSR, `/login`, `/auth/callback`,
-> `/logout`, rota protegida `/app`) já existe desde o Dia 3, Sessão 1 —
-> esta seção é o roteiro para quando um projeto Supabase remoto existir de
-> verdade. Nada disso foi executado nesta sessão; nenhuma conta real foi
-> criada, nenhum segredo foi pedido ou registrado.
+> **Executado no Dia 5, Sessão 1** contra o projeto real
+> `qcm-creative-factory` — ver [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md)
+> seção 6 para o registro do que foi feito (sem nenhum segredo). O roteiro
+> abaixo permanece como referência para recriar o vínculo em outro
+> ambiente (ex.: um segundo projeto de desenvolvimento, ou um usuário de
+> teste adicional).
 
 1. Criar um projeto Supabase (console do Supabase, fora deste
    repositório).
@@ -307,27 +308,48 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
 1. **Login de Caio funciona.** Entrar em `/login` com o e-mail/senha
    reais de Caio; `/app` deve carregar (não redirecionar de volta),
    mostrando código de gestor `001` e assistente "Rosa".
+   **Executado no Dia 5, Sessão 1 — confirmado, com duas correções pelo
+   caminho** (ver `DECISIONS.md`): o provedor de e-mail do Auth estava
+   desligado no projeto reaproveitado (ativado por Caio no Dashboard) e
+   `getCurrentUser()` tratava `roles(code)`/`manager_profiles(manager_code)`
+   como array quando o PostgREST real devolve objeto único — corrigido em
+   `src/server/auth/current-user.ts`, com tipos reais do banco gerados
+   (`src/types/database.ts`) para pegar esse tipo de erro em `tsc` daqui
+   pra frente.
 2. **`/app/admin` e `/app/rosa` liberam para Caio.** Ambas as rotas
    devem mostrar o conteúdo normal (não "Acesso negado").
+   **Executado no Dia 5, Sessão 1 — confirmado por Caio, ambas carregam
+   normalmente.**
 3. **Um segundo usuário sem papel administrativo é bloqueado.** Criar
    (manualmente, no painel do Supabase) um segundo usuário de teste,
    vinculá-lo a um `app_users` sem papel `owner`/`administrator`, e
    confirmar que `/app/admin`/`/app/rosa` mostram "Acesso negado" para
    ele, mas `/app` continua acessível.
+   **Não executado nesta sessão** — só a conta de Caio existe; fica para
+   uma sessão futura com mais fixtures de usuário (ver `TASKS.md`
+   "Dívidas técnicas").
 4. **Um gestor não lê o projeto de outro gestor.** Com dois usuários
    com papel `manager`, cada um com um projeto atribuído
    (`project_assignments.is_current = true`), confirmar por uma
    consulta autenticada (não como superusuário — ver seção anterior
    "Cuidados com RLS") que o gestor A recebe zero linhas ao tentar ler o
    projeto do gestor B.
+   **Não executado nesta sessão** — mesma razão do item 3; não há
+   projeto nenhum criado ainda (Dia 5 em diante cria projetos/carteira).
 5. **Login com credencial inválida mostra erro tratável.** Tentar
    `/login` com senha errada deve mostrar a mensagem de erro da
    aplicação, não uma página de erro não tratada do Next.js.
+   **Executado indiretamente no Dia 5, Sessão 1** — a primeira tentativa
+   de login (antes do provedor de e-mail ser reativado) mostrou "E-mail ou
+   senha inválidos" corretamente, sem tela de erro não tratada.
 6. **Logout encerra a sessão de fato.** Depois de `/logout`, acessar
    `/app` deve redirecionar para `/login` novamente.
+   **Executado no Dia 5, Sessão 1 — confirmado por Caio: logout volta
+   para `/login`, e um novo login funciona normalmente em seguida.**
 
-Nenhum destes seis passos foi executado nesta sessão — ficam
-registrados para quando a infraestrutura real existir.
+Itens 1, 2, 5 e 6 executados e confirmados no Dia 5, Sessão 1, com a
+conta real de Caio. Itens 3 e 4 continuam pendentes de mais usuários de
+teste reais — ver `docs/SUPABASE_REMOTE.md` seção 10.
 
 ## Como testar o login localmente sem um Supabase real
 

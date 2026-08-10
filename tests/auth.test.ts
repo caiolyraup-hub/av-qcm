@@ -167,6 +167,51 @@ describe("helpers de papel não usam user_metadata", () => {
     expect(currentUser).toContain("getClaims()");
     expect(currentUser).not.toContain("getSession()");
   });
+
+  it('trata roles(code) e manager_profiles(manager_code) como embed "belongs to" (objeto), não array — regressão do Dia 5, Sessão 1', () => {
+    // Contra o Supabase real, `user_roles.select(\"roles(code)\")` e
+    // `app_users.select(\"manager_profiles(manager_code)\")` devolvem um
+    // objeto único (relação para-um), não uma lista — cada user_roles
+    // aponta para exatamente um roles via role_id, e manager_profiles.user_id
+    // é `unique`. A primeira versão deste arquivo assumia array nos dois
+    // casos e quebrou com "row.roles.map is not a function" no primeiro
+    // login real desta sessão (só um teste estático nunca pegaria isso —
+    // ver docs/SUPABASE_REMOTE.md).
+    const currentUser = read("src/server/auth/current-user.ts");
+
+    expect(currentUser).not.toMatch(/\.flatMap\(\(row\)/);
+    expect(currentUser).not.toMatch(/roles:\s*\{\s*code:\s*string\s*\}\[\]/);
+    expect(currentUser).not.toMatch(
+      /manager_profiles:\s*\{\s*manager_code:\s*string\s*\}\[\]/,
+    );
+    expect(currentUser).toContain("row.roles?.code");
+    expect(currentUser).toContain("appUser.manager_profiles?.manager_code");
+  });
+
+  it("os três clientes Supabase usam o tipo Database gerado do schema real", () => {
+    const browser = read("src/lib/supabase/browser.ts");
+    const server = read("src/lib/supabase/server.ts");
+    const proxy = read("src/lib/supabase/proxy.ts");
+
+    for (const source of [browser, server, proxy]) {
+      expect(source).toContain(
+        'import type { Database } from "@/types/database"',
+      );
+    }
+    expect(browser).toContain("createBrowserClient<Database>");
+    expect(server).toContain("createServerClient<Database>");
+    expect(proxy).toContain("createServerClient<Database>");
+  });
+
+  it("src/types/database.ts existe e é gerado do schema real, nunca escrito à mão", () => {
+    const database = read("src/types/database.ts");
+
+    expect(database).toContain("export type Database");
+    // Confirma que reflete o schema físico real (não um placeholder) —
+    // presença de uma tabela central e de sua Row.
+    expect(database).toContain("app_users:");
+    expect(database).toContain("manager_profiles:");
+  });
 });
 
 describe("preparação para auth_user_id", () => {
