@@ -232,14 +232,22 @@ Exige simultaneamente: onboarding completo e confirmado (contrato acima)
   (ver `ARCHITECTURE.md`).
 - **Códigos de gestor e projeto:** gerados por `sequence` dedicada
   (`manager_code_seq`, `project_code_seq`) através das funções
-  `next_manager_code()`/`next_project_code()`, usadas como `default` da
-  coluna. Sequences do Postgres são atômicas mesmo sob concorrência —
-  satisfaz a exigência de geração protegida contra condição de corrida
-  sem precisar de lock explícito. Esgotar a faixa (`> 999` ou `> 99999`)
-  levanta uma exceção controlada em vez de dar wrap-around silencioso.
-  `001` fica reservado para Caio porque ele é o primeiro registro
-  inserido em `manager_profiles` (ver `supabase/seed.sql`), não por um
-  caso especial no código.
+  `private.next_manager_code()`/`private.next_project_code()`. Sequences
+  do Postgres são atômicas mesmo sob concorrência — satisfaz a exigência
+  de geração protegida contra condição de corrida sem precisar de lock
+  explícito. Esgotar a faixa (`> 999` ou `> 99999`) levanta uma exceção
+  controlada em vez de dar wrap-around silencioso. `001` fica reservado
+  para Caio porque ele é o primeiro registro inserido em
+  `manager_profiles` (ver `supabase/seed.sql`), não por um caso especial
+  no código.
+  - **Atualizado no Dia 5, Sessão 2:** deixou de ser `default` de coluna
+    — um `DEFAULT` é avaliado antes da política `with check` de RLS,
+    então um insert não autorizado ainda assim consumia um código
+    permanentemente antes de ser rejeitado (achado de segurança real).
+    Agora é um trigger `before insert` (`private.assign_manager_code()`/
+    `private.assign_project_code()`) que confirma autorização antes de
+    chamar a função — e rejeita um código informado explicitamente no
+    insert, sempre. Ver `docs/RLS.md` seção 12.2.
 - **Formato dos códigos:** reforçado por `CHECK` (`^[0-9]{3}$` e
   `^[0-9]{5}$`), além do `UNIQUE` — mesmo uma inserção manual fora do
   fluxo normal não pode violar o formato.

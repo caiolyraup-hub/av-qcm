@@ -291,7 +291,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
-          manager_code?: string;
+          manager_code: string;
           organization_id: string;
           user_id: string;
         };
@@ -472,7 +472,7 @@ export type Database = {
           health?: string;
           id?: string;
           organization_id: string;
-          project_code?: string;
+          project_code: string;
           stage?: string;
           updated_at?: string;
         };
@@ -592,22 +592,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      current_app_user_id: { Args: never; Returns: string };
-      current_organization_id: { Args: never; Returns: string };
-      current_user_can_access_project: {
-        Args: { target_project_id: string };
-        Returns: boolean;
-      };
-      current_user_can_manage_project: {
-        Args: { target_project_id: string };
-        Returns: boolean;
-      };
-      current_user_has_role: { Args: { role_key: string }; Returns: boolean };
-      current_user_is_admin: { Args: never; Returns: boolean };
-      current_user_is_owner: { Args: never; Returns: boolean };
-      current_user_is_owner_or_admin: { Args: never; Returns: boolean };
-      next_manager_code: { Args: never; Returns: string };
-      next_project_code: { Args: never; Returns: string };
+      [_ in never]: never;
     };
     Enums: {
       [_ in never]: never;

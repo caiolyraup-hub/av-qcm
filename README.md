@@ -6,6 +6,26 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 5, Sessão 2
+
+Sessão de correção de segurança sobre o Supabase remoto conectado na
+Sessão 1 — não implementou funcionalidade nova. Cinco lacunas de
+autorização confirmadas e corrigidas diretamente no banco: funções
+auxiliares de RLS movidas para um schema `private` nunca exposto ao Data
+API (fechando de vez o achado do advisor aceito-sem-corrigir na Sessão
+1); alocação de código de gestor/projeto movida de `DEFAULT` de coluna
+para um trigger que autoriza antes de consumir a sequência; `audit_logs`
+não aceita mais ator nulo; a organização nunca mais pode ficar sem
+proprietário nem ter o papel `owner` concedido/removido por quem não é
+`owner`; um usuário sem papel nenhum não vê mais o diretório de colegas.
+Índices de chave estrangeira ausentes corrigidos. Tudo validado com 28
+asserções contra o Postgres remoto real (JWT simulada, transação sempre
+revertida — não é login real). Ver
+[`docs/RLS.md`](./docs/RLS.md) seção 12 e [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md)
+seção 12 para o detalhe completo, incluindo um efeito colateral real
+registrado sem esconder (consumo permanente de parte das sequências de
+código durante os próprios testes desta sessão).
+
 ## Atualização — Dia 5, Sessão 1
 
 Primeiro projeto Supabase remoto real conectado (`qcm-creative-factory`) e
@@ -40,6 +60,12 @@ Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHIT
 e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
+
+**Dia 5, Sessão 2 concluída — endurecimento de autorização do Supabase remoto real.**
+
+Ver [`docs/RLS.md`](./docs/RLS.md) seção 12 para o detalhe completo.
+Nenhuma funcionalidade operacional nova — o escopo foi correção de
+segurança sobre a base conectada na Sessão 1.
 
 **Dia 5, Sessão 1 concluída — primeira conexão real com Supabase.**
 
@@ -108,18 +134,19 @@ Acesse `http://localhost:3000`.
 
 ## Comandos disponíveis
 
-| Comando                 | Descrição                                             |
-| ----------------------- | ----------------------------------------------------- |
-| `npm run dev`           | Sobe o servidor de desenvolvimento                    |
-| `npm run build`         | Gera o build de produção                              |
-| `npm run start`         | Roda o build de produção                              |
-| `npm run lint`          | Executa o ESLint                                      |
-| `npm run typecheck`     | Verifica os tipos com TypeScript                      |
-| `npm run test`          | Executa a suíte de testes (Vitest)                    |
-| `npm run test:watch`    | Executa os testes em modo observador                  |
-| `npm run format`        | Formata o código com Prettier                         |
-| `npm run format:check`  | Verifica formatação sem alterar arquivos              |
-| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`) |
+| Comando                 | Descrição                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                               |
+| `npm run build`         | Gera o build de produção                                                                                                                                                                         |
+| `npm run start`         | Roda o build de produção                                                                                                                                                                         |
+| `npm run lint`          | Executa o ESLint                                                                                                                                                                                 |
+| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                 |
+| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                               |
+| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                             |
+| `npm run format`        | Formata o código com Prettier                                                                                                                                                                    |
+| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                         |
+| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                            |
+| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6) |
 
 ## Shell interno (Dia 4, Sessão 1)
 

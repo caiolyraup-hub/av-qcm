@@ -581,3 +581,91 @@ retention`.
   `npm run format:check` — todos com sucesso. `npm run verify:remote`
   rodado contra o serviço real — três verificações, todas passando.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 5, Sessão 2
+
+- **Objetivo da sessão:** endurecer as fronteiras de autorização do
+  Supabase remoto real antes de implementar CRUD operacional — corrigir
+  cinco lacunas de segurança confirmadas, validar isolamento de RLS com
+  comportamento real de Postgres, revisar recursos herdados do projeto
+  reaproveitado, e deixar procedimentos de verificação repetíveis. Sessão
+  de correção de segurança, não de expansão de funcionalidade.
+- **Data de execução:** 2026-08-11.
+- **Ferramenta executora:** Claude Code (Sonnet 5).
+- **Baseline:** branch `d05-s01-supabase-remote`, commit
+  `e15748ea94a6382db78b6eb6aacd15562cfa3474`, worktree limpo, remote
+  `https://github.com/caiolyraup-hub/av-qcm.git` confirmado. Nova branch
+  `d05-s02-rls-hardening`.
+- **Achados confirmados contra o serviço real antes de qualquer correção:**
+  `npx supabase db advisors --linked --type all --level info` reproduziu
+  exatamente os 9 `authenticated_security_definer_function_executable`
+  (WARN) e os 6 `unindexed_foreign_keys` (INFO) já esperados pelas
+  instruções da sessão; inspeção direta de `pg_proc` confirmou
+  `next_manager_code()`/`next_project_code()` como `security invoker`,
+  executáveis por `authenticated`, usadas como `DEFAULT` de coluna —
+  provando o consumo de sequência por insert não autorizado antes de
+  qualquer correção.
+- **Arquivos criados:**
+  `supabase/migrations/20260811175104_move_privileged_functions_to_private_schema.sql`,
+  `20260811175107_harden_code_allocation_boundary.sql`,
+  `20260811175110_require_authenticated_actor_on_audit_logs.sql`,
+  `20260811175112_protect_owner_role_invariants.sql`,
+  `20260811175115_restrict_app_users_directory_to_role_holders.sql`,
+  `20260811175118_add_missing_foreign_key_indexes.sql`,
+  `scripts/rls-persona-check.sql`, `scripts/verify-rls-remote.mjs`,
+  `tests/rls-hardening.test.ts`.
+- **Arquivos atualizados:** `src/types/database.ts` (regenerado —
+  `manager_code`/`project_code` passam a `required` no tipo `Insert`,
+  refletindo a remoção do `DEFAULT`; nenhuma função pública restante nos
+  tipos gerados, sem impacto em código de aplicação, que não chamava
+  nenhuma via `.rpc()`), `package.json` (`verify:rls`), `README.md`,
+  `ARCHITECTURE.md`, `DATA_MODEL.md`, `DECISIONS.md`, `TASKS.md`,
+  `TESTING.md`, `RUNBOOK.md`, `docs/RLS.md`, `docs/SUPABASE_REMOTE.md`,
+  `docs/THREAT_MODEL.md`, `docs/OPEN_QUESTIONS.md` (nova questão
+  `Q-SEC-02`).
+- **Resultado:** seis migrations aplicadas com sucesso contra o Postgres
+  remoto real (`npx supabase db push --linked`, `migration list`
+  confirmando `local`/`remote` idênticos); advisors re-executados —
+  0 achados `authenticated_security_definer_function_executable`
+  (de 9), 0 `unindexed_foreign_keys` (de 6), `auth_leaked_password_protection`
+  continua `WARN` (bloqueado pelo plano gratuito, documentado, não
+  ativado); confirmado contra o serviço real, sem sessão, que as cinco
+  funções testadas devolvem `404 PGRST202` em `/rest/v1/rpc/<nome>`, não
+  apenas acesso negado; `npm run verify:remote` (comportamento
+  pré-existente) continua passando, sem regressão. Inventário de
+  recursos herdados do projeto reaproveitado: nenhum achado de risco
+  novo (extensões/schemas/papéis/storage/functions/cron/webhooks/realtime/
+  vault todos padrão ou já documentados). `auth.users` confirmado com
+  exatamente 1 linha (Caio, conta atual), 1 identidade, 1 sessão —
+  nenhuma conta antiga remanescente.
+  **Dois bugs reais foram encontrados e corrigidos durante o
+  desenvolvimento, ambos pegos pelo teste de persona contra o Postgres
+  remoto real antes de aplicar em definitivo:** (1) os triggers de
+  alocação de código e de proteção de proprietário eram `security
+definer`, o que faz `current_user` virar o dono da função (`postgres`)
+  dentro do corpo — a checagem de bypass para papéis `BYPASSRLS` ficava
+  sempre verdadeira, para qualquer chamador, desabilitando a autorização
+  que a migration existia para adicionar; corrigido trocando para
+  `security invoker`; (2) a política de `app_users` restrita a papel
+  reconhecido causava recursão real de RLS
+  (`infinite recursion detected in policy for relation app_users`) por
+  consultar `user_roles` diretamente em vez de por função auxiliar;
+  corrigido com `private.current_user_has_any_recognized_role()`.
+  **Efeito colateral real, registrado sem esconder:** sem Docker
+  disponível para testar contra um Postgres local, a prova de design foi
+  feita contra o Postgres remoto real, dentro de transações sempre
+  revertidas — mas sequências não são revertidas por `ROLLBACK`.
+  Fixtures de teste e tentativas que falharam durante o desenvolvimento
+  (antes das duas correções acima) consumiram permanentemente parte das
+  sequências de código: `manager_code_seq` de `1` para `17`,
+  `project_code_seq` de `0` para `23`. Nenhum valor foi atribuído a uma
+  linha real — não revertido via `setval()`, decisão de reverter ou não
+  fica com Caio.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (367/367 — 46 testes novos em
+  `tests/rls-hardening.test.ts`, re-executado do zero, não reaproveitado
+  de sessão anterior), `npm run build`, `npm run format:check` — todos
+  com sucesso. `npm run verify:remote` (comportamento pré-existente,
+  sem regressão) e `npm run verify:rls` (novo, 28/28 asserções de
+  persona) rodados contra o serviço real.
+- **Commit final:** ver hash registrado no relatório final da sessão.

@@ -332,6 +332,48 @@ is_current`) ou papel administrativo, nunca por auto-declaração; e
   deliberadamente fora da suíte, documentada em
   [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md).
 
+## Testes de endurecimento de autorização (Dia 5, Sessão 2)
+
+- `tests/rls-hardening.test.ts` (novo, 46 testes) — mesma estratégia de
+  `tests/rls.test.ts`: leitura de string sobre o SQL das seis migrations
+  novas desta sessão, sem conexão com banco. Cobre: as nove funções
+  movidas para o schema `private`, com referências internas corrigidas
+  de `public.` para `private.`; o trigger de alocação de código
+  checando autorização antes de chamar `next_manager_code`/
+  `next_project_code`, e sendo `security invoker` (não `security
+definer` — regressão específica do bug real encontrado nesta sessão,
+  ver `DECISIONS.md`); `audit_logs` sem a alternativa de ator nulo; os
+  dois triggers de proteção de proprietário e a ausência de e-mail/UUID
+  hardcoded; a política de `app_users` exigindo papel reconhecido, com o
+  helper `security definer` que evita a recursão real encontrada durante
+  o desenvolvimento; os cinco índices de chave estrangeira novos, sem
+  duplicação; nenhum segredo nas seis migrations novas.
+- **Verificação real, fora desta suíte de propósito:** `npm run
+verify:rls` (`scripts/verify-rls-remote.mjs` →
+  `scripts/rls-persona-check.sql`) roda 28 asserções de persona contra o
+  **Postgres remoto real**, com organizações/usuários/papéis/projetos
+  fixture e claims de JWT simuladas (`set local role authenticated` +
+  `request.jwt.claim.sub`), dentro de uma transação sempre revertida.
+  Isso é **Postgres remoto real testado com JWT simulada, não é login
+  real do Supabase Auth** (nenhuma conta de Auth criada). Efeito
+  colateral real e documentado: sequências não são revertidas por
+  `ROLLBACK`, então cada execução consome permanentemente alguns códigos
+  de gestor/projeto reais (nenhum atribuído a uma linha real) — não deve
+  ser rodado em loop nem sem necessidade. Nunca adicionado a `npm run
+test` pelo mesmo motivo de `verify:remote` (`AGENTS.md` seção 8) e por
+  esse custo real adicional.
+- Dois bugs reais só apareceram rodando essas 28 asserções contra o
+  banco remoto de verdade (não pegos por nenhum teste estático antes de
+  existirem): um trigger `security definer` que desabilitava sua própria
+  checagem de bypass porque `current_user` vira o dono da função dentro
+  de `security definer`, não quem chamou; e uma recursão de RLS real
+  entre as políticas de `app_users` e `user_roles`. Ambos corrigidos
+  antes de aplicar contra produção — ver `DECISIONS.md` para o relato
+  completo de cada um.
+- Total após esta sessão: 367 testes locais (46 novos), todos ainda sem
+  rede, banco ou navegador — a verificação com rede/banco real
+  (`verify:remote`, `verify:rls`) fica deliberadamente fora da suíte.
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

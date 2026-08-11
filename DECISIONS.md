@@ -1213,3 +1213,143 @@ tabela foi removida ou renomeada; todas as mudanças de SQL são aditivas.
   `tests/responsive-shell.test.ts`. Esse tipo de problema só aparece com
   navegação real em janela real — nenhum teste estático de string o
   pegaria sozinho.
+
+## Dia 5, Sessão 2 — Endurecimento de autorização
+
+### Reabertura do achado "security definer chamável por authenticated": movido para schema `private`
+
+- **Data:** 2026-08-11.
+- **Contexto:** o Dia 5, Sessão 1 aceitou esse achado do advisor sem
+  corrigir, por estar fora do escopo daquela sessão (ver decisão acima,
+  "Achado do advisor... aceito, não corrigido"). Esta sessão foi
+  explicitamente instruída a revisitar essa decisão.
+- **Decisão:** mover as nove funções `security definer` para um schema
+  `private`, nunca listado em `[api].schemas` — em vez de revogar
+  `EXECUTE` (quebraria RLS, que depende de chamá-las) ou trocar para
+  `security invoker` (quebraria a leitura privilegiada de
+  `app_users`/`user_roles` que evita recursão). `alter function ... set
+schema` preserva o OID da função, então nenhuma policy/trigger
+  existente precisou ser recriada — só as chamadas internas de uma
+  função para outra (texto SQL, não referência por OID) precisaram ser
+  corrigidas de `public.` para `private.`.
+- **Consequência:** confirmado contra o serviço real, sem sessão:
+  `/rest/v1/rpc/current_app_user_id` e as demais devolvem `404 PGRST202`
+  — não apenas negadas, **não encontradas**. `npx supabase gen types`
+  não lista mais nenhuma função pública (nenhum código da aplicação
+  chamava `.rpc()` para essas funções — confirmado por busca antes de
+  aceitar o impacto). Detalhe completo em `docs/RLS.md` seção 12.1.
+
+### Redesenho da alocação de código: de DEFAULT de coluna para trigger com checagem prévia
+
+- **Data:** 2026-08-11.
+- **Contexto:** achado confirmado nas instruções desta sessão —
+  `next_manager_code()`/`next_project_code()` eram `DEFAULT` de coluna,
+  avaliado antes da política `with check` de RLS. Um insert não
+  autorizado ainda assim chamava `nextval()` antes de ser rejeitado,
+  queimando permanentemente um código nunca reutilizável.
+- **Decisão:** trigger `before insert` que checa autorização (mesma
+  regra das políticas de RLS já existentes) e só então chama
+  `nextval()`. Um código informado explicitamente no insert é rejeitado
+  sempre (nunca aceito silenciosamente) — reforça Q-ID-01
+  (`docs/OPEN_QUESTIONS.md`): códigos são sempre gerados pelo sistema.
+- **Bug real corrigido antes de aplicar:** a primeira versão do trigger
+  era `security definer`; dentro dela, `current_user` vira o dono da
+  função (`postgres`), não quem chamou, então a checagem de bypass para
+  `postgres`/`service_role` (`rolbypassrls`) ficava sempre verdadeira —
+  para qualquer chamador. O teste de persona pegou isso de verdade:
+  contra o banco remoto, um usuário `operational` sem permissão
+  conseguiu inserir em `manager_profiles`. Corrigido trocando para
+  `security invoker` nos triggers — `current_user` volta a refletir o
+  chamador real.
+- **Consequência:** `manager_code`/`project_code` passam a ser
+  `required` (não mais opcionais) no tipo gerado
+  `src/types/database.ts` para `Insert` — reflete corretamente que não
+  existe mais um `DEFAULT` de banco; nenhum código de aplicação chama
+  esse insert hoje (não há CRUD de projeto/gestor implementado ainda),
+  então zero impacto real nesta sessão — registrado para quando o Dia 5
+  "Projetos e carteira" implementar essas telas: o valor não deve ser
+  enviado pelo cliente, o trigger o preenche.
+
+### Incidente: consumo real de sequências de código durante os próprios testes de segurança
+
+- **Data:** 2026-08-11.
+- **Contexto:** sem Docker disponível neste ambiente, a prova de design
+  exigida pelas instruções desta sessão ("primeiro provar contra um
+  banco local ou outro mecanismo isolado seguro") só pôde ser feita
+  contra o Postgres remoto real, dentro de transações sempre revertidas
+  com fixtures namespaced. Fixtures de gestor/projeto passam pelos
+  triggers reais de alocação de código (seção acima), que chamam
+  `nextval()` de verdade. `ROLLBACK` desfaz linhas e DDL, mas **não**
+  desfaz o avanço de uma sequência já existente — comportamento
+  documentado do Postgres, não um bug desta sessão.
+- **Decisão:** aceitar o custo (documentado, não escondido) em vez de
+  usar `setval()` para reverter — as instruções desta sessão proíbem
+  resetar uma sequência de produção para esconder um teste, e mesmo
+  sendo esse não o motivo aqui, a decisão de reverter ou não fica com
+  Caio, não com o agente.
+- **Consequência:** `manager_code_seq` foi de `1` para `17`;
+  `project_code_seq` foi de `0` para `23`, só durante esta sessão (soma
+  de fixtures de teste bem-sucedidas mais tentativas que falharam por
+  outro motivo antes da correção do bug acima). Nenhum valor foi
+  atribuído a um gestor/projeto real — o custo é só o intervalo pulado,
+  permanentemente. `npm run verify:rls` sempre terá esse mesmo custo
+  pequeno a cada execução — documentado em
+  `scripts/verify-rls-remote.mjs` e `docs/RLS.md` seção 12.6; não deve
+  ser rodado em loop nem sem necessidade.
+
+### Proteção de proprietário no banco: invariante mínima, não fluxo completo de transferência
+
+- **Data:** 2026-08-11.
+- **Contexto:** as instruções desta sessão pediam a invariante mínima
+  (organização nunca com zero owners; só um owner concede/remove owner)
+  sem inventar um fluxo de produto completo de transferência de
+  propriedade.
+- **Decisão:** dois triggers cobrindo as duas vias de perda de acesso de
+  proprietário (remoção do papel via `user_roles`; desativação/desvínculo
+  de `auth_user_id` via `app_users`) — nada além disso. A pergunta sobre
+  como um fluxo completo de transferência deveria funcionar (cerimônia
+  extra, confirmação, estado transitório com dois owners) fica registrada
+  como `Q-SEC-02` (`docs/OPEN_QUESTIONS.md`), não decidida.
+- **Consequência:** hoje, qualquer `owner` pode conceder o papel `owner`
+  a outra pessoa livremente (sem confirmação extra) — a única trava é
+  que a organização nunca fica sem nenhum. Isso é suficiente para a
+  invariante de segurança pedida, não para uma experiência de produto ao
+  redor da ação.
+
+### Auditoria automática só para mudança de papel `owner` — exceção estreita, não caminho genérico de evento de sistema
+
+- **Data:** 2026-08-11.
+- **Contexto:** a seção de auditoria das instruções desta sessão proíbe
+  explicitamente adicionar "um caminho genérico de evento de sistema
+  acessível por cliente" — mas a seção de proteção de proprietário exige
+  que mudanças de propriedade sejam auditáveis.
+- **Decisão:** um trigger `after insert or delete` em `user_roles`,
+  disparado só quando o papel envolvido é `owner`, grava o evento
+  diretamente (`security definer`, contornando a política comum de
+  insert de `audit_logs` deliberadamente) — nunca um endpoint que
+  qualquer ação possa alcançar.
+- **Consequência:** mudança de papel `owner` sempre gera um evento de
+  auditoria, mesmo quando feita por uma migration/seed direta (ator nulo
+  nesse caso específico, documentado como a única exceção à regra da
+  seção 12.3 de `docs/RLS.md`).
+
+### `app_users_select_same_org`: recursão de RLS real, corrigida com função auxiliar
+
+- **Data:** 2026-08-11.
+- **Contexto:** a primeira versão da política restrita a "quem tem algum
+  papel reconhecido" fazia um `exists (select ... from user_roles join
+roles ...)` direto dentro da própria política de `app_users`.
+- **Decisão:** contra o banco remoto real, isso produziu
+  `"infinite recursion detected in policy for relation app_users"` — a
+  política de `user_roles` (`user_roles_select_self_or_admin`) também
+  consulta `app_users`, e nenhuma das duas passagens tinha privilégio
+  elevado, criando um ciclo. Corrigido criando
+  `private.current_user_has_any_recognized_role()` (`security definer`,
+  mesmo padrão das demais funções auxiliares desta seção) em vez da
+  consulta direta.
+- **Consequência:** todo teste de persona que dependia de `app_users`
+  (usuário sem papel, administrador vendo diretório) passou a funcionar
+  depois da correção. Lição registrada: nunca consultar outra tabela com
+  RLS direto de dentro de uma política — sempre por uma função auxiliar
+  `security definer`, o mesmo padrão já usado por todas as políticas
+  desta migration desde o Dia 2.

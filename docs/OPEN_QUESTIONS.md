@@ -498,6 +498,37 @@ armazenamento → encaminhamento ao Cremona` (AV → Cremona, não
   decidido.
 - **Status:** Resolvida (Sessão 3).
 
+### Q-SEC-02 — Como deve funcionar um fluxo completo de transferência de propriedade (owner)?
+
+- **Por que importa:** o Dia 5, Sessão 2 adicionou invariantes de banco
+  que impedem a organização de ficar com zero proprietários e impedem um
+  administrador (não-owner) de conceder/remover o papel `owner`
+  (`docs/RLS.md` seção 12.4) — mas isso é só uma trava mínima de
+  segurança, não um fluxo de produto. Hoje, a única forma de um segundo
+  proprietário existir é outro `owner` conceder o papel diretamente via
+  `user_roles`; não há UI, confirmação, nem um passo explícito de "abrir
+  mão da propriedade" com segurança (ex.: exigir que já exista outro
+  owner antes de permitir a remoção do primeiro).
+- **Opções possíveis:** (a) regra mínima já implementada — qualquer owner
+  pode conceder/remover outro owner livremente, desde que sempre sobre
+  pelo menos um; (b) exigir um segundo fator/confirmação explícita para
+  ceder a propriedade principal; (c) um fluxo dedicado de "transferência",
+  com um estado transitório (dois owners) obrigatório antes de o
+  primeiro poder sair.
+- **Recomendação preliminar:** (a) para o MVP — é o que já está
+  implementado como invariante mínima; (c) se o produto precisar de mais
+  cerimônia em torno dessa ação no futuro.
+- **Decisão necessária até:** antes de qualquer tela de gestão de papéis
+  em produção permitir remover o papel `owner` de alguém.
+- **Quem deve decidir:** Proprietário (Caio).
+- **Impacto se não for decidida:** a regra mínima (a) permanece o único
+  comportamento — seguro contra zero-owner, mas sem nenhuma cerimônia de
+  produto em torno de uma ação tão sensível.
+- **Classificação:** Não bloqueadora (a invariante de segurança mínima já
+  está implementada; isso é sobre a experiência de produto ao redor
+  dela).
+- **Status:** Aberta.
+
 ---
 
 ## Resumo de classificação (questões ainda abertas)
@@ -520,5 +551,6 @@ armazenamento → encaminhamento ao Cremona` (AV → Cremona, não
 | Q-AI-03  | Bloqueia um dia futuro                   | Dia 19                          |
 | Q-CNT-01 | Bloqueia um dia futuro                   | Dia 18                          |
 | Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                          |
+| Q-SEC-02 | Não bloqueadora                          | Antes de UI de gestão de papéis |
 
 **Nenhuma questão está classificada como "Bloqueia o Dia 2".**

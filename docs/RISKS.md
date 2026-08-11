@@ -30,7 +30,10 @@
   (`organization_id`, histórico de atribuição com um único gestor atual
   por projeto garantido por índice único) e revisão de segurança
   concluídos na Sessão 2 do Dia 2; RLS em si segue pendente da Sessão 3.
-  Ver `docs/THREAT_MODEL.md` T-01/T-02.
+  Ver `docs/THREAT_MODEL.md` T-01/T-02. **Atualizado no Dia 5, Sessão 2:**
+  isolamento gestor A × gestor B e entre organizações testado contra o
+  Postgres remoto real com claims de JWT simuladas (não login real) —
+  ver `docs/RLS.md` seção 12.6.
 
 ### R-02 — Exposição das conversas internas para usuários não autorizados
 
@@ -75,6 +78,10 @@
   evento). O que falta é a aplicação **obrigar** a gravação do evento
   antes do efeito de cada ação de Rosa — não é algo que o banco garanta
   sozinho para uma ação arbitrária. Ver `docs/THREAT_MODEL.md` T-04.
+  **Atualizado no Dia 5, Sessão 2:** a alternativa de ator nulo, que
+  qualquer usuário comum conseguia usar para simular um evento "de
+  sistema", foi removida da política de insert — ver `docs/RLS.md`
+  seção 12.3.
 
 ### R-04 — Confusão entre dados pessoais externos e conversas corporativas da AV
 

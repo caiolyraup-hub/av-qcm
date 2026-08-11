@@ -219,6 +219,52 @@ TABLE`/`ALTER TABLE`/`CREATE INDEX` novos) em vez de editar uma
   corresponde a ninguém, então esse comportamento é esperado, não um
   bug.
 
+## Funções privilegiadas vivem no schema `private` (Dia 5, Sessão 2)
+
+- As nove funções auxiliares de RLS (`current_app_user_id` e as demais
+  `current_*`, `prevent_salesperson_project_field_changes`) e as duas de
+  alocação de código (`next_manager_code`/`next_project_code`) foram
+  movidas de `public` para `private`
+  (`supabase/migrations/20260811175104_move_privileged_functions_to_private_schema.sql`/
+  `20260811175107_harden_code_allocation_boundary.sql`). Qualquer consulta
+  manual (`npx supabase db query --linked`) que precise chamar uma delas
+  diretamente por nome precisa do prefixo `private.` — `select
+current_organization_id();` sem qualificar não resolve mais (o
+  `search_path` padrão não inclui `private`, de propósito).
+- Uma migration nova que precise adicionar outra função auxiliar de
+  autorização (não exposta a cliente) deve criá-la já em `private`, não
+  em `public` — nunca depender de revogar `EXECUTE` depois.
+- `private` nunca deve ser adicionado a `[api].schemas` em
+  `supabase/config.toml` — isso reabriria a exposição via Data API que
+  esta sessão fechou. Se um `config push` futuro alterar esse array,
+  pare e revise antes de aplicar (mesmo cuidado já registrado na seção
+  "Cuidados ao alterar papéis e permissões").
+
+## Como rodar a verificação de RLS contra o Postgres remoto real (Dia 5, Sessão 2)
+
+- `npm run verify:rls` (`scripts/verify-rls-remote.mjs` →
+  `scripts/rls-persona-check.sql`) roda 28 asserções de isolamento
+  (gestor × gestor, vendedor, sem-papel, administrador × owner,
+  cross-organização, ator de auditoria, alocação de código) contra o
+  **Postgres remoto real do projeto vinculado**, simulando cada persona
+  com `set local role authenticated` + `request.jwt.claim.sub`, dentro
+  de uma transação sempre revertida (`begin; ... rollback;`). Requer o
+  Supabase CLI logado e vinculado — mesmo pré-requisito de `db push`.
+- **Isso não é um login real do Supabase Auth** — nenhuma conta é
+  criada; é Postgres real testado com JWT simulada. Não confunda os
+  dois no relato de uma sessão.
+- **Custo real a cada execução:** os fixtures de gestor/projeto passam
+  pelos triggers reais de alocação de código, que chamam `nextval()` de
+  verdade — isso não é revertido por `ROLLBACK` (sequência do Postgres
+  não é transacional). Cada execução consome permanentemente alguns
+  valores de `manager_code_seq`/`project_code_seq` (nenhum atribuído a
+  uma linha real, só o intervalo pulado). Não rode em loop, não rode
+  sem necessidade — ver `docs/RLS.md` seção 12.6 para o histórico
+  exato de quanto já foi consumido.
+- Nunca rode `setval()` manualmente para "corrigir" isso sem decisão
+  explícita de Caio — mesmo princípio de nunca resetar uma sequência de
+  produção para esconder um teste (`AGENTS.md`).
+
 ## Como criar o usuário real de Caio no Supabase (Dia 3+)
 
 > **Executado no Dia 5, Sessão 1** contra o projeto real

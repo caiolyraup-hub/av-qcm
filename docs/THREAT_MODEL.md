@@ -56,6 +56,13 @@
   segunda organização real com usuário autenticado próprio não existe
   neste projeto (single-tenant hoje) — o teste cross-org de fato
   continua pendente de fixtures futuras.
+- **Status (Dia 5, Sessão 2):** isolamento cross-org testado contra o
+  Postgres remoto real com fixtures de duas organizações e claims de JWT
+  simuladas (`docs/RLS.md` seção 12.6) — um owner da organização fixture
+  2 não lê nem projetos nem usuários da organização fixture 1. Isso **não
+  é** um segundo login real do Supabase Auth (nenhuma conta de Auth
+  criada) — continua pendente uma segunda conta real de teste para
+  validar ponta a ponta pelo navegador.
 - **Risco relacionado:** `docs/RISKS.md` R-01, R-35.
 
 ### T-02 — Gestor vendo projeto que não é dele
@@ -152,6 +159,15 @@
   administrativa — continua sendo responsabilidade da camada de
   aplicação (Dia 3+), não algo que RLS resolva sozinha (`docs/RLS.md`
   seção 4).
+- **Status (Dia 5, Sessão 2):** mais mitigado — a alternativa de
+  `actor_user_id is null`, que qualquer usuário comum conseguia usar
+  para simular um evento "de sistema", foi removida da política de
+  `INSERT` (`docs/RLS.md` seção 12.3): todo evento inserido por esse
+  caminho agora exige ator real. A única exceção com ator
+  potencialmente nulo é um caminho interno estreito e novo (mudança de
+  papel `owner`, seção 12.4), não um endpoint genérico. A obrigatoriedade
+  de toda ação administrativa sensível gravar um evento continua
+  pendente da camada de aplicação — inalterado.
 - **Risco relacionado:** `docs/RISKS.md` R-03.
 
 ### T-05 — Apagamento indevido de histórico

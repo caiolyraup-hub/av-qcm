@@ -245,6 +245,77 @@ funcionando por Caio, contra o serviço real. Isolamento entre
 organizações/gestores (itens 3-4 do checklist) não foi validado nesta
 sessão — só a conta de Caio existe (ver seção 10).
 
+## 12. Endurecimento de autorização (Dia 5, Sessão 2)
+
+Detalhe completo do que mudou em [`docs/RLS.md`](./RLS.md) seção 12 — esta
+seção registra só o estado do ambiente remoto antes/depois.
+
+### 12.1 Advisors — antes e depois
+
+`npx supabase db advisors --linked --type all --level info`, antes desta
+sessão (herdado da seção 5):
+
+- 9 × `authenticated_security_definer_function_executable` (WARN) —
+  aceito, não corrigido.
+- `auth_leaked_password_protection` (WARN).
+- 6 × `unindexed_foreign_keys` (INFO):
+  `audit_logs.related_user_id`, `onboarding_records.confirmed_by`,
+  `project_assignments.assigned_by`, `projects.company_id`,
+  `projects (decision_maker_id, company_id)`, `projects.decision_maker_id`.
+- Vários `unused_index` (INFO) — sem tráfego real ainda.
+
+Depois desta sessão, mesmo comando:
+
+- 9 × `authenticated_security_definer_function_executable` — **corrigido**
+  (funções movidas para `private`, fora do schema exposto ao Data API).
+- `auth_leaked_password_protection` — **continua WARN**, ver seção 12.2.
+- 6 × `unindexed_foreign_keys` — **corrigido** (5 índices novos, um
+  composto cobrindo 2 dos 6 achados por prefixo à esquerda).
+- `unused_index` — inalterado, mesma causa (tabelas ainda vazias); os 5
+  índices novos também aparecem como "não usados" agora, esperado.
+
+Nenhum achado `ERROR` antes nem depois.
+
+### 12.2 Proteção de senha vazada — bloqueada por plano
+
+`auth_leaked_password_protection` continua `WARN`. Confirmado via
+documentação oficial nesta sessão: exclusivo do plano Pro ou superior do
+Supabase — não incluído no plano gratuito. Este projeto está no plano
+gratuito (evidência já registrada na seção 7: a tentativa de habilitar
+Storage Vector Buckets falhou com HTTP 402 no Dia 5, Sessão 1). Não
+habilitado — depende de decisão de Caio sobre mudança de plano/custo,
+fora do escopo que este agente pode decidir sozinho.
+
+### 12.3 Inventário de recursos herdados (sem achado de risco)
+
+Inspecionado nesta sessão, tudo limpo — nenhum recurso obsoleto do
+produto antigo encontrado além do já registrado na seção 5 (`qcm_app`):
+
+- **Extensões:** `pg_stat_statements`, `pgcrypto`, `plpgsql`,
+  `supabase_vault`, `uuid-ossp` — todas padrão de um projeto Supabase
+  novo, nenhuma extra.
+- **Schemas não-sistema:** `auth`, `extensions`, `graphql`,
+  `graphql_public`, `public`, `realtime`, `storage`, `supabase_migrations`,
+  `vault`, mais o novo `private` desta sessão — nenhum schema estranho.
+- **Papéis customizados:** só `qcm_app` (já registrado no Dia 5, Sessão 1
+  — sem privilégio algum desde a correção daquela sessão, não removido
+  ainda; decisão de excluí-lo de vez continua com Caio).
+- **Storage:** 0 buckets, 0 objetos.
+- **Edge Functions:** nenhuma implantada.
+- **Realtime:** 1 publicação (`supabase_realtime`, padrão), 0 tabelas
+  associadas.
+- **`pg_cron`:** extensão não instalada, nenhum job.
+- **Webhooks de banco (`supabase_functions`):** nenhum.
+- **Vault:** 0 segredos armazenados.
+- **`auth.users`:** 1 linha (Caio, criada 2026-08-10). **`auth.identities`:**
+  1 linha (provider `email`). **`auth.sessions`:** 1 linha ativa. Nenhuma
+  conta antiga/duplicada — a senha comprometida mencionada nas instruções
+  desta sessão não corresponde a nenhuma conta remanescente: a única
+  conta existente é a atual de Caio, criada depois da recriação já
+  registrada.
+
+Nenhuma exclusão, rotação ou mudança de plano foi feita — só inventário.
+
 ## 11. Problemas reais encontrados só com o serviço real (não em teste estático)
 
 Nenhum destes quatro problemas apareceu em `npm run test` (317 testes

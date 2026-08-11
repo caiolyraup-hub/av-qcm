@@ -177,6 +177,19 @@ sincronizados para dentro dele, não o contrário.
   camadas independentes: uma falta de `GRANT` barra a consulta antes de
   RLS ser sequer consultada. Detalhe completo em
   [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md).
+- **Dia 5, Sessão 2 (endurecimento de autorização):** as nove funções
+  `security definer` mencionadas acima, mais as de alocação de código,
+  saíram de `public` para um schema `private` nunca exposto ao Data API
+  (`[api].schemas` continua só `public`/`graphql_public`) — fecha o
+  achado do advisor de exposição via RPC sem trocar `security definer`
+  por `security invoker` nem revogar o `EXECUTE` de que a própria RLS
+  depende. Alocação de código de gestor/projeto deixou de ser `DEFAULT`
+  de coluna (avaliado antes do `with check` de RLS) e passou a ser um
+  trigger que autoriza antes de consumir a sequência. `audit_logs` não
+  aceita mais ator nulo em insert comum; dois triggers novos impedem
+  organização sem proprietário; diretório de `app_users` restrito a quem
+  tem papel reconhecido. Detalhe completo em [`docs/RLS.md`](./docs/RLS.md)
+  seção 12.
 
 ## Supabase Auth SSR (Dia 3, Sessão 1)
 

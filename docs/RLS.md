@@ -303,3 +303,185 @@ produto antigo) já carregava antes desta sessão, e fecham a execução
 direta das funções auxiliares desta seção por `anon` via RPC. Detalhe
 completo, incluindo verificação real contra o serviço (não apenas leitura
 de SQL), em [`docs/SUPABASE_REMOTE.md`](./SUPABASE_REMOTE.md).
+
+## 12. Endurecimento de autorização (Dia 5, Sessão 2)
+
+O Dia 5, Sessão 1 aceitou, sem corrigir, o achado do advisor de que as
+funções auxiliares desta seção continuavam executáveis via RPC por
+`authenticated` (`docs/SUPABASE_REMOTE.md` seção 5, `DECISIONS.md`). Esta
+sessão reabriu essa decisão e corrigiu cinco lacunas reais confirmadas
+contra o Postgres remoto real — nenhuma delas dependia de autenticação
+real faltando, todas já eram exploráveis por qualquer usuário autenticado
+válido antes desta sessão.
+
+### 12.1 Funções auxiliares movidas para o schema `private`
+
+Todas as nove funções `security definer` desta seção (as oito
+`current_*` mais `prevent_salesperson_project_field_changes`) e as duas
+funções de alocação de código (seção 12.2) foram movidas de `public`
+para um novo schema `private`
+(`supabase/migrations/20260811175104_move_privileged_functions_to_private_schema.sql`),
+nunca listado em `[api].schemas` (`supabase/config.toml`). Isso fecha o
+achado do advisor sem trocar `security definer` por `security invoker`
+(que quebraria a leitura privilegiada de `app_users`/`user_roles` que
+evita recursão de RLS) e sem revogar `EXECUTE` de `authenticated` (que
+quebraria a própria RLS, que chama essas funções com o privilégio de
+quem consulta). `alter function ... set schema` preserva o OID da
+função — nenhuma política, trigger ou grant precisou ser recriado só por
+causa da mudança de schema; apenas as referências internas
+`public.<função>` de uma função para outra (ex.:
+`current_user_is_owner()` chamando `current_user_has_role`) precisaram
+ser reescritas para `private.<função>`, porque essas chamadas são texto
+SQL resolvido a cada execução, não uma referência por OID como as
+políticas. Verificado contra o serviço real, sem sessão: as cinco
+funções testadas (`current_app_user_id`, `current_organization_id`,
+`current_user_is_owner`, `next_manager_code`, `next_project_code`)
+devolvem `404 PGRST202` em `/rest/v1/rpc/<nome>` — o PostgREST não as
+encontra mais no cache de schema, não apenas "nega acesso".
+
+### 12.2 Alocação de código de gestor/projeto fora do DEFAULT da coluna
+
+`next_manager_code()`/`next_project_code()` eram `security invoker`,
+executáveis por `authenticated`, usadas como `DEFAULT` de coluna. Um
+`DEFAULT` é resolvido enquanto a linha é construída, **antes** da
+política `with check` de RLS ser avaliada — um usuário sem permissão de
+`INSERT` em `manager_profiles`/`projects` ainda assim disparava
+`nextval()` ao tentar (e falhar) o insert, queimando permanentemente um
+código do intervalo 001-999/00001-99999 (nunca reutilizável,
+`docs/DOMAIN.md` 5.1). `supabase/migrations/20260811175107_harden_code_allocation_boundary.sql`
+substitui o `DEFAULT` por um trigger `before insert` que primeiro checa
+autorização (mesma regra das políticas de insert existentes) e só então
+chama `nextval()` — uma tentativa não autorizada nunca alcança a
+sequência. Um `manager_code`/`project_code` informado explicitamente no
+insert também é rejeitado — códigos são sempre gerados pelo sistema
+(Q-ID-01 em `docs/OPEN_QUESTIONS.md`), sem exceção nem para
+Proprietário/Administrador.
+
+**Correção real feita durante o desenvolvimento desta sessão:** a
+primeira versão do trigger era `security definer`, para poder chamar as
+funções (agora privadas) de alocação. Isso quebrou a checagem de bypass
+para papéis com `BYPASSRLS` (`postgres`/`service_role`, necessária para
+`seed.sql` continuar funcionando): dentro de uma função `security
+definer`, `current_user` passa a ser o **dono** da função (`postgres`),
+não quem chamou — a checagem `current_user`-baseada ficava sempre
+verdadeira, para qualquer chamador, desabilitando a autorização que esta
+migration existe para adicionar. O teste de persona (seção 12.6) pegou
+isso de verdade contra o banco remoto antes de aplicar: um usuário
+`operational` sem permissão conseguiu inserir em `manager_profiles`
+mesmo assim. Corrigido trocando os triggers para `security invoker` (o
+padrão) — `current_user` volta a refletir o chamador real, e tudo que o
+corpo do trigger precisa chamar já é `security definer` por conta
+própria ou não precisa de elevação nenhuma.
+
+### 12.3 `audit_logs` não aceita mais ator nulo
+
+A política de insert aceitava `actor_user_id is null or actor_user_id =
+current_app_user_id()` — a alternativa nula era pensada para um futuro
+caminho de sistema que nunca foi construído (seção 4), então, na
+prática, qualquer usuário comum podia gravar um evento com ator nulo e
+fazê-lo parecer originado pelo sistema/Rosa.
+`supabase/migrations/20260811175110_require_authenticated_actor_on_audit_logs.sql`
+remove a alternativa nula por completo — todo insert alcançável por essa
+política agora exige `actor_user_id = current_app_user_id()`, sempre.
+
+### 12.4 Invariantes de proprietário aplicadas no banco
+
+`supabase/migrations/20260811175112_protect_owner_role_invariants.sql`
+adiciona dois triggers, além da proteção já existente na aplicação
+(`docs/PERMISSIONS.md` seção 5):
+
+- `trg_user_roles_protect_owner`: só quem já é `owner` pode conceder ou
+  remover o papel `owner` de outra pessoa; remover o último `owner`
+  ativo de uma organização é rejeitado, não importa quem tente.
+- `trg_app_users_protect_sole_owner`: desativar (`is_active = false`) ou
+  desvincular/trocar `auth_user_id` do único `owner` ativo restante de
+  uma organização é rejeitado.
+
+Nenhum dos dois compara e-mail, UUID ou usa uma exceção hardcoded — o
+papel `owner` é sempre resolvido a partir do catálogo `roles`/`user_roles`
+real. Múltiplos proprietários já são representáveis pelo schema existente
+(`user_roles` é N-para-N); esta sessão não inventa um fluxo de produto de
+transferência de propriedade — só garante que a organização nunca fica
+com zero proprietários. A pergunta de produto sobre como uma transferência
+completa deveria funcionar fica registrada como `Q-SEC-02` em
+`docs/OPEN_QUESTIONS.md`, não decidida aqui.
+
+Um terceiro trigger, `trg_user_roles_log_owner_change` (`after
+insert or delete`), grava um evento em `audit_logs` sempre que o papel
+`owner` é concedido ou removido — a única exceção deliberada e estreita
+à regra da seção 12.3 de nunca aceitar ator nulo: este caminho não passa
+pela política de insert comum (roda como `security definer`,
+contornando RLS deliberadamente), e o ator pode ser nulo quando a
+mudança vem de uma migration/seed, não de uma sessão real.
+
+### 12.5 Diretório de `app_users` restrito a quem tem papel
+
+`app_users_select_same_org` liberava qualquer usuário autenticado da
+mesma organização para ler todas as linhas de `app_users` — inclusive um
+usuário vinculado sem papel nenhum em `user_roles`. `docs/PERMISSIONS.md`
+já documentava `users.view` como exclusivo de Proprietário/Administrador,
+mas nada no banco impedia nem o piso mínimo ("tem algum papel
+reconhecido"). `supabase/migrations/20260811175115_restrict_app_users_directory_to_role_holders.sql`
+corrige isso: autoleitura continua sempre permitida (necessária para
+`getCurrentUser()` resolver a própria sessão mesmo sem papel nenhum); ver
+o resto do diretório exige que o usuário que consulta tenha pelo menos
+um dos cinco papéis reconhecidos — um papel desconhecido/corrompido não
+conta, mantendo o padrão de negação por padrão. Deliberadamente não
+restringido além disso (a vendedor/gestor/operacional continuarem vendo
+o diretório completo, mais amplo que `users.view` da aplicação) — essa
+assimetria já é arquitetura aceita desta seção (RLS pode ser igual ou
+mais permissiva que a matriz de permissões, nunca o contrário).
+
+**Bug real pego durante o desenvolvimento:** a primeira versão desta
+política fazia um `exists (select ... from user_roles join roles ...)`
+direto, em vez de chamar uma função auxiliar — isso causou
+`"infinite recursion detected in policy for relation app_users"` de
+verdade contra o banco remoto: a política de `app_users` consultava
+`user_roles`, cuja própria política de select consulta `app_users` de
+volta, sem que nenhuma das duas passagens fosse feita com privilégio
+elevado. Corrigido criando `private.current_user_has_any_recognized_role()`
+(`security definer`, mesmo padrão das demais funções desta seção), que
+evita reabrir RLS ao ler `user_roles`/`roles` internamente.
+
+### 12.6 Como o comportamento real foi validado
+
+Sem Docker disponível neste ambiente para um Postgres local, a prova de
+design (`AGENTS.md`/instruções desta sessão exigem provar antes de
+aplicar) foi feita contra o **Postgres remoto real do projeto vinculado**,
+dentro de transações sempre revertidas: `begin;` → aplica as seis
+migrations novas → cria organizações/usuários/papéis/projetos fixture
+claramente namespaced (`f0000000-...`) → simula cada persona com `set
+local role authenticated` + `set_config('request.jwt.claim.sub', ...)`
+→ roda as asserções → `rollback;`. Isso é **Postgres remoto real testado
+com claims de JWT simuladas — não é login real do Supabase Auth**
+(nenhuma conta de Auth foi criada para este teste). O roteiro
+reprodutível vive em `scripts/rls-persona-check.sql` (executado via
+`npm run verify:rls` — `scripts/verify-rls-remote.mjs`).
+
+28 asserções, cobrindo: isolamento gestor A × gestor B; vendedor vendo
+só projetos em `draft` e sendo barrado de alterar `stage`; usuário sem
+papel restrito à própria linha; administrador (não-owner) sendo barrado
+de conceder/remover `owner` e de desativar o único `owner`; isolamento
+entre organizações; `audit_logs` rejeitando ator nulo e ator forjado;
+sessão sem `sub` válido não vendo nada; um usuário não autorizado não
+avançando `manager_code_seq`/`project_code_seq`; código explícito
+rejeitado; histórico append-only continuando protegido. Todas as 28
+passaram na versão final; a primeira versão tinha 5 falhas reais (seções
+12.2 e 12.5 acima), corrigidas antes de aplicar contra produção.
+
+**Efeito colateral real e documentado, não escondido:** sequências do
+Postgres não são revertidas por `ROLLBACK` mesmo quando a linha que as
+usou é. Cada execução completa do teste de persona (fixtures de gestor A/
+gestor B/projetos) consome alguns códigos reais permanentemente, mesmo
+dentro de uma transação revertida — e as tentativas que falharam por
+outro motivo antes de chegar ao `rollback;` durante o desenvolvimento
+desta sessão (erros de permissão, recursão, o bug da seção 12.2) também
+consumiram. `manager_code_seq` foi de `1` para `17`; `project_code_seq`
+foi de `0` para `23`, só nesta sessão. Nenhum desses valores foi
+atribuído a um gestor/projeto real (todas as linhas fixture foram
+revertidas) — o custo é só o intervalo pulado, permanentemente, nunca
+reutilizado. Não foi revertido via `setval()`: `AGENTS.md`/as instruções
+desta sessão proíbem resetar uma sequência de produção, e a decisão de
+aceitar esse custo ou revisá-lo fica com Caio. `npm run verify:rls`
+sempre terá esse mesmo custo pequeno e conhecido a cada execução —
+rode-o com moderação, não em loop.

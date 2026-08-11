@@ -1,5 +1,57 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 5, Sessão 2
+
+Sessão de correção de segurança (não de funcionalidade nova), sobre o
+Supabase remoto real conectado na Sessão 1. Cinco lacunas confirmadas e
+corrigidas por migration: (1) as nove funções `security definer`
+movidas para um novo schema `private`, nunca exposto ao Data API —
+achado do advisor aceito-sem-corrigir na Sessão 1, agora fechado de
+verdade (confirmado por `404` real em `/rest/v1/rpc/...`, não só leitura
+de SQL); (2) alocação de `manager_code`/`project_code` movida de
+`DEFAULT` de coluna para um trigger que checa autorização **antes** de
+chamar `nextval()` — fecha o consumo de código por insert não
+autorizado; (3) `audit_logs` não aceita mais ator nulo em insert comum;
+(4) dois triggers novos impedem organização com zero proprietários e
+concessão/remoção do papel `owner` por quem não é `owner`; (5) usuário
+vinculado sem papel nenhum não vê mais o diretório de colegas, só a
+própria linha. Índices de chave estrangeira ausentes adicionados (5
+novos, cobrindo os 6 achados do advisor). Proteção de senha vazada
+continua bloqueada pelo plano gratuito do projeto — documentado, não
+ativado, decisão de Caio. Nenhum recurso herdado de risco encontrado no
+inventário do projeto reaproveitado.
+
+Todo o comportamento novo foi validado com 28 asserções de persona
+contra o **Postgres remoto real**, com claims de JWT simuladas dentro de
+transações sempre revertidas (não é login real do Supabase Auth) — ver
+`scripts/rls-persona-check.sql`/`npm run verify:rls`. Duas correções
+reais de bug foram feitas depois desse teste pegar um problema de
+verdade: um trigger `security definer` que, por engano, desabilitava sua
+própria checagem de bypass (`current_user` vira o dono da função dentro
+de `security definer`); e uma recursão de RLS real entre `app_users` e
+`user_roles`. Detalhe completo em [`docs/RLS.md`](./docs/RLS.md) seção
+12 e `DECISIONS.md`.
+
+**Efeito colateral real, registrado sem esconder:** como sequências do
+Postgres não são revertidas por `ROLLBACK`, os próprios testes desta
+sessão (rodados repetidas vezes durante o desenvolvimento, contra o
+banco remoto, sem Docker disponível para um Postgres local) consumiram
+permanentemente parte das sequências de código —
+`manager_code_seq` de `1` para `17`, `project_code_seq` de `0` para
+`23`. Nenhum valor foi atribuído a um gestor/projeto real; o custo é só
+o intervalo pulado. Não revertido via `setval()` — decisão de reverter
+ou não fica com Caio.
+
+367 testes locais passando (321 antes desta sessão + 46 novos em
+`tests/rls-hardening.test.ts`), suíte obrigatória completa
+(`format`/`lint`/`typecheck`/`test`/`build`/`format:check`) verde. Não
+implementado nesta sessão (fora de escopo, por instrução explícita): IA,
+chat da AV, CRUD de projeto/tarefa, Trello, transcrição de reunião,
+Google Drive/Forms/Calendar/Meet, Cremona, Meta Ads, portal de cliente,
+deploy, merge em `main`. Ver o relatório final da sessão para o detalhe
+completo, incluindo o que foi testado localmente vs. contra o serviço
+real vs. não validado.
+
 ## Atualização Dia 5, Sessão 1
 
 Conectado o primeiro projeto Supabase remoto real (`qcm-creative-factory`)
@@ -372,7 +424,7 @@ esta sessão):**
 
 ## Em andamento
 
-- Nenhum item em andamento. Verificações obrigatórias desta sessão
+- Nenhum item em andamento. Verificações obrigatórias do Dia 5, Sessão 2
   (`format`, `lint`, `typecheck`, `test`, `build`, `format:check`)
   passaram — ver `PROMPT_LOG.md`.
 
@@ -382,7 +434,12 @@ esta sessão):**
 | --: | --------------------------------------- | ------------------- |
 |   5 | Projetos e carteira (+ webhook Cremona) | Dia 2, Dia 3, Dia 4 |
 
-Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
+O Dia 5, Sessão 2 foi uma sessão de correção de segurança interposta
+sobre o Supabase remoto conectado na Sessão 1 — não faz parte da
+numeração dos 21 dias, não implementou CRUD de projeto/carteira, e não
+adianta nem atrasa o Dia 5 acima, que continua sendo a próxima etapa de
+funcionalidade. Cronograma completo dos 21 dias em
+[`docs/MODULES.md`](./docs/MODULES.md).
 
 ## Bloqueios
 
@@ -390,14 +447,31 @@ Cronograma completo dos 21 dias em [`docs/MODULES.md`](./docs/MODULES.md).
   primeira validação real de RLS/permissões, que dependiam de um projeto
   Supabase remoto, foram destravados no Dia 5, Sessão 1
   (`docs/SUPABASE_REMOTE.md`) — permanece pendente apenas a validação de
-  isolamento cruzado entre organizações/gestores, que exige mais
-  usuários de teste reais (ver "Dívidas técnicas"). Questões abertas
-  remanescentes (ver `docs/OPEN_QUESTIONS.md`) são classificadas como
-  "bloqueia um dia futuro", "não bloqueadora", "decisão configurável pela
-  Rosa" ou "validação de piloto" — nenhuma bloqueia a sessão atual.
+  isolamento cruzado entre organizações/gestores com **contas reais**
+  (ver "Dívidas técnicas" — o Dia 5, Sessão 2 validou isso com fixtures e
+  JWT simulada, não login real). Questões abertas remanescentes (ver
+  `docs/OPEN_QUESTIONS.md`) são classificadas como "bloqueia um dia
+  futuro", "não bloqueadora", "decisão configurável pela Rosa" ou
+  "validação de piloto" — nenhuma bloqueia a sessão atual.
+- **Novo, Dia 5, Sessão 2:** proteção de senha vazada (`auth_leaked_password_protection`)
+  continua desabilitada — exclusiva do plano Pro do Supabase, este
+  projeto está no plano gratuito. Decisão de mudar de plano/custo fica
+  com Caio, não implementada silenciosamente.
 
 ## Dívidas técnicas
 
+- **Atualizado no Dia 5, Sessão 2:** cinco lacunas de segurança
+  confirmadas e corrigidas no banco remoto real (funções privilegiadas
+  expostas via RPC, consumo de código por insert não autorizado, ator
+  nulo em auditoria, ausência de invariante de proprietário, diretório de
+  usuários visível sem papel) — ver `docs/RLS.md` seção 12 e
+  `DECISIONS.md`. Isolamento entre organizações/gestores/papéis agora
+  também validado contra o **Postgres remoto real** com claims de JWT
+  simuladas (28 asserções, `scripts/rls-persona-check.sql`) — mais forte
+  que o teste estático por persona já existente
+  (`tests/access-scenarios.test.ts`), mas **ainda não é login real do
+  Supabase Auth**: continua pendente um segundo/terceiro usuário real
+  para validar isolamento cruzado pelo navegador de fato.
 - **Atualizado no Dia 5, Sessão 1:** um projeto Supabase remoto real
   existe e está conectado (`docs/SUPABASE_REMOTE.md`); a conta real de
   Caio foi criada e vinculada; login, `/app`, `/app/rosa`, `/app/admin` e
