@@ -160,10 +160,23 @@ describe("AV como centro da operação", () => {
     const appFiles = collectFiles(path.join(ROOT, "src/app/app"));
     const componentFiles = collectFiles(path.join(ROOT, "src/components/app"));
 
+    // Exceção deliberada e restrita: a partir do Dia 6, Sessão 2, o Trello
+    // tem uma tela real e dedicada em /app/configuracoes/trello — o único
+    // arquivo do shell autorizado a importar `src/server/trello/*`. Toda
+    // outra página/componente do shell continua proibida de importar
+    // qualquer integração externa (IA, Trello, Google, Meta, Cremona).
+    const trelloPagePath = path.join(
+      ROOT,
+      "src/app/app/configuracoes/trello/page.tsx",
+    );
+
     for (const file of [...appFiles, ...componentFiles]) {
       const source = readFileSync(file, "utf-8");
       expect(source).not.toMatch(/from ["'](openai|@anthropic|ai)["']/);
-      expect(source).not.toMatch(/from ["'].*(trello|google|meta|cremona)/i);
+      expect(source).not.toMatch(/from ["'].*(google|meta|cremona)/i);
+      if (file !== trelloPagePath) {
+        expect(source).not.toMatch(/from ["'].*trello/i);
+      }
       expect(source).not.toContain("signInWithPassword");
     }
   });

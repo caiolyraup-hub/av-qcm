@@ -1490,3 +1490,50 @@ occurrence_date)` é a garantia real; `public.generate_task_occurrence`
   faz `GET`) se `TRELLO_API_KEY`/`TRELLO_TOKEN` existirem em
   `.env.local`; sem elas, a sessão termina normalmente reportando a
   conexão real como não testada.
+
+### Trello: conta pessoal de Caio, token `never`, credenciais e autenticação via cabeçalho
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 2).
+- **Contexto:** a sessão exigia reavaliar com Caio, contra a documentação
+  oficial atual, a recomendação de `expiration=never` da Sessão 1 e a
+  pergunta "conta pessoal ou conta dedicada de automação" — nunca herdar
+  essas decisões automaticamente.
+- **Decisão:** Caio confirmou que testou com sucesso o fluxo real de
+  criação de projeto do Dia 5 (gate liberado). Escolheu usar sua **conta
+  pessoal** do Trello (não uma conta dedicada) e um token com
+  `expiration=never`, depois de ver as quatro opções oficiais atuais
+  (`1hour`/`1day`/`30days`/`never`) e o fato, confirmado nesta sessão, de
+  que o Trello não tem um tipo de identidade "só de API" — toda automação
+  usa uma conta de membro comum. `src/server/trello/adapter.ts` envia a
+  chave/token só via cabeçalho `Authorization: OAuth ...`, nunca em query
+  string, para que nenhuma URL logada possa conter a credencial.
+- **Consequência:** risco registrado em `docs/TRELLO_INTEGRATION.md`
+  seção 8.2 — o token tem o mesmo alcance da conta pessoal de Caio, e só
+  é invalidado por revogação manual (não há rotação automática). No fim
+  desta sessão, `TRELLO_API_KEY`/`TRELLO_TOKEN` ainda não haviam sido
+  configurados em `.env.local` — nenhuma chamada real ao Trello foi feita,
+  nenhum quadro/card real existe ainda.
+
+### Trello: gap de RLS cross-organização em `task_trello_links` (Sessão 1) corrigido na Sessão 2
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 2).
+- **Contexto:** ao estender `task_trello_links` para o provisionamento de
+  card, esta sessão notou que a policy `task_trello_links_update_scoped`
+  criada na Sessão 1 (`using (private.current_user_is_owner_or_admin())`)
+  nunca checava a organização da linha-alvo — só se quem chamava era
+  owner/admin em algum lugar. Como `task_trello_links` não tem coluna
+  `organization_id` própria (só alcançável via `task_id -> tasks.
+organization_id`), um owner/admin da organização B conseguiria fazer
+  `UPDATE` direto numa linha da organização A.
+- **Decisão:** nova migração
+  `20260812204549_fix_task_trello_links_update_cross_org_scope.sql`
+  recria a policy exigindo também
+  `tasks.organization_id = private.current_organization_id()` — mesmo
+  padrão já usado em `task_trello_outbox_update_scoped`, escrita mais
+  cedo nesta mesma sessão. A migração já aplicada da Sessão 1 não foi
+  editada.
+- **Consequência:** adicionado um teste de regressão explícito em
+  `scripts/rls-persona-check.sql` provando que a tentativa de `UPDATE`
+  cross-organização agora afeta zero linhas — verificado contra o projeto
+  Supabase remoto real (85/85 asserções passando, sequências de código
+  inalteradas, nenhuma fixture remanescente após o rollback).

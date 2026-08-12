@@ -677,7 +677,9 @@ export type Database = {
           idempotency_key: string;
           last_error_category: string | null;
           last_synced_at: string | null;
+          last_verified_at: string | null;
           retry_count: number;
+          sync_marker: string;
           sync_state: string;
           task_id: string;
           updated_at: string;
@@ -691,7 +693,9 @@ export type Database = {
           idempotency_key?: string;
           last_error_category?: string | null;
           last_synced_at?: string | null;
+          last_verified_at?: string | null;
           retry_count?: number;
+          sync_marker?: string;
           sync_state?: string;
           task_id: string;
           updated_at?: string;
@@ -705,7 +709,9 @@ export type Database = {
           idempotency_key?: string;
           last_error_category?: string | null;
           last_synced_at?: string | null;
+          last_verified_at?: string | null;
           retry_count?: number;
+          sync_marker?: string;
           sync_state?: string;
           task_id?: string;
           updated_at?: string;
@@ -730,6 +736,9 @@ export type Database = {
       task_trello_outbox: {
         Row: {
           attempt_count: number;
+          claim_expires_at: string | null;
+          claimed_at: string | null;
+          claimed_by: string | null;
           created_at: string;
           id: string;
           idempotency_key: string;
@@ -742,6 +751,9 @@ export type Database = {
         };
         Insert: {
           attempt_count?: number;
+          claim_expires_at?: string | null;
+          claimed_at?: string | null;
+          claimed_by?: string | null;
           created_at?: string;
           id?: string;
           idempotency_key?: string;
@@ -754,6 +766,9 @@ export type Database = {
         };
         Update: {
           attempt_count?: number;
+          claim_expires_at?: string | null;
+          claimed_at?: string | null;
+          claimed_by?: string | null;
           created_at?: string;
           id?: string;
           idempotency_key?: string;
@@ -765,6 +780,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "task_trello_outbox_claimed_by_fkey";
+            columns: ["claimed_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "task_trello_outbox_task_id_fkey";
             columns: ["task_id"];
@@ -882,11 +904,16 @@ export type Database = {
           created_by: string | null;
           external_board_id: string | null;
           external_board_url: string | null;
+          external_workspace_id: string | null;
           id: string;
           last_error_category: string | null;
           last_synced_at: string | null;
+          last_verified_at: string | null;
           organization_id: string;
           project_id: string | null;
+          provisioning_completed_at: string | null;
+          provisioning_marker: string;
+          provisioning_started_at: string | null;
           status_list_map: Json;
           sync_state: string;
           updated_at: string;
@@ -896,11 +923,16 @@ export type Database = {
           created_by?: string | null;
           external_board_id?: string | null;
           external_board_url?: string | null;
+          external_workspace_id?: string | null;
           id?: string;
           last_error_category?: string | null;
           last_synced_at?: string | null;
+          last_verified_at?: string | null;
           organization_id: string;
           project_id?: string | null;
+          provisioning_completed_at?: string | null;
+          provisioning_marker?: string;
+          provisioning_started_at?: string | null;
           status_list_map?: Json;
           sync_state?: string;
           updated_at?: string;
@@ -910,11 +942,16 @@ export type Database = {
           created_by?: string | null;
           external_board_id?: string | null;
           external_board_url?: string | null;
+          external_workspace_id?: string | null;
           id?: string;
           last_error_category?: string | null;
           last_synced_at?: string | null;
+          last_verified_at?: string | null;
           organization_id?: string;
           project_id?: string | null;
+          provisioning_completed_at?: string | null;
+          provisioning_marker?: string;
+          provisioning_started_at?: string | null;
           status_list_map?: Json;
           sync_state?: string;
           updated_at?: string;
@@ -985,6 +1022,30 @@ export type Database = {
     };
     Functions: {
       archive_task: { Args: { p_task_id: string }; Returns: undefined };
+      claim_trello_outbox_batch: {
+        Args: { p_lease_seconds?: number; p_limit?: number };
+        Returns: {
+          attempt_count: number;
+          claim_expires_at: string | null;
+          claimed_at: string | null;
+          claimed_by: string | null;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          last_attempted_at: string | null;
+          last_error_category: string | null;
+          operation: string;
+          status: string;
+          task_id: string;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "task_trello_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       create_client_project: {
         Args: {
           p_company_name: string;
@@ -1005,9 +1066,72 @@ export type Database = {
         };
         Returns: string;
       };
+      finalize_task_trello_link: {
+        Args: {
+          p_external_card_id: string;
+          p_external_card_url: string;
+          p_task_link_id: string;
+        };
+        Returns: undefined;
+      };
+      finalize_trello_board_link: {
+        Args: {
+          p_board_link_id: string;
+          p_external_board_id: string;
+          p_external_board_url: string;
+          p_status_list_map: Json;
+        };
+        Returns: undefined;
+      };
+      finalize_trello_outbox_item: {
+        Args: {
+          p_error_category?: string;
+          p_outbox_id: string;
+          p_result: string;
+        };
+        Returns: undefined;
+      };
       generate_task_occurrence: {
         Args: { p_occurrence_date: string; p_rule_id: string };
         Returns: string;
+      };
+      mark_task_trello_link_status: {
+        Args: {
+          p_error_category?: string;
+          p_sync_state: string;
+          p_task_link_id: string;
+        };
+        Returns: undefined;
+      };
+      mark_trello_board_link_status: {
+        Args: {
+          p_board_link_id: string;
+          p_error_category?: string;
+          p_sync_state: string;
+        };
+        Returns: undefined;
+      };
+      release_trello_outbox_claim: {
+        Args: { p_outbox_id: string };
+        Returns: undefined;
+      };
+      reserve_task_trello_link: {
+        Args: { p_board_link_id: string; p_task_id: string };
+        Returns: {
+          is_new: boolean;
+          sync_marker: string;
+          sync_state: string;
+          task_link_id: string;
+        }[];
+      };
+      reserve_trello_board: {
+        Args: { p_external_workspace_id?: string; p_project_id?: string };
+        Returns: {
+          board_link_id: string;
+          is_new: boolean;
+          provisioning_marker: string;
+          sync_state: string;
+        }[];
       };
       transfer_project_manager: {
         Args: {

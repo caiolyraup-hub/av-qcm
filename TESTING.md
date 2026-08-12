@@ -442,6 +442,50 @@ test` pelo mesmo motivo de `verify:remote` (`AGENTS.md` seção 8) e por
   seção 14.
 - Total após esta sessão: 518 testes locais (90 novos).
 
+### Dia 6, Sessão 2 — provisionamento real de quadro/card no Trello
+
+- `tests/trello-adapter.test.ts`: cobertura mockada de
+  `src/server/trello/adapter.ts` (`vi.stubGlobal("fetch", ...)`, nenhuma
+  chamada de rede real) — credenciais só no cabeçalho `Authorization`
+  (nunca na URL), classificação de erro por status/rede/timeout/resposta
+  inválida, `createBoard` sempre com `defaultLists=false`, `findBoardByMarker`/
+  `findCardByMarker` decidindo `none`/`found`/`ambiguous` pelo número de
+  correspondências (nunca escolhendo uma automaticamente), `archiveCard`
+  enviando só `closed=true`, cabeçalhos de rate limit.
+- `tests/trello-provisioning.test.ts`: `config.ts` nunca inventa
+  configuração ausente (`getDateOnlyDuePolicy` volta para `"none"` para
+  qualquer valor não reconhecido); `buildCardDescription` só inclui a
+  descrição da tarefa quando explicitamente aprovado; `computeCardDueIso`
+  para as três políticas de prazo sem horário, com um horário explícito
+  sempre vencendo a política; `mapTrelloRpcError`/`describeTrelloErrorCategory`
+  nunca repassam texto técnico; verificação estática de que toda Server
+  Action em `actions.ts` chama `requireTrelloManager()` (permissão
+  `trello.manage`) antes de qualquer RPC, e que `provisionTrelloBoardAction`
+  resolve o projeto por `project_code` (nunca aceita um UUID bruto vindo
+  do formulário); nenhuma service role/credencial hardcoded na camada;
+  `/app/configuracoes/trello` nunca imprime a credencial nem os nomes
+  exatos das variáveis de ambiente, é Server Component, e toda mutação
+  exige um checkbox de confirmação explícita.
+- `tests/tasks-app-layer.test.ts` e `tests/app-shell.test.ts` ajustados: a
+  checagem estática "nenhuma chamada a api.trello.com fora do script
+  opcional" passou a também permitir `src/server/trello/adapter.ts` (seu
+  propósito é exatamente esse); a checagem "shell não implementa
+  integração externa" ganhou uma exceção restrita e nomeada só para
+  `src/app/app/configuracoes/trello/page.tsx` — toda outra página/
+  componente do shell continua proibida de importar `trello`/`google`/
+  `meta`/`cremona`.
+- Comportamento real contra o Postgres remoto (não repetido localmente):
+  28 novas asserções em `npm run verify:rls` (total 85), incluindo
+  idempotência de `reserve_trello_board`/`reserve_task_trello_link`,
+  rejeição de `external_board_id` duplicado, e um teste de regressão para
+  o gap de RLS cross-organização corrigido nesta sessão — ver
+  `docs/RLS.md` seção 15.
+- **Não testado nesta sessão:** nenhuma chamada real à API do Trello —
+  `TRELLO_API_KEY`/`TRELLO_TOKEN` ainda não configurados por Caio no
+  momento em que o código foi commitado. `npm run verify:trello`
+  continua reportando corretamente "não configurado", sem falhar.
+- Total após esta sessão: 568 testes locais (50 novos).
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

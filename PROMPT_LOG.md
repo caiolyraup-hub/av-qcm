@@ -799,3 +799,76 @@ null` faziam o gerador de tipos do Supabase marcá-los como obrigatórios
   validação manual do Dia 5 e o que mais ficou pendente: ver relatório
   final da sessão.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 6, Sessão 2 (2026-08-12) — Provisionamento real do Trello (código pronto, credenciais ainda pendentes)
+
+- **Objetivo:** primeira projeção real Trello: validar credenciais reais
+  somente leitura, selecionar o workspace correto, criar um quadro padrão
+  real para um projeto/contexto aprovado por Caio, persistir o
+  mapeamento, projetar uma tarefa real da AV escolhida por Caio em um
+  card, atualizar/mover/arquivar esse card quando a AV mudar, tornar o
+  provisionamento recuperável/idempotente, e oferecer interface de
+  configuração/sincronização manual restrita a proprietário/
+  administrador — sem sincronização em segundo plano, sem worker, sem
+  webhook.
+- **Antes de implementar:** baseline verificado (branch
+  `d06-s01-tasks-trello-foundation`, commit `0da314474f...`, confirmado
+  local e remoto); documentação oficial do Trello re-checada nesta sessão
+  (não reaproveitada cegamente da Sessão 1) — confirmou autenticação via
+  cabeçalho `Authorization: OAuth ...` como alternativa suportada a
+  `?key=&token=`, os quatro valores aceitos de `expiration`
+  (`1hour`/`1day`/`30days`/`never`), e que o Trello não tem identidade
+  "só de API" — toda automação usa uma conta de membro comum.
+- **Gates obrigatórios apresentados a Caio antes de qualquer mutação real
+  (nenhum inferido de um pedido geral anterior):** (1) resultado do teste
+  pendente do Dia 5 — Caio confirmou que testou e funcionou; (2) status
+  das credenciais — Caio ainda não havia configurado
+  `TRELLO_API_KEY`/`TRELLO_TOKEN`; (3) tipo de conta — Caio escolheu usar
+  sua conta pessoal do Trello, não uma conta dedicada de automação; (4)
+  prazo de validade do token — Caio escolheu `never`, depois de ver as
+  quatro opções oficiais atuais (reavaliação explícita, não uma
+  preservação automática da sugestão `never` da Sessão 1). Decisões e
+  riscos registrados em `docs/TRELLO_INTEGRATION.md` seção 8.2 e
+  `DECISIONS.md`.
+- **Implementado:** migração
+  `20260812200907_extend_trello_provisioning_schema.sql` (marcadores de
+  provisionamento/sincronização não secretos, estado `ambiguous`, índice
+  único de `external_board_id`, claim/lease de outbox) + nove funções
+  `security invoker` de reserva/finalização/marcação/claim/release; duas
+  migrações de correção de bugs reais encontrados testando contra o
+  Postgres remoto (`20260812201516` — referência de coluna ambígua em
+  `RETURNS TABLE`; `20260812201740` — `GRANT UPDATE`/policy faltando em
+  `task_trello_outbox`); `src/server/trello/adapter.ts` (adaptador
+  server-only, `fetch` nativo, credenciais só no cabeçalho, nenhuma URL
+  completa em erro/log); `config.ts`/`errors.ts`/`status.ts`/
+  `queries.ts`/`provisioning.ts`/`actions.ts`; domínio `trello` novo na
+  matriz de permissões (`trello.view`/`trello.manage`, restrito a
+  proprietário/administrador); `/app/configuracoes/trello` (estado de
+  conexão ao vivo, quadros vinculados, formulário de provisionamento com
+  confirmação explícita, seleção de uma tarefa para projeção com
+  confirmação explícita, fila de sincronização pendente, sincronização
+  manual em lote de até 5 itens — nunca automática).
+- **Gap de segurança real encontrado e corrigido, não relacionado ao
+  provisionamento em si:** a policy `task_trello_links_update_scoped` da
+  Sessão 1 nunca checava a organização da linha-alvo, só se quem chamava
+  era owner/admin em algum lugar — um owner da organização B conseguiria
+  fazer `UPDATE` direto numa linha da organização A. Corrigido em
+  `20260812204549_fix_task_trello_links_update_cross_org_scope.sql`
+  (migração nova, a da Sessão 1 já aplicada não foi editada) — ver
+  `docs/RLS.md` seção 15.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (568/568 — 50 testes novos),
+  `npm run build` — todos com sucesso. `npm run verify:rls` rodado contra
+  o serviço real: 85/85 asserções (28 novas), incluindo um teste de
+  regressão explícito para o gap acima, idempotência de
+  `reserve_trello_board`/`reserve_task_trello_link`, e nenhuma sequência
+  de código avançada. `npm run verify:trello` executado sem credenciais
+  configuradas — reportou corretamente a ausência de configuração, sem
+  falhar.
+- **Não validado nesta sessão:** nenhuma chamada real à API do Trello —
+  Caio ainda não havia configurado `TRELLO_API_KEY`/`TRELLO_TOKEN` em
+  `.env.local` no momento em que o código foi commitado. Nenhum quadro,
+  lista ou card real existe. Instruções exatas de como configurar ficam
+  em `RUNBOOK.md`. Resultado da validação manual e o que mais ficou
+  pendente: ver relatório final da sessão.
+- **Commit final:** ver hash registrado no relatório final da sessão.

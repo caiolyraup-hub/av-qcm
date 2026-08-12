@@ -231,6 +231,26 @@ export const PERMISSIONS = [
       "Criar e pausar regras de recorrência de tarefas dentro do próprio escopo.",
   },
   // ---------------------------------------------------------------------
+  // Integração com Trello (Dia 6, Sessão 2) — restrita a
+  // proprietário/administrador, espelhando
+  // `private.require_trello_owner_or_admin()` no banco. RLS continua
+  // sendo a barreira real; esta permissão só libera a tela.
+  // ---------------------------------------------------------------------
+  {
+    key: "trello.view",
+    domain: "trello",
+    label: "Ver configuração do Trello",
+    description:
+      "Ver o estado de conexão, quadros vinculados e fila de sincronização em /app/configuracoes/trello.",
+  },
+  {
+    key: "trello.manage",
+    domain: "trello",
+    label: "Gerenciar integração com Trello",
+    description:
+      "Verificar credenciais, provisionar quadro, projetar tarefa em card e disparar sincronização manual — ações sensíveis, sempre com confirmação explícita.",
+  },
+  // ---------------------------------------------------------------------
   // Conversas corporativas da AV
   // ---------------------------------------------------------------------
   {
@@ -445,6 +465,18 @@ export const SENSITIVE_ACTIONS = [
     key: "change_security_policies",
     label: "Alterar políticas de segurança",
     description: "Alterar uma regra de segurança/acesso da organização.",
+  },
+  {
+    key: "provision_trello_board",
+    label: "Provisionar quadro do Trello",
+    description:
+      "Criar (ou adotar) um quadro real no Trello para um contexto da AV.",
+  },
+  {
+    key: "sync_task_to_trello",
+    label: "Sincronizar tarefa com o Trello",
+    description:
+      "Criar, mover ou arquivar o card do Trello vinculado a uma tarefa real da AV.",
   },
 ] as const satisfies readonly SensitiveActionDefinition[];
 

@@ -190,9 +190,11 @@ describe("integração com o Trello permanece só no servidor, nada real foi cri
     }
   });
 
-  it("nenhuma chamada real à API do Trello (api.trello.com) fora do script opcional de verificação", () => {
+  it("nenhuma chamada real à API do Trello (api.trello.com) fora do adaptador server-only", () => {
     const files = [...collectFiles(path.join(ROOT, "src"))].filter(
-      (file) => !file.includes(`${path.sep}tasks${path.sep}errors.ts`),
+      (file) =>
+        !file.includes(`${path.sep}tasks${path.sep}errors.ts`) &&
+        !file.includes(`${path.sep}trello${path.sep}adapter.ts`),
     );
 
     for (const file of files) {

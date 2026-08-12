@@ -294,6 +294,36 @@ trigger` toma um lock `ACCESS EXCLUSIVE` em `manager_profiles`/
 - Nunca cole a chave/token no chat — coloque diretamente em `.env.local`
   (nunca commitado) e rode o script localmente.
 
+## Como configurar o provisionamento real do Trello (Dia 6, Sessão 2)
+
+1. Gere a chave de API em `https://trello.com/power-ups/admin` (crie um
+   Power-Up/App se ainda não tiver um; a chave fica na aba **API Key**).
+2. Gere o token autorizando essa chave, abrindo no navegador (troque
+   `{sua-chave}` pela chave do passo 1):
+   `https://trello.com/1/authorize?expiration=never&scope=read,write&response_type=token&key={sua-chave}&name=AV%20QCM`
+   — `expiration=never` e `scope=read,write` refletem a decisão registrada
+   em `docs/TRELLO_INTEGRATION.md` seção 8.2 (Caio optou por token que
+   nunca expira, usando a própria conta pessoal). Ajuste o parâmetro
+   `expiration` se decidir revisar essa escolha depois.
+3. Cole a chave e o token **direto em `.env.local`** (nunca neste chat,
+   nunca em nenhum outro arquivo do repositório):
+   ```
+   TRELLO_API_KEY=...
+   TRELLO_TOKEN=...
+   ```
+4. Opcional: rode `npm run verify:trello` para uma checagem rápida de
+   leitura por linha de comando, ou abra `/app/configuracoes/trello`
+   logado como proprietário/administrador — a tela faz a mesma
+   verificação ao vivo a cada carregamento (nunca em cache) e mostra a
+   identidade autenticada e os workspaces acessíveis.
+5. Provisionar um quadro real e projetar uma tarefa real são sempre ações
+   manuais, com confirmação explícita na própria tela — nenhum script
+   ou comando cria objetos reais no Trello sozinho.
+6. Para revogar o token (vazamento, troca de conta etc.):
+   `https://trello.com/u/{seu-usuario}/account` → **Applications** →
+   **Revoke**, gerar um novo pelo passo 2, e atualizar `TRELLO_TOKEN` em
+   `.env.local` — nunca uma ação automática da AV.
+
 ## Como criar o usuário real de Caio no Supabase (Dia 3+)
 
 > **Executado no Dia 5, Sessão 1** contra o projeto real

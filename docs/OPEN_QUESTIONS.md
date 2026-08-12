@@ -558,6 +558,30 @@ create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
 - **Classificação:** Não bloqueadora.
 - **Status:** Aberta.
 
+### Q-TRL-01 — Qual política usar para o prazo de uma tarefa sem horário definido ao projetar no Trello?
+
+- **Por que importa:** o Dia 6, Sessão 2 implementou
+  `computeCardDueIso`/`TRELLO_DATE_ONLY_DUE_POLICY`
+  (`docs/TRELLO_INTEGRATION.md` seção 8.4) para tarefas com `due_date` mas
+  sem `due_time`. O código nunca inventa um horário — enquanto esta
+  decisão não for tomada, nenhuma tarefa só-com-data recebe prazo no
+  Trello (comportamento seguro por padrão, não um bloqueio funcional).
+- **Opções possíveis:** (a) `end_of_day` — 23:59 em `America/Maceio`; (b)
+  `fixed_hour` — um horário fixo configurável (ex.: 9h); (c) `none` —
+  nunca enviar prazo para tarefa sem horário, mesmo depois desta decisão.
+- **Recomendação preliminar:** (a) — mais intuitivo para quem olha o card
+  no Trello ("prazo é até o fim do dia"), sem exigir uma segunda variável
+  de configuração como (b) exige.
+- **Decisão necessária até:** antes de projetar a primeira tarefa real
+  só-com-data (uma tarefa com horário definido já funciona hoje, sem
+  depender desta decisão).
+- **Quem deve decidir:** Proprietário (Caio).
+- **Impacto se não for decidida:** tarefas só-com-data continuam sem
+  prazo no card do Trello — nunca um prazo inventado ou incorreto.
+- **Classificação:** Bloqueia um dia futuro (só a primeira tarefa
+  só-com-data projetada; não bloqueia o restante do Dia 6, Sessão 2).
+- **Status:** Aberta.
+
 ---
 
 ## Resumo de classificação (questões ainda abertas)
@@ -582,5 +606,6 @@ create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
 | Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                          |
 | Q-SEC-02 | Não bloqueadora                          | Antes de UI de gestão de papéis |
 | Q-PRJ-01 | Não bloqueadora                          | Quando houver caso real         |
+| Q-TRL-01 | Bloqueia um dia futuro (parcial)         | Dia 6, Sessão 2/3               |
 
 **Nenhuma questão está classificada como "Bloqueia o Dia 2".**

@@ -59,7 +59,7 @@ const token = env.TRELLO_TOKEN;
 
 if (!apiKey || !token) {
   console.log(
-    "TRELLO_API_KEY/TRELLO_TOKEN não configuradas em .env.local — verificação de conexão com o Trello não executada (isso não é uma falha; a integração real fica para o Dia 6, Sessão 2).",
+    "TRELLO_API_KEY/TRELLO_TOKEN não configuradas em .env.local — verificação de conexão com o Trello não executada (isso não é uma falha; ver RUNBOOK.md para como configurar).",
   );
   process.exit(0);
 }

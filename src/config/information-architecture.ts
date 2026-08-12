@@ -554,11 +554,12 @@ export const ROUTE_INFORMATION: Record<
       {
         title: "Integrações",
         description:
-          "Mostrará Google, Trello, Cremona, Meta Ads e outros serviços somente como não configurados.",
-        status: "blocked",
+          "Trello tem uma tela real de configuração (Dia 6, Sessão 2). Google, Cremona, Meta Ads e outros serviços continuam aparecendo apenas como não configurados.",
+        status: "normal",
         items: [
-          "Integração ainda não configurada.",
-          "Nenhuma credencial real aparece nesta interface.",
+          "Trello: /app/configuracoes/trello — verificação de conexão, provisionamento de quadro e sincronização manual, restrito a proprietário/administrador.",
+          "Demais integrações ainda não configuradas.",
+          "Nenhuma credencial real aparece em nenhuma destas interfaces.",
         ],
       },
       {
@@ -574,6 +575,10 @@ export const ROUTE_INFORMATION: Record<
     ],
     futureActions: [
       {
+        label: "Configurar Trello",
+        href: "/app/configuracoes/trello",
+      },
+      {
         label: "Revisar política com Rosa",
         href: "/app/rosa",
       },
@@ -587,6 +592,13 @@ export const ROUTE_INFORMATION: Record<
       },
     ],
     connections: [
+      {
+        label: "Configurações → Trello",
+        href: "/app/configuracoes/trello",
+        description:
+          "Verificação de conexão, provisionamento de quadro e sincronização manual de tarefas — restrito a proprietário/administrador.",
+        status: "normal",
+      },
       {
         label: "Configurações → AV",
         href: "/app/av",

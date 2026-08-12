@@ -25,4 +25,10 @@ select
   )) as leftover_task_recurrence_occurrences,
   (select count(*) from task_trello_outbox where task_id in (
     select id from tasks where organization_id::text like 'f0000000-%'
-  )) as leftover_task_trello_outbox;
+  )) as leftover_task_trello_outbox,
+  -- Dia 6, Sessão 2: nenhum mapeamento de quadro/card de fixture pode
+  -- sobreviver ao rollback também.
+  (select count(*) from trello_board_links where organization_id::text like 'f0000000-%') as leftover_trello_board_links,
+  (select count(*) from task_trello_links where task_id in (
+    select id from tasks where organization_id::text like 'f0000000-%'
+  )) as leftover_task_trello_links;

@@ -237,6 +237,18 @@ declare
   v_rule_id uuid;
   v_occ_task_1 uuid;
   v_occ_task_2 uuid;
+  v_board_link_a uuid;
+  v_board_marker text;
+  v_board_link_a_2 uuid;
+  v_board_marker_2 text;
+  v_board_link_orgwide uuid;
+  v_board_marker_orgwide text;
+  v_task_link_a uuid;
+  v_task_marker text;
+  v_task_link_a_2 uuid;
+  v_outbox_pending uuid;
+  v_outbox_task_b uuid;
+  v_is_new boolean;
 begin
   select id into v_role_owner from roles where code = 'owner';
 
@@ -800,6 +812,301 @@ begin
   select count(*) into v_n from task_recurrence_rules where id = v_rule_id;
   insert into test_results (test_name, passed, detail)
     values ('pausar a regra não apaga seu histórico', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- ---------------------------------------------------------------------
+  -- Test 13: Trello provisioning — reserve/finalize idempotency,
+  -- owner/admin-only gate, cross-org isolation, outbox claim/finalize/
+  -- release, and a regression check for the cross-org UPDATE gap fixed in
+  -- 20260812204549_fix_task_trello_links_update_cross_org_scope.sql
+  -- (Dia 6, Sessão 2)
+  -- ---------------------------------------------------------------------
+
+  -- reserve_trello_board is idempotent for the same context
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  select board_link_id, provisioning_marker, is_new
+    into v_board_link_a, v_board_marker, v_is_new
+    from public.reserve_trello_board(v_project_a, 'w-fixture-1');
+  insert into test_results (test_name, passed, detail)
+    values ('reserve_trello_board cria uma reserva nova para o projeto A', v_is_new, format('board_link_id=%s', v_board_link_a));
+
+  select board_link_id, provisioning_marker, is_new
+    into v_board_link_a_2, v_board_marker_2, v_is_new
+    from public.reserve_trello_board(v_project_a, 'w-fixture-1');
+  insert into test_results (test_name, passed, detail)
+    values (
+      'reserve_trello_board é idempotente: segunda chamada devolve a mesma reserva',
+      not v_is_new and v_board_link_a_2 = v_board_link_a and v_board_marker_2 = v_board_marker,
+      format('is_new=%s mesmo_id=%s mesmo_marcador=%s', v_is_new, v_board_link_a_2 = v_board_link_a, v_board_marker_2 = v_board_marker)
+    );
+
+  execute 'reset role';
+
+  -- manager A cannot provision a board even for their own project — Trello
+  -- configuration is strictly owner/admin, a narrower gate than
+  -- current_user_can_manage_project.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+
+  v_ok := false;
+  begin
+    perform public.reserve_trello_board(v_project_a, 'w-fixture-1');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('manager A NÃO consegue reservar quadro do Trello mesmo para o próprio projeto', v_ok, 'esperada rejeição: não autorizado a configurar ou sincronizar o Trello');
+
+  execute 'reset role';
+
+  -- cross-org: owner2 cannot see org1's board mapping, and cannot reserve
+  -- a board against org1's project (current_user_can_manage_project fails
+  -- across organizations).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+
+  select count(*) into v_n from trello_board_links where id = v_board_link_a;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 não vê o mapeamento de quadro da org 1', v_n = 0, format('count=%s', v_n));
+
+  v_ok := false;
+  begin
+    perform public.reserve_trello_board(v_project_a, 'w-fixture-1');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue reservar quadro para projeto da org 1', v_ok, 'esperada rejeição: projeto não encontrado');
+
+  execute 'reset role';
+
+  -- finalize + duplicate external_board_id rejected (uq_trello_board_links_external_board_id)
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  perform public.finalize_trello_board_link(
+    v_board_link_a, 'fixture-external-board-1', 'https://trello.com/b/fixture1',
+    '{"pendente":"l1","em_andamento":"l2","concluida":"l3","cancelada":"l4"}'::jsonb
+  );
+
+  select count(*) into v_n from trello_board_links where id = v_board_link_a and sync_state = 'connected';
+  insert into test_results (test_name, passed, detail)
+    values ('finalize_trello_board_link marca o quadro como conectado', v_n = 1, format('count=%s', v_n));
+
+  select board_link_id into v_board_link_orgwide
+    from public.reserve_trello_board(null, 'w-fixture-1');
+  insert into test_results (test_name, passed, detail)
+    values ('reserve_trello_board também reserva o contexto organizacional (project_id null)', v_board_link_orgwide is not null, null);
+
+  v_ok := false;
+  begin
+    perform public.finalize_trello_board_link(
+      v_board_link_orgwide, 'fixture-external-board-1', 'https://trello.com/b/fixture1',
+      '{}'::jsonb
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('mesmo external_board_id não pode ser vinculado a dois contextos (índice único)', v_ok, 'esperada violação de uq_trello_board_links_external_board_id');
+
+  -- mark_trello_board_link_status: rejects a non-error/ambiguous target state
+  v_ok := false;
+  begin
+    perform public.mark_trello_board_link_status(v_board_link_orgwide, 'connected', null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('mark_trello_board_link_status rejeita estado fora de error/ambiguous', v_ok, 'esperada rejeição: estado inválido para esta operação');
+
+  perform public.mark_trello_board_link_status(v_board_link_orgwide, 'ambiguous', 'board_marker_ambiguous');
+  select count(*) into v_n from trello_board_links where id = v_board_link_orgwide and sync_state = 'ambiguous';
+  insert into test_results (test_name, passed, detail)
+    values ('mark_trello_board_link_status registra o estado ambiguous', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- manager A cannot mark a board status either (same owner/admin-only gate)
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+
+  v_ok := false;
+  begin
+    perform public.mark_trello_board_link_status(v_board_link_a, 'error', 'network');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('manager A NÃO consegue marcar estado de quadro do Trello', v_ok, 'esperada rejeição: não autorizado');
+
+  execute 'reset role';
+
+  -- reserve_task_trello_link: idempotent, owner/admin-only (narrower than
+  -- current_user_can_manage_task — manager A can manage v_task_a but still
+  -- cannot reserve a Trello card mapping for it)
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+
+  v_ok := false;
+  begin
+    perform public.reserve_task_trello_link(v_task_a, v_board_link_a);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('manager A NÃO consegue reservar card do Trello mesmo podendo gerenciar a tarefa', v_ok, 'esperada rejeição: não autorizado');
+
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  select task_link_id, sync_marker, is_new into v_task_link_a, v_task_marker, v_is_new
+    from public.reserve_task_trello_link(v_task_a, v_board_link_a);
+  insert into test_results (test_name, passed, detail)
+    values ('reserve_task_trello_link cria uma reserva nova para a tarefa A', v_is_new, format('task_link_id=%s', v_task_link_a));
+
+  select task_link_id into v_task_link_a_2
+    from public.reserve_task_trello_link(v_task_a, v_board_link_a);
+  insert into test_results (test_name, passed, detail)
+    values ('reserve_task_trello_link é idempotente para a mesma tarefa', v_task_link_a_2 = v_task_link_a, format('%s = %s', v_task_link_a_2, v_task_link_a));
+
+  perform public.finalize_task_trello_link(v_task_link_a, 'fixture-external-card-1', 'https://trello.com/c/fixture1');
+  select count(*) into v_n from task_trello_links where id = v_task_link_a and sync_state = 'synced';
+  insert into test_results (test_name, passed, detail)
+    values ('finalize_task_trello_link marca o card como sincronizado', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- cross-org: owner2 cannot reserve a task link for org1's task, and a
+  -- direct UPDATE against org1's task_trello_links row from org2 must now
+  -- affect zero rows (regression test for the cross-org RLS gap closed in
+  -- 20260812204549_fix_task_trello_links_update_cross_org_scope.sql — the
+  -- USING/WITH CHECK pair used to only check "is the caller owner/admin
+  -- somewhere", never which organization the target row belonged to).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+
+  v_ok := false;
+  begin
+    perform public.reserve_task_trello_link(v_task_a, v_board_link_a);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue reservar card para tarefa da org 1', v_ok, 'esperada rejeição: tarefa não encontrada');
+
+  update task_trello_links set sync_state = 'error' where id = v_task_link_a;
+  get diagnostics v_n = row_count;
+  insert into test_results (test_name, passed, detail)
+    values (
+      'owner de outra organização NÃO consegue fazer UPDATE direto em task_trello_links de outra org (regressão do gap fechado nesta sessão)',
+      v_n = 0,
+      format('linhas afetadas=%s', v_n)
+    );
+
+  execute 'reset role';
+
+  -- confirm, back as owner1, that the cross-org UPDATE attempt truly had no effect
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  select count(*) into v_n from task_trello_links where id = v_task_link_a and sync_state = 'synced';
+  insert into test_results (test_name, passed, detail)
+    values ('o card da tarefa A continua synced após a tentativa de UPDATE cross-org', v_n = 1, format('count=%s', v_n));
+
+  -- mark_task_trello_link_status: owner/admin-only, and org-scoped
+  perform public.mark_task_trello_link_status(v_task_link_a, 'error', 'network');
+  select count(*) into v_n from task_trello_links where id = v_task_link_a and sync_state = 'error';
+  insert into test_results (test_name, passed, detail)
+    values ('mark_task_trello_link_status registra o estado error', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- outbox: claim, prevent immediate re-claim of the same row, cross-org
+  -- claim isolation, finalize only by the claimant, release
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  select id into v_outbox_pending
+    from public.claim_trello_outbox_batch(5, 120)
+    where task_id = v_task_a
+    limit 1;
+  insert into test_results (test_name, passed, detail)
+    values ('claim_trello_outbox_batch reivindica a linha pendente da tarefa A', v_outbox_pending is not null, null);
+
+  select count(*) into v_n from task_trello_outbox where id = v_outbox_pending and status = 'processing' and claimed_by = v_owner1;
+  insert into test_results (test_name, passed, detail)
+    values ('linha reivindicada fica em processing com claimed_by correto', v_n = 1, format('count=%s', v_n));
+
+  select count(*) into v_n from public.claim_trello_outbox_batch(5, 120) where id = v_outbox_pending;
+  insert into test_results (test_name, passed, detail)
+    values ('uma segunda chamada de claim NÃO reivindica a mesma linha ainda em processing com lease válido', v_n = 0, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- cross-org: owner2 claiming sees nothing from org1, even though org1 has a pending row
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+
+  select count(*) into v_n from public.claim_trello_outbox_batch(5, 120);
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 não reivindica nenhuma linha de outbox da org 1', v_n = 0, format('count=%s', v_n));
+
+  -- owner2 cannot finalize a row it never claimed (claimed_by mismatch -> not found)
+  v_ok := false;
+  begin
+    perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue finalizar item de outbox que não reivindicou', v_ok, 'esperada rejeição: reivindicação não encontrada ou já expirada');
+
+  execute 'reset role';
+
+  -- the actual claimant finalizes successfully
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null);
+  select count(*) into v_n from task_trello_outbox where id = v_outbox_pending and status = 'succeeded';
+  insert into test_results (test_name, passed, detail)
+    values ('finalize_trello_outbox_item marca a linha como succeeded', v_n = 1, format('count=%s', v_n));
+
+  -- release: the very first claim_trello_outbox_batch call above already
+  -- claimed task B's row too (it claims up to 5 pending rows for the
+  -- whole org, not just task A's) — capture it directly instead of
+  -- calling claim again, which would find nothing new since it is
+  -- already 'processing' with an unexpired lease.
+  select id into v_outbox_task_b from task_trello_outbox where task_id = v_task_b and claimed_by = v_owner1 limit 1;
+  insert into test_results (test_name, passed, detail)
+    values ('a primeira chamada de claim também reivindicou a linha da tarefa B no mesmo lote', v_outbox_task_b is not null, null);
+
+  perform public.release_trello_outbox_claim(v_outbox_task_b);
+  select count(*) into v_n from task_trello_outbox where id = v_outbox_task_b and status = 'pending' and claimed_by is null;
+  insert into test_results (test_name, passed, detail)
+    values ('release_trello_outbox_claim devolve a linha para pending, sem reivindicação', v_n = 1, format('count=%s', v_n));
+
+  perform id from public.claim_trello_outbox_batch(5, 120) where task_id = v_task_b; -- owner1 reivindica de novo
+
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+
+  v_ok := false;
+  begin
+    perform public.release_trello_outbox_claim(v_outbox_task_b);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrador NÃO consegue liberar uma reivindicação que não é sua', v_ok, 'esperada rejeição: reivindicação não encontrada ou já expirada');
 
   execute 'reset role';
 

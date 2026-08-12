@@ -626,3 +626,84 @@ outbox desta sessão), todas passando, dentro de transações sempre
 revertidas, com claims de JWT simuladas — não é login real. Confirmado:
 nenhuma sequência avançou durante o próprio verificador, nenhuma fixture
 de tarefa/regra/outbox permanece após o `rollback;`.
+
+## 15. Provisionamento do Trello: modelo de autorização e um gap cross-organização corrigido (Dia 6, Sessão 2)
+
+Toda RPC de provisionamento/sincronização do Trello
+(`reserve_trello_board`, `finalize_trello_board_link`,
+`mark_trello_board_link_status`, `reserve_task_trello_link`,
+`finalize_task_trello_link`, `mark_task_trello_link_status`,
+`claim_trello_outbox_batch`, `release_trello_outbox_claim`,
+`finalize_trello_outbox_item`) chama
+`private.require_trello_owner_or_admin()` logo no início — uma checagem
+única e compartilhada, nunca duplicada inline, que restringe toda a
+integração a proprietário/administrador. Isso é **mais restrito** que
+`current_user_can_manage_project`/`current_user_can_manage_task`: um
+gestor consegue gerenciar sua própria tarefa normalmente, mas não
+consegue reservar, provisionar ou sincronizar nada relacionado ao Trello
+para essa mesma tarefa — verificado explicitamente em
+`scripts/rls-persona-check.sql` ("manager A NÃO consegue reservar quadro
+do Trello mesmo para o próprio projeto" / "... card do Trello mesmo
+podendo gerenciar a tarefa"). RLS continua sendo a barreira real e
+independente por trás de cada RPC, não apenas a checagem em PL/pgSQL.
+
+### 15.1 Gap real corrigido: `task_trello_links_update_scoped` nunca checava a organização da linha
+
+A policy de `UPDATE` criada na Sessão 1
+(`supabase/migrations/20260812151301_create_tasks_schema.sql`):
+
+```sql
+create policy task_trello_links_update_scoped
+on task_trello_links
+for update
+to authenticated
+using (private.current_user_is_owner_or_admin())
+with check (private.current_user_is_owner_or_admin());
+```
+
+só checava se quem chamava era owner/admin **em algum lugar** — nunca se
+a linha-alvo pertencia à organização de quem chamava.
+`task_trello_links` não tem `organization_id` própria (só alcançável via
+`task_id -> tasks.organization_id`), então essa policy sozinha permitiria
+um owner/admin da organização B fazer `UPDATE` direto numa linha da
+organização A (por exemplo, plantar um `external_card_id` falso),
+contornando toda checagem feita dentro de `finalize_task_trello_link`/
+`mark_task_trello_link_status` — RLS é a barreira independente,
+exatamente por isso um buraco aqui importa mesmo com as RPCs corretas.
+
+A política de `SELECT` da mesma tabela nunca teve esse problema —
+`using (private.current_user_can_access_task(task_id))` já checa
+`tasks.organization_id = private.current_organization_id()` internamente.
+
+**Corrigido** em
+`supabase/migrations/20260812204549_fix_task_trello_links_update_cross_org_scope.sql`
+(a migração da Sessão 1 já aplicada não foi editada), recriando a policy
+com o mesmo padrão já usado em `task_trello_outbox_update_scoped`:
+
+```sql
+using (
+  private.current_user_is_owner_or_admin()
+  and exists (
+    select 1 from public.tasks
+    where tasks.id = task_trello_links.task_id
+      and tasks.organization_id = private.current_organization_id()
+  )
+)
+```
+
+### 15.2 Como foi validado
+
+85 asserções em `npm run verify:rls` (as 57 anteriores + 28 novas desta
+sessão), todas passando contra o projeto Supabase remoto real, dentro de
+uma transação sempre revertida. Inclui um teste de regressão explícito
+para o gap acima ("owner de outra organização NÃO consegue fazer UPDATE
+direto em task_trello_links de outra org" — `GET DIAGNOSTICS ... =
+ROW_COUNT`, 0 linhas afetadas) e cobertura para: idempotência de
+`reserve_trello_board`/`reserve_task_trello_link`; rejeição do mesmo
+`external_board_id` vinculado a dois contextos (índice único parcial);
+`mark_*_status` rejeitando um estado fora de `error`/`ambiguous`; claim/
+lease do outbox não sendo reivindicado duas vezes enquanto o lease não
+expira; isolamento cross-organização de claim; `finalize_trello_outbox_item`
+só aceitando o reivindicante atual; `release_trello_outbox_claim` idem.
+Nenhuma sequência de código avançou durante o verificador; nenhuma
+fixture de quadro/card/outbox permanece após o `rollback;`.
