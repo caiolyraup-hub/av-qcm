@@ -612,3 +612,32 @@ Se uma sessão futura precisar de permissões configuráveis em tempo de
 execução (ex.: Rosa alterando a matriz por uma tela, não por deploy),
 isso vira uma migration aditiva (`permissions`, `role_permissions`,
 seed de permissões padrão) sem quebrar `roles`/`user_roles` existentes.
+
+## Modelo físico — tarefas e contrato do Trello (Dia 6, Sessão 1)
+
+Schema completo em
+`supabase/migrations/20260812151301_create_tasks_schema.sql`. Resumo:
+
+- **`tasks`** — fonte da verdade de tarefas. `organization_id` sempre
+  obrigatório; `project_id` opcional (tarefa "da organização" quando
+  nulo); `status` restrito a `pendente`/`em_andamento`/`concluida`/
+  `cancelada` (vocabulário aprovado por Caio nesta sessão —
+  `docs/DOMAIN.md` seção 7.6); `archived_at` independente do status;
+  `due_date`/`due_time`/`due_timezone` (fixo em `America/Maceio`);
+  `source`/`source_reference_id`/`idempotency_key` preparam a entrada de
+  tarefas geradas automaticamente (recorrência hoje; transcrição de
+  reunião no futuro, sem implementar nada disso agora).
+- **`task_recurrence_rules`** / **`task_recurrence_occurrences`** —
+  regra determinística diária/semanal/mensal e uma linha por ocorrência
+  de fato gerada, com `unique(rule_id, occurrence_date)` como garantia
+  real de que a mesma ocorrência nunca gera duas tarefas.
+- **`trello_board_links`** / **`task_trello_links`** /
+  **`task_trello_outbox`** — contrato de projeção externa (mapeamento
+  projeto/tarefa ↔ quadro/card, fila durável de sincronização). Nenhuma
+  coluna de credencial em nenhuma das três — identificadores e URLs
+  externas são metadado, nunca autorização. Detalhe completo em
+  `docs/TASKS_AND_RECURRENCES.md` e `docs/TRELLO_INTEGRATION.md`.
+
+Nenhuma tabela de histórico nova para tarefas — `audit_logs` (Dia 2,
+Sessão 1) já cobre todas as transições relevantes, mesmo padrão já usado
+por projetos (Dia 5, Sessão 3).

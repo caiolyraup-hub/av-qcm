@@ -174,6 +174,63 @@ export const PERMISSIONS = [
     description: "Ver versões anteriores de onboarding e briefing de design.",
   },
   // ---------------------------------------------------------------------
+  // Tarefas (Dia 6, Sessão 1)
+  // ---------------------------------------------------------------------
+  {
+    key: "tasks.view.own",
+    domain: "tasks",
+    label: "Ver as próprias tarefas",
+    description:
+      "Ver tarefas das quais é responsável ou criador, independente de projeto.",
+  },
+  {
+    key: "tasks.view.assigned",
+    domain: "tasks",
+    label: "Ver tarefas de projetos atribuídos",
+    description:
+      "Ver tarefas vinculadas a projetos dentro do próprio escopo (mesma regra de projects.view.assigned).",
+  },
+  {
+    key: "tasks.view.all",
+    domain: "tasks",
+    label: "Ver todas as tarefas",
+    description: "Ver qualquer tarefa da organização, não só as próprias.",
+  },
+  {
+    key: "tasks.create",
+    domain: "tasks",
+    label: "Criar tarefa",
+    description:
+      "Criar uma tarefa própria ou vinculada a um projeto que já pode gerenciar.",
+  },
+  {
+    key: "tasks.edit",
+    domain: "tasks",
+    label: "Editar tarefa",
+    description:
+      "Alterar responsável e prazo de uma tarefa dentro do próprio escopo.",
+  },
+  {
+    key: "tasks.complete",
+    domain: "tasks",
+    label: "Concluir ou reabrir tarefa",
+    description:
+      "Mudar o estado de uma tarefa (incluindo concluir e reabrir) dentro do próprio escopo.",
+  },
+  {
+    key: "tasks.archive",
+    domain: "tasks",
+    label: "Arquivar tarefa",
+    description: "Arquivar uma tarefa dentro do próprio escopo.",
+  },
+  {
+    key: "tasks.recurrence.manage",
+    domain: "tasks",
+    label: "Gerenciar regras de recorrência",
+    description:
+      "Criar e pausar regras de recorrência de tarefas dentro do próprio escopo.",
+  },
+  // ---------------------------------------------------------------------
   // Conversas corporativas da AV
   // ---------------------------------------------------------------------
   {

@@ -105,12 +105,11 @@ describe("shell interno da aplicação", () => {
     const layout = read("src/app/app/layout.tsx");
     expect(layout).toContain("<AppShell");
 
-    // clientes e carteira saíram desta lista no Dia 5, Sessão 3: passaram a
-    // consultar dados reais (queries.ts) em vez do modelo estrutural
-    // genérico — ver o teste seguinte para o que substitui esta checagem
-    // para essas duas rotas.
+    // clientes e carteira saíram desta lista no Dia 5, Sessão 3; producao
+    // saiu no Dia 6, Sessão 1 (tarefas reais) — todas passaram a consultar
+    // dados reais (queries.ts) em vez do modelo estrutural genérico — ver
+    // o teste seguinte para o que substitui esta checagem para essas rotas.
     for (const route of [
-      "producao",
       "aprovacoes",
       "relatorios",
       "reunioes",
@@ -122,8 +121,8 @@ describe("shell interno da aplicação", () => {
     }
   });
 
-  it("clientes e carteira usam os mesmos primitivos de UI compartilhados (PageHeader/Card), não uma estrutura própria", () => {
-    for (const route of ["clientes", "carteira"]) {
+  it("clientes, carteira e produção usam os mesmos primitivos de UI compartilhados (PageHeader/Card), não uma estrutura própria", () => {
+    for (const route of ["clientes", "carteira", "producao"]) {
       const source = read(`src/app/app/${route}/page.tsx`);
       expect(source).toContain("PageHeader");
       expect(source).toContain("Card");

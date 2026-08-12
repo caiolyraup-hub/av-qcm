@@ -95,6 +95,20 @@ describe("vendedor", () => {
       expect(permission.startsWith("rosa.")).toBe(false);
     }
   });
+
+  it("cria e conclui apenas suas próprias tarefas (Dia 6, Sessão 1)", () => {
+    expect(hasPermission(salesperson, "tasks.view.own")).toBe(true);
+    expect(hasPermission(salesperson, "tasks.create")).toBe(true);
+    expect(hasPermission(salesperson, "tasks.complete")).toBe(true);
+  });
+
+  it("não tem escopo de projeto, edição, arquivamento ou recorrência de tarefa", () => {
+    expect(hasPermission(salesperson, "tasks.view.assigned")).toBe(false);
+    expect(hasPermission(salesperson, "tasks.view.all")).toBe(false);
+    expect(hasPermission(salesperson, "tasks.edit")).toBe(false);
+    expect(hasPermission(salesperson, "tasks.archive")).toBe(false);
+    expect(hasPermission(salesperson, "tasks.recurrence.manage")).toBe(false);
+  });
 });
 
 describe("gestor", () => {
@@ -112,6 +126,20 @@ describe("gestor", () => {
     expect(hasPermission(manager, "rosa.overview.view")).toBe(false);
     expect(hasPermission(manager, "users.roles.manage")).toBe(false);
     expect(hasPermission(manager, "projects.transfer")).toBe(false);
+  });
+
+  it("gerencia tarefas e recorrências no próprio escopo de projeto (Dia 6, Sessão 1)", () => {
+    expect(hasPermission(manager, "tasks.view.own")).toBe(true);
+    expect(hasPermission(manager, "tasks.view.assigned")).toBe(true);
+    expect(hasPermission(manager, "tasks.create")).toBe(true);
+    expect(hasPermission(manager, "tasks.edit")).toBe(true);
+    expect(hasPermission(manager, "tasks.complete")).toBe(true);
+    expect(hasPermission(manager, "tasks.archive")).toBe(true);
+    expect(hasPermission(manager, "tasks.recurrence.manage")).toBe(true);
+  });
+
+  it("não tem visão de tarefas de toda a organização", () => {
+    expect(hasPermission(manager, "tasks.view.all")).toBe(false);
   });
 });
 
@@ -134,6 +162,18 @@ describe("operacional", () => {
     const operationalCount = permissionsForRoles(operational).size;
     const managerCount = permissionsForRoles(["manager"]).size;
     expect(operationalCount).toBeLessThan(managerCount);
+  });
+
+  it("vê e conclui tarefas do próprio escopo, mas não edita nem arquiva (Dia 6, Sessão 1)", () => {
+    expect(hasPermission(operational, "tasks.view.own")).toBe(true);
+    expect(hasPermission(operational, "tasks.view.assigned")).toBe(true);
+    expect(hasPermission(operational, "tasks.create")).toBe(true);
+    expect(hasPermission(operational, "tasks.complete")).toBe(true);
+
+    expect(hasPermission(operational, "tasks.edit")).toBe(false);
+    expect(hasPermission(operational, "tasks.archive")).toBe(false);
+    expect(hasPermission(operational, "tasks.recurrence.manage")).toBe(false);
+    expect(hasPermission(operational, "tasks.view.all")).toBe(false);
   });
 });
 
@@ -164,6 +204,15 @@ describe("permissões inexistentes são negadas por padrão", () => {
     const anyPermission: PermissionKey = "conversations.use";
     expect(hasAnyPermission([], [anyPermission])).toBe(false);
     expect(hasAllPermissions([], [anyPermission])).toBe(false);
+  });
+
+  it("um papel desconhecido/corrompido não recebe nenhuma permissão de tarefa (Dia 6, Sessão 1)", () => {
+    const unknownRole = ["client"] as unknown as RoleCode[];
+    const granted = permissionsForRoles(unknownRole);
+    for (const permission of granted) {
+      expect(permission.startsWith("tasks.")).toBe(false);
+    }
+    expect(hasPermission(unknownRole, "tasks.view.own")).toBe(false);
   });
 });
 

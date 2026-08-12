@@ -423,6 +423,26 @@ falha) → Desconectada`
 próximo do limite); `Expirada` cobre credenciais/tokens vencidos; `Com
 falha` cobre erro ativo de chamada.
 
+### 7.6 Tarefa (decidido no Dia 6, Sessão 1)
+
+> Esta seção listava as cinco entidades com máquina de estado definida
+> sem incluir Tarefa — a lacuna era deliberada, não um esquecimento (ver
+> nota no topo desta seção). Preenchida só quando Caio decidiu o
+> vocabulário, antes de qualquer migration ser escrita.
+
+```
+pendente → em_andamento → concluida
+pendente | em_andamento → cancelada
+concluida → em_andamento (reabrir)
+```
+
+Nenhuma outra transição existe — nem `pendente → concluida` direto, nem
+`cancelada → concluida`/`em_andamento`. Arquivamento (`archived_at`) é
+independente do status, mesmo padrão já usado por `projects.archived_at`
+ao lado de `projects.stage` — uma tarefa em qualquer status pode ser
+arquivada sem precisar de um quinto status. Detalhe completo do schema e
+das funções de transação em `docs/TASKS_AND_RECURRENCES.md`.
+
 ## 8. Invariantes
 
 - Um projeto tem exatamente um código de 5 algarismos, atribuído uma única

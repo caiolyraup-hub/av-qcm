@@ -232,6 +232,11 @@ declare
   v_n integer;
   v_ok boolean;
   v_discard uuid;
+  v_task_a uuid;
+  v_task_b uuid;
+  v_rule_id uuid;
+  v_occ_task_1 uuid;
+  v_occ_task_2 uuid;
 begin
   select id into v_role_owner from roles where code = 'owner';
 
@@ -587,6 +592,214 @@ begin
   end;
   insert into test_results (test_name, passed, detail)
     values ('vendedor NÃO consegue chamar transfer_project_manager', v_ok, 'esperada rejeição: não autorizado');
+
+  execute 'reset role';
+
+  -- ---------------------------------------------------------------------
+  -- Test 12: tasks — RLS, workflow RPCs, recurrence idempotency, outbox
+  -- (Dia 6, Sessão 1)
+  -- ---------------------------------------------------------------------
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  v_task_a := public.create_task('Fixture task A', 'fixture desc', v_project_a, v_mgr_a, null, null);
+  insert into test_results (test_name, passed, detail)
+    values ('owner cria tarefa vinculada ao projeto do manager A', v_task_a is not null, null);
+
+  select count(*) into v_n from task_trello_outbox where task_id = v_task_a;
+  insert into test_results (test_name, passed, detail)
+    values ('outbox recebe uma linha ao criar a tarefa (create_card)', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- manager A can see/manage the task on their own project
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+
+  select count(*) into v_n from tasks where id = v_task_a;
+  insert into test_results (test_name, passed, detail)
+    values ('manager A vê a tarefa do próprio projeto', v_n = 1, format('count=%s', v_n));
+
+  perform public.update_task_status(v_task_a, 'em_andamento');
+  insert into test_results (test_name, passed, detail)
+    values ('manager A consegue iniciar a tarefa do próprio projeto', true, null);
+
+  execute 'reset role';
+
+  -- manager B cannot see or mutate manager A's task
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_b::text, true);
+
+  select count(*) into v_n from tasks where id = v_task_a;
+  insert into test_results (test_name, passed, detail)
+    values ('manager B NÃO vê a tarefa do projeto do manager A', v_n = 0, format('count=%s', v_n));
+
+  v_ok := false;
+  begin
+    perform public.update_task_status(v_task_a, 'concluida');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('manager B NÃO consegue concluir a tarefa do projeto do manager A', v_ok, 'esperada rejeição: tarefa não encontrada');
+
+  execute 'reset role';
+
+  -- no-role user denied by default
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_norole1::text, true);
+
+  select count(*) into v_n from tasks;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário sem papel não vê nenhuma tarefa', v_n = 0, format('count=%s', v_n));
+
+  v_ok := false;
+  begin
+    perform public.create_task('Fixture unauthorized task', null, null, null, null, null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário sem papel NÃO consegue criar tarefa', v_ok, 'esperada rejeição: não autorizado');
+
+  execute 'reset role';
+
+  -- cross-organization isolation
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+
+  select count(*) into v_n from tasks where organization_id = v_org1;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 não vê tarefas da org 1', v_n = 0, format('count=%s', v_n));
+
+  v_ok := false;
+  begin
+    perform public.update_task_status(v_task_a, 'em_andamento');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue mutar tarefa da org 1', v_ok, 'esperada rejeição: tarefa não encontrada');
+
+  execute 'reset role';
+
+  -- owner/admin get organization-wide visibility, same role mechanism as
+  -- everywhere else — never a hardcoded bypass.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+
+  select count(*) into v_n from tasks where organization_id = v_org1;
+  insert into test_results (test_name, passed, detail)
+    values ('administrador vê todas as tarefas da organização', v_n >= 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- cannot assign a task to a person from another organization
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  v_ok := false;
+  begin
+    perform public.update_task_assignment(v_task_a, v_owner2);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner NÃO consegue atribuir tarefa a usuário de outra organização', v_ok, 'esperada rejeição: responsável não encontrado');
+
+  -- ordinary user cannot hard-delete a task: `authenticated` never
+  -- received a DELETE grant on `tasks` at all (only select/insert/update —
+  -- 20260812151301_create_tasks_schema.sql), so the attempt fails at the
+  -- grant layer before RLS is even consulted (a stronger, earlier
+  -- rejection than a missing RLS policy alone would give).
+  v_ok := false;
+  begin
+    delete from tasks where id = v_task_a;
+  exception when others then
+    v_ok := true;
+  end;
+
+  select count(*) into v_n from tasks where id = v_task_a;
+  insert into test_results (test_name, passed, detail)
+    values (
+      'owner NÃO consegue apagar tarefa (sem GRANT de delete)',
+      v_ok and v_n = 1,
+      format('exceção=%s linha ainda existe: count=%s', v_ok, v_n)
+    );
+
+  execute 'reset role';
+
+  -- salesperson cannot connect a task to a project outside their scope,
+  -- but can create their own task with no project at all
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+
+  v_ok := false;
+  begin
+    perform public.create_task('Fixture task wrong project', null, v_project_b, null, null, null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO consegue criar tarefa vinculada a projeto fora do escopo', v_ok, 'esperada rejeição: projeto não encontrado');
+
+  v_task_b := public.create_task('Fixture own task', null, null, null, null, null);
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor consegue criar tarefa própria sem projeto', v_task_b is not null, null);
+
+  execute 'reset role';
+
+  -- recurrence: generate_task_occurrence is idempotent for the same
+  -- (rule, date) — the actual database-level guarantee, not just intent.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  insert into task_recurrence_rules (
+    organization_id, project_id, title_template, frequency, day_of_week, responsible_user_id, created_by
+  ) values (
+    v_org1, v_project_a, 'Fixture recurring task', 'weekly', 1, v_mgr_a, v_owner1
+  )
+  returning id into v_rule_id;
+
+  v_occ_task_1 := public.generate_task_occurrence(v_rule_id, '2026-08-17');
+  v_occ_task_2 := public.generate_task_occurrence(v_rule_id, '2026-08-17');
+
+  insert into test_results (test_name, passed, detail)
+    values (
+      'generate_task_occurrence é idempotente para a mesma (regra, data)',
+      v_occ_task_1 = v_occ_task_2,
+      format('primeira=%s segunda=%s', v_occ_task_1, v_occ_task_2)
+    );
+
+  select count(*) into v_n
+  from task_recurrence_occurrences
+  where rule_id = v_rule_id and occurrence_date = '2026-08-17';
+  insert into test_results (test_name, passed, detail)
+    values ('apenas uma ocorrência é registrada para a mesma (regra, data)', v_n = 1, format('count=%s', v_n));
+
+  select count(*) into v_n
+  from tasks
+  where source_reference_id in (
+    select id from task_recurrence_occurrences where rule_id = v_rule_id
+  );
+  insert into test_results (test_name, passed, detail)
+    values ('apenas uma tarefa foi criada pela recorrência', v_n = 1, format('count=%s', v_n));
+
+  -- pausing a rule blocks new occurrences without deleting its history
+  update task_recurrence_rules set is_paused = true where id = v_rule_id;
+
+  v_ok := false;
+  begin
+    perform public.generate_task_occurrence(v_rule_id, '2026-08-24');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('regra pausada NÃO gera nova ocorrência', v_ok, 'esperada rejeição: regra de recorrência está pausada');
+
+  select count(*) into v_n from task_recurrence_rules where id = v_rule_id;
+  insert into test_results (test_name, passed, detail)
+    values ('pausar a regra não apaga seu histórico', v_n = 1, format('count=%s', v_n));
 
   execute 'reset role';
 

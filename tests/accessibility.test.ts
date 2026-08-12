@@ -91,7 +91,11 @@ describe("ações futuras desabilitadas têm explicação visível", () => {
 
     expect(hoje).not.toMatch(/title="Disponível/);
     expect(rosa).not.toMatch(/title="Disponível/);
-    expect(hoje).toContain('aria-describedby="revisar-tarefas-note"');
+    // "Revisar tarefas reais" deixou de ser uma ação desabilitada no Dia 6,
+    // Sessão 1 — tarefas reais existem, então o link para /app/producao
+    // agora é um link comum, sem motivo de bloqueio a explicar.
+    expect(hoje).toContain('href="/app/producao"');
+    expect(hoje).not.toContain("revisar-tarefas-note");
     expect(rosa).toContain('aria-describedby="view-as-note"');
   });
 

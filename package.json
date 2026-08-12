@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify:remote": "node scripts/verify-remote-supabase.mjs",
-    "verify:rls": "node scripts/verify-rls-remote.mjs"
+    "verify:rls": "node scripts/verify-rls-remote.mjs",
+    "verify:trello": "node scripts/verify-trello-connection.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

@@ -272,6 +272,27 @@ trigger` toma um lock `ACCESS EXCLUSIVE` em `manager_profiles`/
 - Nunca rode `setval()` manualmente para "corrigir" uma sequência sem
   decisão explícita de Caio — mesmo princípio de nunca resetar uma
   sequência de produção para esconder um teste (`AGENTS.md`).
+- **Dia 6, Sessão 1:** confirmar a correção de um bug crítico real em
+  `create_client_project` (`docs/RLS.md` seção 14) exigiu uma chamada
+  real com o trigger de alocação de código ativo, consumindo um
+  `project_code` real — `project_code_seq` avançou de `23` para `24`.
+  `manager_code_seq` não foi afetado. Não revertido via `setval()`.
+
+## Como rodar a verificação opcional de conexão com o Trello (Dia 6, Sessão 1)
+
+- `npm run verify:trello` (`scripts/verify-trello-connection.mjs`) só faz
+  sentido depois de configurar `TRELLO_API_KEY`/`TRELLO_TOKEN` em
+  `.env.local` — sem elas, o script informa isso e sai com sucesso (não é
+  uma falha).
+- Chama só `GET /1/members/me` e `GET /1/members/me/boards` — nunca cria,
+  atualiza, arquiva ou apaga quadro, lista ou card. Não faz parte de
+  `npm test` (depende de rede e de uma credencial real opcional).
+- Como gerar `TRELLO_API_KEY`/`TRELLO_TOKEN`: `docs/TRELLO_INTEGRATION.md`
+  seção 2.1 explica por que o par chave+token manual (não o fluxo
+  interativo `/1/authorize`, nem OAuth 1.0) é o método correto para esta
+  integração servidor-a-servidor com o workspace da própria QCM.
+- Nunca cole a chave/token no chat — coloque diretamente em `.env.local`
+  (nunca commitado) e rode o script localmente.
 
 ## Como criar o usuário real de Caio no Supabase (Dia 3+)
 

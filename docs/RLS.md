@@ -560,3 +560,69 @@ Nenhuma das duas correções altera uma política de RLS existente — ambas
 fecham lacunas encontradas ao ligar, pela primeira vez, um caminho real
 de aplicação (`create_client_project`/`transfer_project_manager`) às
 camadas já existentes.
+
+## 14. Tarefas: RLS, escopo e um bug crítico real corrigido (Dia 6, Sessão 1)
+
+Duas novas funções auxiliares em `private`, mesmo padrão de
+`current_user_can_access_project`/`current_user_can_manage_project`:
+`current_user_can_access_task(id)`/`current_user_can_manage_task(id)`.
+Owner/administrador veem/gerenciam qualquer tarefa da organização;
+qualquer usuário vê/gerencia uma tarefa da qual é responsável ou criador
+(independente de projeto); e vê/gerencia uma tarefa vinculada a um
+projeto que já pode acessar/gerenciar (reaproveitando
+`current_user_can_access_project`/`current_user_can_manage_project`, não
+duplicando a lógica). `tasks_insert_scoped` exige `created_by =
+current_app_user_id()` e, quando `project_id` não é nulo,
+`current_user_can_manage_project(project_id)` — nunca aceita um projeto
+fora do escopo do chamador. Nenhuma política de `DELETE` existe, e
+`authenticated` nunca recebeu `GRANT DELETE` na tabela — apagar uma
+tarefa falha na camada de permissão do Postgres, antes de RLS ser sequer
+consultada.
+
+### 14.1 Bug crítico real: `RETURNING` reavalia a política de `SELECT`, e essa reavaliação pode não ver a própria linha
+
+Encontrado testando `create_task` contra o Postgres remoto real, ao
+estender `scripts/rls-persona-check.sql` para tarefas — e reproduzido
+depois, isolado, **também em `create_client_project` (Dia 5, Sessão 3, já
+em produção)**. `INSERT ... RETURNING <col>` reavalia a política de
+`SELECT` da tabela contra a linha recém-inserida (comportamento
+documentado do Postgres). Onde essa política é uma comparação direta
+contra colunas da própria linha (ex.: `organization_id = ...`), a
+reavaliação funciona. Onde a política chama uma função que **relê a
+mesma tabela pelo `id`** — exatamente o que
+`current_user_can_access_project`/`current_user_can_access_task` fazem —
+essa sub-consulta aninhada não enxergava a linha que o próprio `INSERT`
+acabou de criar, mesmo a mesma linha sendo visível a qualquer instrução
+separada e posterior na mesma transação. O erro genérico devolvido
+(`new row violates row-level security policy`) não indica qual checagem
+falhou, o que manteve o bug invisível até ser isolado com uma função
+descartável fora de qualquer política real.
+
+**Corrigido gerando o `id` explicitamente (`gen_random_uuid()`) antes do
+`INSERT`, sem depender de `RETURNING`** em `create_client_project`,
+`create_task` e `generate_task_occurrence` — ver
+`supabase/migrations/20260812154843_fix_returning_rls_recheck_self_referential_policy.sql`
+para as três funções corrigidas e o racional completo. Verificado por
+reprodução isolada antes e depois da correção, dentro de transações
+sempre revertidas, contra o projeto remoto real — não apenas assumido.
+`companies`/`decision_makers` (também usadas por `create_client_project`)
+não precisaram de correção: suas políticas de `SELECT` satisfazem o
+chamador diretamente por papel (`current_user_is_owner_or_admin()`/
+`current_user_has_role('salesperson')`), nunca por uma sub-consulta
+autorreferencial.
+
+**Custo real da verificação deste bug:** confirmar que
+`create_client_project` funcionava de ponta a ponta depois da correção
+exigiu uma chamada real (com o trigger de alocação de código ativo), que
+consumiu um `project_code` real: `project_code_seq` avançou de `23` para
+`24`. Não revertido via `setval()` — mesma regra de nunca resetar uma
+sequência de produção. `manager_code_seq` não foi afetado.
+
+### 14.2 Como foi validado
+
+37 → 57 asserções em `npm run verify:rls` (as 28 originais da Sessão 2,
+9 do fluxo de projetos da Sessão 3, 20 novas de tarefas/recorrência/
+outbox desta sessão), todas passando, dentro de transações sempre
+revertidas, com claims de JWT simuladas — não é login real. Confirmado:
+nenhuma sequência avançou durante o próprio verificador, nenhuma fixture
+de tarefa/regra/outbox permanece após o `rollback;`.

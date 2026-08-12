@@ -15,4 +15,14 @@ select
   (select count(*) from manager_profiles where id::text like 'f0000000-%') as leftover_manager_profiles,
   (select count(*) from companies where id::text like 'f0000000-%') as leftover_companies,
   (select count(*) from projects where id::text like 'f0000000-%') as leftover_projects,
-  (select count(*) from project_assignments where project_id::text like 'f0000000-%') as leftover_project_assignments;
+  (select count(*) from project_assignments where project_id::text like 'f0000000-%') as leftover_project_assignments,
+  -- Dia 6, Sessão 1: nenhuma tarefa/regra de recorrência de fixture pode
+  -- sobreviver ao rollback também.
+  (select count(*) from tasks where organization_id::text like 'f0000000-%') as leftover_tasks,
+  (select count(*) from task_recurrence_rules where organization_id::text like 'f0000000-%') as leftover_task_recurrence_rules,
+  (select count(*) from task_recurrence_occurrences where rule_id in (
+    select id from task_recurrence_rules where organization_id::text like 'f0000000-%'
+  )) as leftover_task_recurrence_occurrences,
+  (select count(*) from task_trello_outbox where task_id in (
+    select id from tasks where organization_id::text like 'f0000000-%'
+  )) as leftover_task_trello_outbox;

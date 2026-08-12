@@ -6,6 +6,8 @@ import { StateBlock } from "@/components/app/StateBlock";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { TODAY_SECTIONS } from "@/config/information-architecture";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { listTasksDueToday } from "@/server/tasks/queries";
+import { TASK_STATUS_KIND, TASK_STATUS_LABELS } from "@/lib/tasks/labels";
 
 // Always re-checks the session. The /app layout redirects unauthenticated
 // access before this page renders.
@@ -18,6 +20,8 @@ export default async function AppHomePage() {
   if (!user) {
     return null;
   }
+
+  const tasksDueToday = await listTasksDueToday();
 
   return (
     <>
@@ -55,29 +59,54 @@ export default async function AppHomePage() {
             >
               Ver modelo Cliente 360
             </Link>
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                disabled
-                aria-describedby="revisar-tarefas-note"
-                className="rounded-md border border-zinc-300 bg-zinc-50 px-3 py-2 text-left text-sm font-medium text-zinc-500 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
-              >
-                Revisar tarefas reais
-              </button>
-              <p
-                id="revisar-tarefas-note"
-                className="text-xs text-zinc-500 dark:text-zinc-400"
-              >
-                Disponível quando houver tarefas reais.
-              </p>
-            </div>
+            <Link
+              href="/app/producao"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Revisar tarefas reais
+            </Link>
           </div>
         </Card>
       </section>
 
       <section>
         <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-          O que precisa ser feito hoje?
+          Tarefas de hoje (dados reais)
+        </h2>
+        {tasksDueToday.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+            Nenhuma tarefa com prazo para hoje visível para sua conta.
+          </p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {tasksDueToday.map((task) => (
+              <li
+                key={task.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800"
+              >
+                <span className="text-zinc-900 dark:text-zinc-100">
+                  {task.title}
+                  {task.dueTime ? ` · ${task.dueTime}` : ""}
+                </span>
+                <StatusBadge
+                  status={TASK_STATUS_KIND[task.status]}
+                  label={TASK_STATUS_LABELS[task.status]}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link
+          href="/app/producao"
+          className="mt-3 inline-block text-xs font-medium text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
+        >
+          Ver todas as tarefas em Produção
+        </Link>
+      </section>
+
+      <section>
+        <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+          O que mais precisa de atenção?
         </h2>
         <div className="mt-3 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {TODAY_SECTIONS.map((section) => (
@@ -96,7 +125,7 @@ export default async function AppHomePage() {
           Estado atual
         </h2>
         <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-          Nenhum dado real disponível. Banco operacional, IA, Trello, Google,
+          Projetos e tarefas já usam dados reais do banco. IA, Trello, Google,
           Cremona, Meta Ads e rotinas automáticas ainda não estão conectados.
         </p>
       </Card>

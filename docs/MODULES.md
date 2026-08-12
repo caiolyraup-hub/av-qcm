@@ -226,6 +226,15 @@
 - **Dia principal:** Dia 6 (necessário antes do quadro do Trello).
   **Dependências:** Dia 5. **Validação final:** Dia 14 (rotina diária e
   reunião semanal, quando as recorrências completas entram em uso).
+- **Implementado no Dia 6, Sessão 1:** criar/atualizar (responsável,
+  prazo)/concluir/reabrir/cancelar/arquivar tarefa, todas transacionais e
+  auditadas (`public.create_task` e demais, `supabase/migrations/
+20260812151304_create_task_workflow_functions.sql`); fundação de
+  recorrência determinística com idempotência real por constraint única
+  (`public.generate_task_occurrence`) — nenhum agendador rodando ainda.
+  Cálculo de dia útil/feriado continua bloqueado por Q-OPS-02
+  (`docs/OPEN_QUESTIONS.md`), não implementado. Detalhe completo em
+  `docs/TASKS_AND_RECURRENCES.md`.
 
 ## 8. Trello
 
@@ -248,6 +257,11 @@
   resolução (a favor da AV, por definição arquitetural).
 - **Dia principal:** Dia 6 (Trello). **Dependências:** Dia 6/Tarefas.
   **Validação final:** Dia 6.
+- **Preparado no Dia 6, Sessão 1, não implementado:** contrato de dados
+  (`trello_board_links`, `task_trello_links`, `task_trello_outbox` —
+  mapeamento, idempotência, outbox durável) e pesquisa da API oficial do
+  Trello, documentados em `docs/TRELLO_INTEGRATION.md`. **Nenhum quadro,
+  lista ou card real foi criado nesta sessão** — isso é o Dia 6, Sessão 2.
 
 ## 9. Google Workspace
 

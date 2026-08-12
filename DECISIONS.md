@@ -1418,3 +1418,75 @@ transfer_project_manager`, `security invoker`, `search_path` vazio,
 trigger` toma um lock `ACCESS EXCLUSIVE` em `manager_profiles`/
   `projects` até o `rollback;` — rode o verificador fora de horário de
   uso concorrente real da aplicação.
+
+### Vocabulário de estados de tarefa: perguntado a Caio antes de escrever a migration
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 1).
+- **Contexto:** `docs/DOMAIN.md` seção 7 já definia máquinas de estado
+  para Projeto/Reunião/Conteúdo/Relatório/Integração, nunca para Tarefa —
+  lacuna deliberada, não esquecimento. O prompt da sessão exigia parar
+  antes de escrever a migration e perguntar, em vez de transformar uma
+  sugestão de UI em regra de negócio permanente silenciosamente.
+- **Decisão:** Caio escolheu o modelo de 4 estados: `pendente →
+em_andamento → concluida`, `pendente|em_andamento → cancelada`,
+  `concluida → em_andamento` (reabrir). Nenhuma outra transição existe.
+- **Consequência:** `public.update_task_status` só aceita esse grafo
+  exato; `archived_at` fica fora do enum de status (mesmo padrão de
+  `projects.archived_at`), para não inventar um quinto estado que Caio
+  não aprovou.
+
+### `RETURNING` + política de `SELECT` autorreferencial: bug crítico real, não hipotético
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 1).
+- **Contexto:** `INSERT ... RETURNING <col>` reavalia a política de
+  `SELECT` da tabela sobre a linha recém-criada (comportamento
+  documentado do Postgres). Onde essa política precisa de uma
+  sub-consulta que relê a mesma tabela pelo `id` (o padrão usado por
+  `current_user_can_access_project`/`current_user_can_access_task`), essa
+  sub-consulta não enxergava a própria linha — reproduzido isolado,
+  contra o Postgres remoto real, fora de qualquer função/policy deste
+  projeto, antes de ser atribuído com confiança à causa raiz.
+- **Decisão:** gerar o `id` explicitamente (`gen_random_uuid()`) antes do
+  `INSERT`, nunca depender de `RETURNING` numa tabela cuja política de
+  `SELECT` se autorreferencia. Corrigido em `create_client_project` (Dia
+  5, Sessão 3, já em produção — nunca antes exercitado com sucesso
+  ponta a ponta), `create_task` e `generate_task_occurrence`.
+- **Consequência:** confirmar a correção de `create_client_project`
+  exigiu uma chamada real com o trigger de alocação de código ativo,
+  consumindo um `project_code` real (`project_code_seq` 23→24) — custo
+  aceito e registrado, não revertido via `setval()`. Lição registrada
+  para qualquer função futura que combine `security invoker` + `RETURNING`
+  - uma política de `SELECT` que relê a própria tabela pelo `id`.
+
+### Fundação de recorrência sem agendador: idempotência garantida por `UNIQUE`, não por código
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 1).
+- **Contexto:** o prompt da sessão pedia preparar recorrência diária/
+  semanal/mensal sem implementar um agendador de produção (cron, fila,
+  worker em background) nesta sessão.
+- **Decisão:** `task_recurrence_occurrences` com `unique(rule_id,
+occurrence_date)` é a garantia real; `public.generate_task_occurrence`
+  existe como ponto de entrada determinístico e idempotente (bloqueia a
+  linha da regra, checa a ocorrência existente antes de criar), chamável
+  manualmente hoje, por um agendador real numa sessão futura.
+- **Consequência:** a prova de idempotência é testável agora (validado
+  contra o Postgres remoto real: chamar duas vezes devolve a mesma
+  tarefa) sem exigir nenhuma infraestrutura de agendamento nesta sessão.
+
+### Trello: contrato de dados nesta sessão, credenciais e mutações reais só na próxima
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 1).
+- **Contexto:** o prompt da sessão proibia criar quadro/lista/card real,
+  mas pedia pesquisa na documentação oficial e uma verificação opcional
+  somente leitura se Caio configurasse credenciais.
+- **Decisão:** `trello_board_links`/`task_trello_links`/
+  `task_trello_outbox` preparam o contrato (mapeamento, idempotência,
+  outbox durável) sem chamar a API real. Método de autenticação
+  escolhido — chave de API + token gerados manualmente por Caio (não o
+  fluxo interativo `/1/authorize` nem OAuth 1.0 completo, pensados para
+  aplicações terceiras autorizando contas de outras pessoas, não para uma
+  integração servidor-a-servidor com o próprio workspace da QCM).
+- **Consequência:** `scripts/verify-trello-connection.mjs` só roda (e só
+  faz `GET`) se `TRELLO_API_KEY`/`TRELLO_TOKEN` existirem em
+  `.env.local`; sem elas, a sessão termina normalmente reportando a
+  conexão real como não testada.

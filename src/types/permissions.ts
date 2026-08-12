@@ -11,6 +11,7 @@ export type PermissionDomain =
   | "roles"
   | "projects"
   | "onboarding"
+  | "tasks"
   | "conversations"
   | "audit"
   | "rosa"

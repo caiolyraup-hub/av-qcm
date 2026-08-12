@@ -433,7 +433,28 @@
   validação final Dia 20.
 - **Critério futuro de aceite:** qualquer conflito entre AV e sistema
   externo é resolvido a favor da AV, com teste de reconciliação.
-- **Situação atual:** Não implementado.
+- **Situação atual:** Não implementado. **Dia 6, Sessão 1:** contrato de
+  dados preparado (`trello_board_links`/`task_trello_links`/
+  `task_trello_outbox`), nenhum quadro/lista/card real criado — ver
+  `docs/TRELLO_INTEGRATION.md`.
+
+### REQ-OPS-04 — Modelo de tarefa da AV como fonte da verdade (Dia 6, Sessão 1)
+
+- **Regra de negócio:** `docs/DOMAIN.md` seção 7.6 (ciclo de vida
+  aprovado por Caio) e seção 5.9/13 (AV como fonte da verdade).
+- **Fluxo relacionado:** não aplicável a um único fluxo — fundação
+  transversal consumida por outros módulos (onboarding, operação
+  semanal, ciclo mensal).
+- **Módulo responsável:** `MODULES.md` módulo 7.
+- **Risco relacionado:** `docs/RISKS.md` R-13 (reprocessamento/duplicidade).
+- **Dia previsto:** Dia 6. **Validação final:** Dia 14.
+- **Critério futuro de aceite:** criação/atribuição/prazo/conclusão/
+  reabertura/cancelamento/arquivamento sempre atômicos e auditados; RLS
+  nega por padrão organização/projeto/papel fora de escopo; nenhuma
+  duplicata de ocorrência recorrente.
+- **Situação atual:** Implementado e validado contra o Postgres remoto
+  real (57 asserções, `npm run verify:rls`) e localmente (Vitest). Cálculo
+  de dia útil/feriado continua bloqueado por Q-OPS-02.
 
 ### REQ-INT-02 — Idempotência de webhooks e integrações
 

@@ -731,3 +731,71 @@ carteira` (carteira real por gestor, RLS decide o escopo sem duplicar
   distintos (só existe um gestor real hoje, Caio/001) — ver relatório
   final da sessão para o detalhe completo de cada limitação.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 6, Sessão 1 (2026-08-12) — Fundação de tarefas e contrato do Trello
+
+- **Objetivo:** fundação interna de tarefas que se tornará a fonte da
+  verdade para o futuro espelho no Trello: modelo de dados, permissões/
+  RLS, criação/listagem/edição/conclusão reais na AV, histórico/
+  auditoria, contrato técnico de projeção no Trello, detecção segura de
+  configuração e verificação opcional somente leitura, e fundação de
+  idempotência. Nenhum quadro/card real criado (Dia 6, Sessão 2).
+- **Antes de implementar:** baseline verificado (branch
+  `d05-s03-projects-portfolio`, commit `1dade31d...`, confirmado local e
+  remoto); sequências conferidas (`manager_code_seq`=17,
+  `project_code_seq`=23, batendo com o relatório anterior). Apresentada a
+  validação pendente do Dia 5 a Caio — ele optou por testar agora,
+  criando um projeto real através de `/app/clientes/novo`.
+- **Dois pontos de decisão perguntados a Caio antes de codificar** (nenhum
+  inventado): (1) vocabulário de estados de tarefa — `docs/DOMAIN.md`
+  nunca definiu isso; Caio escolheu `pendente → em_andamento →
+concluida`, `pendente|em_andamento → cancelada`, `concluida →
+em_andamento` (reabrir); (2) estrutura padrão de listas do quadro
+  Trello — não documentada em lugar nenhum; Caio aprovou espelhar
+  exatamente os quatro estados de tarefa.
+- **Implementado:** `tasks`/`task_recurrence_rules`/
+  `task_recurrence_occurrences`/`trello_board_links`/`task_trello_links`/
+  `task_trello_outbox` (`supabase/migrations/
+20260812151301_create_tasks_schema.sql`); seis funções
+  `security invoker` (`create_task`, `update_task_status`,
+  `update_task_assignment`, `update_task_due_date`, `archive_task`,
+  `generate_task_occurrence` — `20260812151304_create_task_workflow_
+functions.sql`); domínio `tasks` novo na matriz de permissões;
+  `/app/producao` (lista real, criação, transições, arquivamento, edição
+  de responsável/prazo) e seção "Tarefas de hoje" real em "Hoje";
+  pesquisa da API oficial do Trello e contrato documentado em
+  `docs/TRELLO_INTEGRATION.md`; `scripts/verify-trello-connection.mjs`
+  (opcional, só leitura).
+- **Bug crítico real encontrado e corrigido, afetando produção:**
+  `INSERT ... RETURNING <col>` reavalia a política de `SELECT` sobre a
+  linha recém-criada — quando essa política precisa de uma sub-consulta
+  que relê a mesma tabela pelo `id` (`current_user_can_access_project`/
+  `current_user_can_access_task`), a reavaliação não enxergava a própria
+  linha, mesmo a mesma linha sendo visível a qualquer instrução separada
+  e posterior na mesma transação. Isso afetava **`create_client_project`
+  (Dia 5, Sessão 3, já em produção, nunca antes exercitado com sucesso de
+  ponta a ponta)** além das duas funções novas desta sessão. Reproduzido
+  isolado contra o Postgres remoto real antes de ser atribuído com
+  confiança à causa raiz; corrigido gerando o `id` explicitamente antes
+  do insert, sem depender de `RETURNING`, nas três funções afetadas —
+  detalhe completo em `docs/RLS.md` seção 14 e `DECISIONS.md`. Confirmar
+  a correção de `create_client_project` consumiu um `project_code` real
+  (`project_code_seq` 23→24) — custo aceito e registrado, não revertido.
+  Um segundo bug real e menor: parâmetros opcionais de RPC sem `default
+null` faziam o gerador de tipos do Supabase marcá-los como obrigatórios
+  no TypeScript — corrigido com uma migration nova adicionando os
+  defaults, mesmo padrão já usado por `p_reason`.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (518/518 — 90 testes novos),
+  `npm run build`, `npm run format:check` — todos com sucesso.
+  `npm run verify:remote` (sem regressão) e `npm run verify:rls`
+  (57/57 asserções, 20 novas de tarefas/recorrência/outbox, incluindo a
+  prova real de idempotência de `generate_task_occurrence`) rodados
+  contra o serviço real. `npm run verify:trello` executado sem
+  credenciais configuradas — reportou corretamente a ausência de
+  configuração, sem falhar.
+- **Não validado nesta sessão:** conexão real com o Trello (nenhuma
+  credencial configurada); projeção real de tarefa em card. Resultado da
+  validação manual do Dia 5 e o que mais ficou pendente: ver relatório
+  final da sessão.
+- **Commit final:** ver hash registrado no relatório final da sessão.

@@ -1,5 +1,44 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 6, Sessão 1
+
+Fundação de tarefas internas (fonte de verdade para o futuro espelho no
+Trello): modelo físico (`tasks`, `task_recurrence_rules`,
+`task_recurrence_occurrences`, `trello_board_links`, `task_trello_links`,
+`task_trello_outbox`), RLS, cinco funções transacionais
+(`create_task`/`update_task_status`/`update_task_assignment`/
+`update_task_due_date`/`archive_task`) mais `generate_task_occurrence`
+para a recorrência. `/app/producao` e a seção "Tarefas de hoje" em "Hoje"
+passaram a consultar dados reais.
+
+Vocabulário de estados de tarefa não existia em `docs/DOMAIN.md` — a
+sessão parou antes de escrever a migration e perguntou a Caio (ver
+`DECISIONS.md`). Estrutura padrão de listas do Trello também não estava
+documentada — também perguntada e aprovada antes de virar contrato
+(`docs/TRELLO_INTEGRATION.md`).
+
+**Bug crítico real encontrado e corrigido:** `INSERT ... RETURNING`
+reavalia a política de `SELECT` sobre a linha recém-criada, e essa
+reavaliação não enxergava a própria linha quando a política precisa de
+uma sub-consulta autorreferencial (`current_user_can_access_project`/
+`current_user_can_access_task`). Isso afetava `create_client_project`
+(Dia 5, Sessão 3, **já em produção**, nunca antes exercitado com sucesso
+de ponta a ponta) além das duas funções novas desta sessão. Corrigido
+gerando o `id` explicitamente antes do insert — ver `docs/RLS.md` seção
+14 e `DECISIONS.md` para o relato completo, incluindo o custo real de
+verificação (um `project_code` real consumido, `project_code_seq` 23→24).
+
+518 testes locais passando (90 novos), suíte obrigatória completa verde.
+57/57 asserções de persona contra o Postgres remoto real (28 da Sessão 2
+
+- 9 de projetos da Sessão 3 + 20 de tarefas/recorrência/outbox desta
+  sessão), incluindo a prova real de idempotência de
+  `generate_task_occurrence`. Nenhum quadro/lista/card real criado no
+  Trello — isso é o Dia 6, Sessão 2. Cálculo de dia útil/feriado continua
+  bloqueado por Q-OPS-02, não implementado. Ver o relatório final da sessão
+  para o detalhe completo, incluindo o resultado da validação manual do
+  Dia 5 pendente e o que ainda não foi validado.
+
 ## Atualização Dia 5, Sessão 3
 
 Primeira sessão funcional de "Projetos e carteira": criação, listagem,

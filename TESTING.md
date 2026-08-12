@@ -407,6 +407,41 @@ test` pelo mesmo motivo de `verify:remote` (`AGENTS.md` seção 8) e por
   `docs/RLS.md` seção 13.
 - Total após esta sessão: 428 testes locais (61 novos).
 
+### Dia 6, Sessão 1 — fundação de tarefas e contrato do Trello
+
+- `tests/tasks-validation.test.ts`: validação pura de criação/transição/
+  reatribuição/prazo/arquivamento de tarefa (sem banco) — título
+  obrigatório, formato de UUID/data/hora, e o grafo exato de transições
+  aprovado por Caio (`isAllowedTaskTransition`).
+- `tests/tasks-workflow.test.ts`: mesma estratégia de leitura de string,
+  agora sobre as migrations de tarefas — estados/timezone/constraints do
+  schema, unicidade real de ocorrência de recorrência e de mapeamento
+  Trello, nenhuma credencial nas migrations, as seis funções
+  `security invoker` com `EXECUTE` revogado de `PUBLIC`/`anon`, e as duas
+  migrations de correção de bugs reais (defaults `null` ausentes;
+  `RETURNING` + política autorreferencial).
+- `tests/tasks-app-layer.test.ts`: páginas usam os módulos reais de
+  consulta, `listTasksDueToday` usa `America/Maceio` explícito (nunca
+  `toISOString()` do servidor), server actions só leem os campos
+  documentados e checam a permissão certa antes do RPC certo, nenhum
+  erro de RPC repassado cru, `scripts/verify-trello-connection.mjs` só
+  faz `GET`, nenhum código sob `src/app`/`src/components` referencia
+  `TRELLO_API_KEY`/`TRELLO_TOKEN` (nunca alcançável pelo navegador).
+- `tests/permissions.test.ts` estendido: cada papel (vendedor, gestor,
+  operacional) com o escopo de tarefa exatamente documentado; um papel
+  desconhecido não recebe nenhuma permissão `tasks.*`.
+- `tests/accessibility.test.ts`/`tests/app-shell.test.ts` ajustados: a
+  ação "Revisar tarefas reais" em Hoje deixou de ser um botão desabilitado
+  (tarefa real existe agora); `/app/producao` saiu da lista de rotas que
+  usam o modelo estrutural genérico.
+- Comportamento real contra o Postgres remoto (não repetido localmente):
+  20 novas asserções em `npm run verify:rls` (total 57), incluindo a
+  prova real de idempotência de `generate_task_occurrence` (duas chamadas
+  para a mesma ocorrência devolvem a mesma tarefa) e a confirmação de que
+  o bug de `RETURNING` foi corrigido de verdade — ver `docs/RLS.md`
+  seção 14.
+- Total após esta sessão: 518 testes locais (90 novos).
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

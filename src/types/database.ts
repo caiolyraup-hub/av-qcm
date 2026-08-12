@@ -551,6 +551,398 @@ export type Database = {
         };
         Relationships: [];
       };
+      task_recurrence_occurrences: {
+        Row: {
+          created_at: string;
+          id: string;
+          occurrence_date: string;
+          rule_id: string;
+          task_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          occurrence_date: string;
+          rule_id: string;
+          task_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          occurrence_date?: string;
+          rule_id?: string;
+          task_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_recurrence_occurrences_rule_id_fkey";
+            columns: ["rule_id"];
+            isOneToOne: false;
+            referencedRelation: "task_recurrence_rules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_recurrence_occurrences_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_recurrence_rules: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          day_of_month: number | null;
+          day_of_week: number | null;
+          description_template: string | null;
+          frequency: string;
+          id: string;
+          is_paused: boolean;
+          organization_id: string;
+          project_id: string | null;
+          responsible_user_id: string | null;
+          title_template: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          day_of_month?: number | null;
+          day_of_week?: number | null;
+          description_template?: string | null;
+          frequency: string;
+          id?: string;
+          is_paused?: boolean;
+          organization_id: string;
+          project_id?: string | null;
+          responsible_user_id?: string | null;
+          title_template: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          day_of_month?: number | null;
+          day_of_week?: number | null;
+          description_template?: string | null;
+          frequency?: string;
+          id?: string;
+          is_paused?: boolean;
+          organization_id?: string;
+          project_id?: string | null;
+          responsible_user_id?: string | null;
+          title_template?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_recurrence_rules_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_recurrence_rules_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_recurrence_rules_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_recurrence_rules_responsible_user_id_fkey";
+            columns: ["responsible_user_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_trello_links: {
+        Row: {
+          board_link_id: string;
+          created_at: string;
+          external_card_id: string | null;
+          external_card_url: string | null;
+          id: string;
+          idempotency_key: string;
+          last_error_category: string | null;
+          last_synced_at: string | null;
+          retry_count: number;
+          sync_state: string;
+          task_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          board_link_id: string;
+          created_at?: string;
+          external_card_id?: string | null;
+          external_card_url?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          last_error_category?: string | null;
+          last_synced_at?: string | null;
+          retry_count?: number;
+          sync_state?: string;
+          task_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          board_link_id?: string;
+          created_at?: string;
+          external_card_id?: string | null;
+          external_card_url?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          last_error_category?: string | null;
+          last_synced_at?: string | null;
+          retry_count?: number;
+          sync_state?: string;
+          task_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_trello_links_board_link_id_fkey";
+            columns: ["board_link_id"];
+            isOneToOne: false;
+            referencedRelation: "trello_board_links";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_trello_links_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: true;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_trello_outbox: {
+        Row: {
+          attempt_count: number;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          last_attempted_at: string | null;
+          last_error_category: string | null;
+          operation: string;
+          status: string;
+          task_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          attempt_count?: number;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string;
+          last_attempted_at?: string | null;
+          last_error_category?: string | null;
+          operation: string;
+          status?: string;
+          task_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempt_count?: number;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string;
+          last_attempted_at?: string | null;
+          last_error_category?: string | null;
+          operation?: string;
+          status?: string;
+          task_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_trello_outbox_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          archived_at: string | null;
+          completed_at: string | null;
+          completed_by: string | null;
+          created_at: string;
+          created_by: string;
+          description: string | null;
+          due_date: string | null;
+          due_time: string | null;
+          due_timezone: string;
+          id: string;
+          idempotency_key: string | null;
+          organization_id: string;
+          project_id: string | null;
+          responsible_user_id: string | null;
+          source: string;
+          source_reference_id: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          archived_at?: string | null;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          created_at?: string;
+          created_by: string;
+          description?: string | null;
+          due_date?: string | null;
+          due_time?: string | null;
+          due_timezone?: string;
+          id?: string;
+          idempotency_key?: string | null;
+          organization_id: string;
+          project_id?: string | null;
+          responsible_user_id?: string | null;
+          source?: string;
+          source_reference_id?: string | null;
+          status?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          due_date?: string | null;
+          due_time?: string | null;
+          due_timezone?: string;
+          id?: string;
+          idempotency_key?: string | null;
+          organization_id?: string;
+          project_id?: string | null;
+          responsible_user_id?: string | null;
+          source?: string;
+          source_reference_id?: string | null;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tasks_completed_by_fkey";
+            columns: ["completed_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_responsible_user_id_fkey";
+            columns: ["responsible_user_id"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      trello_board_links: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          external_board_id: string | null;
+          external_board_url: string | null;
+          id: string;
+          last_error_category: string | null;
+          last_synced_at: string | null;
+          organization_id: string;
+          project_id: string | null;
+          status_list_map: Json;
+          sync_state: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          external_board_id?: string | null;
+          external_board_url?: string | null;
+          id?: string;
+          last_error_category?: string | null;
+          last_synced_at?: string | null;
+          organization_id: string;
+          project_id?: string | null;
+          status_list_map?: Json;
+          sync_state?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          external_board_id?: string | null;
+          external_board_url?: string | null;
+          id?: string;
+          last_error_category?: string | null;
+          last_synced_at?: string | null;
+          organization_id?: string;
+          project_id?: string | null;
+          status_list_map?: Json;
+          sync_state?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trello_board_links_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trello_board_links_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trello_board_links_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           assigned_at: string;
@@ -592,6 +984,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      archive_task: { Args: { p_task_id: string }; Returns: undefined };
       create_client_project: {
         Args: {
           p_company_name: string;
@@ -601,12 +994,39 @@ export type Database = {
         };
         Returns: string;
       };
+      create_task: {
+        Args: {
+          p_description?: string;
+          p_due_date?: string;
+          p_due_time?: string;
+          p_project_id?: string;
+          p_responsible_user_id?: string;
+          p_title: string;
+        };
+        Returns: string;
+      };
+      generate_task_occurrence: {
+        Args: { p_occurrence_date: string; p_rule_id: string };
+        Returns: string;
+      };
       transfer_project_manager: {
         Args: {
           p_manager_code: string;
           p_project_code: string;
           p_reason?: string;
         };
+        Returns: undefined;
+      };
+      update_task_assignment: {
+        Args: { p_responsible_user_id?: string; p_task_id: string };
+        Returns: undefined;
+      };
+      update_task_due_date: {
+        Args: { p_due_date?: string; p_due_time?: string; p_task_id: string };
+        Returns: undefined;
+      };
+      update_task_status: {
+        Args: { p_new_status: string; p_reason?: string; p_task_id: string };
         Returns: undefined;
       };
     };
