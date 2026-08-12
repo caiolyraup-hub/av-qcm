@@ -377,3 +377,57 @@ supabase_migrations.schema_migrations order by version;"` para ver
   em uma sessão futura dedicada a isso.
 - Nenhuma conta de teste com papel `salesperson`/`operational` isolado foi
   criada — só a de Caio (`owner`/`administrator`/`manager`).
+
+## 14. Dia 5, Sessão 3 — projetos e carteira
+
+Quatro migrations novas aplicadas contra o projeto vinculado real via
+`npx supabase db push --linked`, nesta ordem:
+
+1. `20260812124559_create_project_workflow_functions.sql` —
+   `public.create_client_project`/`public.transfer_project_manager`
+   (`security invoker`, detalhe completo em `docs/RLS.md` seção 13).
+2. `20260812125155_grant_private_schema_usage_to_authenticated.sql` —
+   corrige um bug real (`permission denied for schema private`) pego ao
+   testar a migration 1 contra o banco remoto real.
+3. `20260812125330_fix_prevent_code_update_generic_trigger.sql` — corrige
+   um bug real e pré-existente (`record "new" has no field
+"manager_code"`) no trigger `prevent_code_update()` do Dia 2, Sessão 1,
+   também só descoberto ao testar a migration 1 contra o banco remoto
+   real.
+4. `20260812130837_pin_search_path_prevent_code_update.sql` — corrige um
+   WARN novo de advisor (`function_search_path_mutable`) causado pela
+   correção 3.
+
+`npx supabase migration list --linked` confirma as quatro no histórico
+remoto, na mesma ordem local/remoto, sem divergência.
+
+### 14.1 Sequências — nenhuma avançou nesta sessão
+
+`manager_code_seq` e `project_code_seq` permanecem exatamente onde a
+Sessão 2 as deixou: `17` e `23`. Conferido antes de qualquer migration
+desta sessão, depois de cada migration, e depois de cada execução de
+`npm run verify:rls` (agora corrigido — seção 13 de `docs/RLS.md`):
+nenhuma leitura, em nenhum ponto desta sessão, mostrou um valor diferente
+desses dois. Nenhum `setval()` foi executado.
+
+### 14.2 Advisors depois desta sessão
+
+`npx supabase db advisors --linked --type security`: um único achado,
+`auth_leaked_password_protection` (WARN) — já documentado, indisponível
+no plano gratuito atual, não é alvo desta sessão.
+`npx supabase db advisors --linked --type performance`: nenhum achado.
+
+### 14.3 O que não foi validado com login real
+
+Toda a validação desta sessão contra o Postgres remoto real usou claims
+de JWT simuladas dentro de transações revertidas
+(`scripts/rls-persona-check.sql`), o mesmo método já em uso desde o Dia 5,
+Sessão 2 — não é login real do Supabase Auth. As páginas novas
+(`/app/clientes`, `/app/clientes/[projectCode]`,
+`/app/clientes/[projectCode]/atribuir`, `/app/clientes/novo`,
+`/app/carteira`) foram verificadas por `npm run typecheck`/`build` (a
+consulta PostgREST compila e o tipo bate com `src/types/database.ts`
+regenerado desta sessão) mas **não foram abertas num navegador
+autenticado por este agente** — não há credencial real disponível para
+isso. A validação funcional real fica com Caio (ver `RUNBOOK.md`/relatório
+final da sessão).

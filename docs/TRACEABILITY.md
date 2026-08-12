@@ -61,7 +61,21 @@
   Proprietário/Rosa/Administrador (`docs/RLS.md` seção 5); nenhuma
   política de `DELETE` existe. Lógica de transferência em si (a
   funcionalidade que orquestra as duas operações) ainda não
-  implementada — fica para o Dia 5.
+  implementada — fica para o Dia 5. **Dia 5, Sessão 3:** implementada.
+  `public.transfer_project_manager` (`security invoker`,
+  `supabase/migrations/20260812124559_create_project_workflow_functions.sql`)
+  orquestra atribuição inicial e transferência numa única transação:
+  bloqueia projeto e atribuição atual (`select ... for update`), fecha a
+  atribuição anterior por `UPDATE` (nunca `DELETE`), insere a nova, atualiza
+  `projects.current_manager_id` e grava `audit_logs` — tudo ou nada.
+  Restrito a Proprietário/Administrador, validado contra o Postgres remoto
+  real (37/37 asserções, `npm run verify:rls`) incluindo rejeição de
+  gestor inativo, não-gestor, mesmo-gestor e transferência entre
+  organizações. Confirmação humana explícita exigida na interface
+  (`/app/clientes/[projectCode]/atribuir`) antes de qualquer chamada ao
+  RPC. Validação por um segundo gestor real via navegador não foi
+  possível nesta sessão (só existe um gestor real, Caio/001) — ver
+  relatório final da sessão.
 
 ### REQ-USR-01 — Código de gestor único, imutável, 3 algarismos
 

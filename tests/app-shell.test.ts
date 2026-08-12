@@ -101,22 +101,33 @@ describe("shell interno da aplicação", () => {
     ).toBe(true);
   });
 
-  it("as páginas internas usam estrutura comum de arquitetura operacional", () => {
+  it("as páginas internas ainda em preparação usam estrutura comum de arquitetura operacional", () => {
     const layout = read("src/app/app/layout.tsx");
     expect(layout).toContain("<AppShell");
 
+    // clientes e carteira saíram desta lista no Dia 5, Sessão 3: passaram a
+    // consultar dados reais (queries.ts) em vez do modelo estrutural
+    // genérico — ver o teste seguinte para o que substitui esta checagem
+    // para essas duas rotas.
     for (const route of [
-      "clientes",
       "producao",
       "aprovacoes",
       "relatorios",
       "reunioes",
-      "carteira",
       "configuracoes",
     ]) {
       expect(read(`src/app/app/${route}/page.tsx`)).toContain(
         "OperationalRoutePage",
       );
+    }
+  });
+
+  it("clientes e carteira usam os mesmos primitivos de UI compartilhados (PageHeader/Card), não uma estrutura própria", () => {
+    for (const route of ["clientes", "carteira"]) {
+      const source = read(`src/app/app/${route}/page.tsx`);
+      expect(source).toContain("PageHeader");
+      expect(source).toContain("Card");
+      expect(source).not.toContain("OperationalRoutePage");
     }
   });
 });

@@ -439,20 +439,26 @@ linha do schema físico.
 - **Probabilidade inicial:** Baixa hoje (nenhuma aplicação escreve nesta
   tabela ainda), mas é uma decisão de modelagem em aberto, não um
   detalhe de implementação.
-- **Mitigação prevista no MVP:** deliberadamente **não corrigida** nesta
-  sessão — o momento exato em que um projeto passa a ter um gestor
-  atribuído (na criação? em uma etapa separada do onboarding?) é decisão
-  do fluxo real de atribuição, que pertence ao módulo "Carteira,
-  atribuição e transferência" (Dia 5), não a esta revisão de segurança.
-  Forçar `NOT NULL` agora, sem esse fluxo definido, arriscaria travar o
-  Dia 5 com uma escolha prematura.
-- **O que deve ser testado depois:** no Dia 5, decidir se
-  `current_manager_id` passa a ser `NOT NULL` (com atribuição obrigatória
-  no mesmo passo que a criação do projeto) ou se permanece opcional com
-  um estado `stage = 'draft'` explicitamente representando "ainda sem
-  gestor" — e testar a decisão escolhida.
+- **Decisão tomada (Dia 5, Sessão 3):** `current_manager_id` permanece
+  opcional — a segunda opção listada acima. Um projeto é criado sem
+  gestor (`stage = 'draft'`, `current_manager_id = null`) por
+  `public.create_client_project`; a atribuição é um passo separado e
+  explícito por `public.transfer_project_manager`, restrito a
+  Proprietário/Administrador (mesma regra de
+  `project_assignments_insert_owner_or_admin`). Isso combina com o
+  desenho já existente de `project_assignments` (histórico apensável,
+  Dia 2 Sessão 1) e com o Fluxo 17 (`docs/FLOWS.md`): o cadastro inicial é
+  feito pelo vendedor, o repasse à operação (com gestor) é uma decisão
+  humana posterior, nunca automática. `decision_maker_id` também
+  permanece opcional no schema, mas `create_client_project` sempre o
+  preenche no fluxo "novo cliente" (não há caminho de criação que deixe
+  esse campo nulo nesta sessão).
+- **O que ficou testado:** `/app/carteira` mostra explicitamente uma
+  seção "Projetos sem gestor" para Proprietário/Administrador — o estado
+  "sem dono" não é escondido nem tratado como erro, é uma situação normal
+  e visível até que alguém o atribua.
 - **Risco relacionado:** nenhum risco dedicado em `docs/RISKS.md` —
-  ameaça nova identificada nesta revisão.
+  ameaça identificada no Dia 5, Sessão 2, resolvida no Dia 5, Sessão 3.
 
 ### T-17 — Matriz de permissões da aplicação divergindo da RLS (Dia 3, Sessão 2)
 
@@ -500,17 +506,17 @@ linha do schema físico.
 
 ## Resumo de responsabilidade
 
-| Ameaça      | Status (Sessão 2)                                                        | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T-01        | Preparado (organization_id), RLS pendente                                | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                              |
-| T-02        | Preparado (histórico com um único gestor atual), RLS pendente            | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                     |
-| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes               | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                              |
-| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente   | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                      |
-| T-05        | Corrigido (`project_assignments` agora append-only)                      | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                |
-| T-06        | Já mitigado desde a Sessão 1                                             | Sem mudança                                                                                                                                                                                                                                                               |
-| T-07        | Revisado, sem achado; teste estático adicionado                          | Sem mudança                                                                                                                                                                                                                                                               |
-| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente | Sem mudança                                                                                                                                                                                                                                                               |
-| T-14        | Regra de domínio já decidida; aguarda UI                                 | Sem mudança                                                                                                                                                                                                                                                               |
-| T-15        | Identificado, documentado, correção adiada                               | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                             |
-| T-16        | Identificado, documentado, correção adiada para o Dia 5                  | Sem mudança                                                                                                                                                                                                                                                               |
-| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão      | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima) |
+| Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-01        | Preparado (organization_id), RLS pendente                                                                                       | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                              |
+| T-02        | Preparado (histórico com um único gestor atual), RLS pendente                                                                   | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                     |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes                                                                      | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                              |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente                                                          | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                      |
+| T-05        | Corrigido (`project_assignments` agora append-only)                                                                             | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                |
+| T-06        | Já mitigado desde a Sessão 1                                                                                                    | Sem mudança                                                                                                                                                                                                                                                               |
+| T-07        | Revisado, sem achado; teste estático adicionado                                                                                 | Sem mudança                                                                                                                                                                                                                                                               |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                                                        | Sem mudança                                                                                                                                                                                                                                                               |
+| T-14        | Regra de domínio já decidida; aguarda UI                                                                                        | Sem mudança                                                                                                                                                                                                                                                               |
+| T-15        | Identificado, documentado, correção adiada                                                                                      | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                             |
+| T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                 |
+| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima) |

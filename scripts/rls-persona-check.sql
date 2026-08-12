@@ -1,11 +1,63 @@
--- Isolated, rolled-back persona test for Day 5 Session 2 hardening.
--- Run manually via: npx supabase db query --linked -f scripts/rls-persona-check.sql
--- Wrapped entirely in BEGIN/ROLLBACK by the caller (see RUNBOOK.md) —
--- never run this without the surrounding transaction. Creates fixture
--- organizations/users/roles/projects clearly namespaced under the
--- f0000000-... prefix, exercises RLS as each persona via
--- SET LOCAL ROLE authenticated + request.jwt.claim.sub, and reports
--- PASS/FAIL per assertion. Nothing here is committed.
+-- Isolated, rolled-back persona test for RLS/authorization hardening.
+-- Run manually via: npm run verify:rls (scripts/verify-rls-remote.mjs wraps
+-- this file in BEGIN/ROLLBACK). Never run this file outside that wrapper.
+--
+-- Day 5, Session 3 correction (non-destructive fixture strategy):
+-- ---------------------------------------------------------------------
+-- Every previous run of this script (Day 5, Session 2) inserted its
+-- manager_profiles/projects fixtures as the connecting role (`postgres`,
+-- BYPASSRLS) *with no explicit code*, which let the existing BEFORE INSERT
+-- triggers (trg_manager_profiles_assign_code / trg_projects_assign_code,
+-- 20260811175107_harden_code_allocation_boundary.sql) run to completion.
+-- Those triggers' own authorization escape hatch for BYPASSRLS roles skips
+-- the *permission* check but still unconditionally calls
+-- private.next_manager_code()/next_project_code() — so every run burned 2
+-- manager codes + 3 project codes from the real, non-reversible
+-- manager_code_seq/project_code_seq, even though every fixture row was
+-- always rolled back. That accounts for the documented gap (manager_code_seq
+-- 1→17, project_code_seq 0→23 during Day 5 Session 2's development).
+--
+-- Fix: fixtures below get *explicit*, clearly out-of-range test codes
+-- ('900'/'901' for managers, '90001'-'90003' for projects — the real
+-- sequences are in the teens/twenties as of this session, so these are
+-- nowhere near colliding with genuine allocations for a long time; if
+-- real usage ever approaches these values, raise them here) inserted while
+-- the two allocation triggers are temporarily disabled — never through the
+-- trigger, so nextval() is never called by this script at all.
+--
+-- Method chosen, and why not the alternatives:
+--   * `ALTER TABLE ... DISABLE/ENABLE TRIGGER <name>` on exactly the two
+--     allocation triggers, wrapped inside the same BEGIN/ROLLBACK as
+--     everything else (DDL is transactional in Postgres — a ROLLBACK
+--     undoes the DISABLE exactly like any other statement, so it can never
+--     leak into a later transaction/connection). Chosen over
+--     `SET LOCAL session_replication_role = replica`, the other option
+--     named when this fix was scoped: that GUC requires superuser and, if
+--     available, disables *every* trigger on *every* table for the
+--     session (immutable-code guards, append-only guards, audit triggers
+--     included) — far more blast radius than the two triggers this fixture
+--     setup actually needs to bypass. `ALTER TABLE ... DISABLE TRIGGER`
+--     only needs ownership of the table (already true for the migration-
+--     applying connection) and touches nothing else.
+--   * Known, deliberately accepted trade-off: `ALTER TABLE` takes an
+--     ACCESS EXCLUSIVE lock on manager_profiles/projects for the rest of
+--     this transaction (Postgres does not release a DDL lock early just
+--     because a later statement re-enables the trigger) — any concurrent
+--     read or write against those two tables blocks until this script
+--     reaches ROLLBACK. The whole script runs in well under a second
+--     against these near-empty tables, but run it when no one is actively
+--     using the real application, same spirit as the existing "não rode em
+--     loop" guidance below.
+--
+-- Both triggers are explicitly re-enabled before any persona assertion
+-- runs, and restoration is verified by reading pg_trigger directly
+-- (tgenabled = 'O'), not inferred from test behavior — so every assertion
+-- below still exercises the real, production trigger/RLS stack, exactly
+-- as before this fix.
+--
+-- Not required, and not attempted here: no test backdoor callable by
+-- anon/authenticated, no permanent trigger disable, no service-role key,
+-- no setval() on either sequence.
 
 create temporary table test_results (
   id serial primary key,
@@ -20,6 +72,24 @@ create temporary table test_results (
 grant insert, select on test_results to authenticated;
 grant usage on sequence test_results_id_seq to authenticated;
 
+create temporary table seq_snapshot (
+  label text primary key,
+  manager_code_seq bigint not null,
+  project_code_seq bigint not null
+);
+
+insert into seq_snapshot (label, manager_code_seq, project_code_seq)
+select 'before',
+  (select last_value from manager_code_seq),
+  (select last_value from project_code_seq);
+
+-- ---------------------------------------------------------------------------
+-- Fixture setup — allocation triggers disabled, explicit test codes only.
+-- ---------------------------------------------------------------------------
+
+alter table manager_profiles disable trigger trg_manager_profiles_assign_code;
+alter table projects disable trigger trg_projects_assign_code;
+
 do $$
 declare
   v_org1 uuid := 'f0000000-0000-0000-0000-000000000001';
@@ -32,27 +102,19 @@ declare
   v_oper1  uuid := 'f0000000-0000-0000-0000-0000000000a6';
   v_norole1 uuid := 'f0000000-0000-0000-0000-0000000000a7';
   v_owner2 uuid := 'f0000000-0000-0000-0000-0000000000b1';
+  v_mgr_a_profile uuid := 'f0000000-0000-0000-0000-0000000000c1';
+  v_mgr_b_profile uuid := 'f0000000-0000-0000-0000-0000000000c2';
+  v_company_a uuid := 'f0000000-0000-0000-0000-0000000000d1';
+  v_company_b uuid := 'f0000000-0000-0000-0000-0000000000d2';
+  v_project_a uuid := 'f0000000-0000-0000-0000-0000000000e1';
+  v_project_b uuid := 'f0000000-0000-0000-0000-0000000000e2';
+  v_project_draft uuid := 'f0000000-0000-0000-0000-0000000000e3';
   v_role_owner uuid;
   v_role_admin uuid;
   v_role_sales uuid;
   v_role_mgr uuid;
   v_role_oper uuid;
-  v_mgr_a_profile uuid;
-  v_mgr_b_profile uuid;
-  v_company_a uuid;
-  v_company_b uuid;
-  v_project_a uuid;
-  v_project_b uuid;
-  v_project_draft uuid;
-  v_manager_code_before bigint;
-  v_manager_code_after bigint;
-  v_project_code_before bigint;
-  v_n integer;
-  v_ok boolean;
 begin
-  -- ---------------------------------------------------------------------
-  -- Fixtures (as postgres, bypasses RLS/triggers by design)
-  -- ---------------------------------------------------------------------
   insert into organizations (id, name, slug) values
     (v_org1, 'Fixture Org 1', 'fixture-org-1'),
     (v_org2, 'Fixture Org 2', 'fixture-org-2');
@@ -82,32 +144,96 @@ begin
     (v_oper1, v_role_oper),
     (v_owner2, v_role_owner);
 
-  insert into manager_profiles (organization_id, user_id) values (v_org1, v_mgr_a)
-    returning id into v_mgr_a_profile;
-  insert into manager_profiles (organization_id, user_id) values (v_org1, v_mgr_b)
-    returning id into v_mgr_b_profile;
+  -- Explicit codes, out of the real allocation range (see header) — only
+  -- possible because the allocation triggers are disabled right now.
+  insert into manager_profiles (id, organization_id, user_id, manager_code) values
+    (v_mgr_a_profile, v_org1, v_mgr_a, '900'),
+    (v_mgr_b_profile, v_org1, v_mgr_b, '901');
 
   insert into companies (id, organization_id, name) values
-    (gen_random_uuid(), v_org1, 'Fixture Company A') returning id into v_company_a;
-  insert into companies (id, organization_id, name) values
-    (gen_random_uuid(), v_org1, 'Fixture Company B') returning id into v_company_b;
+    (v_company_a, v_org1, 'Fixture Company A'),
+    (v_company_b, v_org1, 'Fixture Company B');
 
-  insert into projects (id, organization_id, company_id, current_manager_id, stage) values
-    (gen_random_uuid(), v_org1, v_company_a, v_mgr_a_profile, 'production') returning id into v_project_a;
-  insert into projects (id, organization_id, company_id, current_manager_id, stage) values
-    (gen_random_uuid(), v_org1, v_company_b, v_mgr_b_profile, 'production') returning id into v_project_b;
-  insert into projects (id, organization_id, company_id, stage) values
-    (gen_random_uuid(), v_org1, v_company_a, 'draft') returning id into v_project_draft;
+  insert into projects (id, organization_id, company_id, current_manager_id, stage, project_code) values
+    (v_project_a, v_org1, v_company_a, v_mgr_a_profile, 'production', '90001'),
+    (v_project_b, v_org1, v_company_b, v_mgr_b_profile, 'production', '90002');
+  insert into projects (id, organization_id, company_id, stage, project_code) values
+    (v_project_draft, v_org1, v_company_a, 'draft', '90003');
 
   insert into project_assignments (project_id, manager_id, is_current) values
     (v_project_a, v_mgr_a_profile, true),
     (v_project_b, v_mgr_b_profile, true);
 
-  raise notice 'fixtures ready';
+  raise notice 'fixtures ready (allocation triggers still disabled)';
+end $$;
 
-  -- ---------------------------------------------------------------------
-  -- Helper macro (inline, repeated): switch persona
-  -- ---------------------------------------------------------------------
+alter table manager_profiles enable trigger trg_manager_profiles_assign_code;
+alter table projects enable trigger trg_projects_assign_code;
+
+do $$
+declare
+  v_mgr_trigger_enabled boolean;
+  v_proj_trigger_enabled boolean;
+begin
+  select tgenabled = 'O' into v_mgr_trigger_enabled
+  from pg_trigger
+  where tgname = 'trg_manager_profiles_assign_code'
+    and tgrelid = 'manager_profiles'::regclass;
+
+  select tgenabled = 'O' into v_proj_trigger_enabled
+  from pg_trigger
+  where tgname = 'trg_projects_assign_code'
+    and tgrelid = 'projects'::regclass;
+
+  insert into test_results (test_name, passed, detail) values
+    (
+      'trigger de alocação de manager_code foi restaurado antes das asserções',
+      coalesce(v_mgr_trigger_enabled, false),
+      format('tgenabled=%s', v_mgr_trigger_enabled)
+    ),
+    (
+      'trigger de alocação de project_code foi restaurado antes das asserções',
+      coalesce(v_proj_trigger_enabled, false),
+      format('tgenabled=%s', v_proj_trigger_enabled)
+    );
+
+  if not coalesce(v_mgr_trigger_enabled, false) or not coalesce(v_proj_trigger_enabled, false) then
+    raise exception 'triggers de alocação de código não foram restaurados — abortando antes de rodar qualquer asserção de persona';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Persona assertions — unchanged from Day 5, Session 2 other than
+-- referencing the fixed fixture ids above instead of ids captured via
+-- `returning ... into`. Every table/trigger involved from here on is back
+-- to its normal, production configuration.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_org1 uuid := 'f0000000-0000-0000-0000-000000000001';
+  v_org2 uuid := 'f0000000-0000-0000-0000-000000000002';
+  v_owner1 uuid := 'f0000000-0000-0000-0000-0000000000a1';
+  v_admin1 uuid := 'f0000000-0000-0000-0000-0000000000a2';
+  v_sales1 uuid := 'f0000000-0000-0000-0000-0000000000a3';
+  v_mgr_a  uuid := 'f0000000-0000-0000-0000-0000000000a4';
+  v_mgr_b  uuid := 'f0000000-0000-0000-0000-0000000000a5';
+  v_oper1  uuid := 'f0000000-0000-0000-0000-0000000000a6';
+  v_norole1 uuid := 'f0000000-0000-0000-0000-0000000000a7';
+  v_owner2 uuid := 'f0000000-0000-0000-0000-0000000000b1';
+  v_company_a uuid := 'f0000000-0000-0000-0000-0000000000d1';
+  v_project_a uuid := 'f0000000-0000-0000-0000-0000000000e1';
+  v_project_b uuid := 'f0000000-0000-0000-0000-0000000000e2';
+  v_project_draft uuid := 'f0000000-0000-0000-0000-0000000000e3';
+  v_role_owner uuid;
+  v_manager_code_before bigint;
+  v_manager_code_after bigint;
+  v_project_code_before bigint;
+  v_n integer;
+  v_ok boolean;
+  v_discard uuid;
+begin
+  select id into v_role_owner from roles where code = 'owner';
 
   -- Test 1: manager A sees own project, not manager B's
   execute 'set local role authenticated';
@@ -231,6 +357,18 @@ begin
   insert into test_results (test_name, passed, detail)
     values ('owner da org 2 não vê usuários da org 1', v_n = 0, format('count=%s', v_n));
 
+  -- Test 6b: owner of org 2 cannot see or transfer a project in org 1
+  -- (assign_or_transfer must give the exact same "not found" outcome as a
+  -- nonexistent project_code — see public.transfer_project_manager).
+  v_ok := false;
+  begin
+    perform public.transfer_project_manager('90001', '900', 'fixture cross-org attempt');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue transferir projeto da org 1 (não encontrado)', v_ok, 'esperada rejeição: projeto não encontrado');
+
   execute 'reset role';
 
   -- Test 7: audit_logs actor spoofing
@@ -319,6 +457,23 @@ begin
   insert into test_results (test_name, passed, detail)
     values ('operacional NÃO consegue criar projects (não autorizado)', v_ok, 'esperada rejeição pelo trigger de alocação de código');
 
+  -- Test 9c: create_client_project rejects an unauthorized caller before
+  -- ever reaching the projects insert — no sequence value should be
+  -- consumed by this attempt (checked by the before/after comparison
+  -- right below, which brackets this call too). A full *authorized*
+  -- create_client_project call is deliberately not exercised here: it
+  -- would allocate a real project_code from project_code_seq with no way
+  -- to undo that (see this file's header) — that path is validated by
+  -- Caio's own real project creation instead (docs/SUPABASE_REMOTE.md).
+  v_ok := false;
+  begin
+    perform public.create_client_project('Fixture Unauthorized Co', null, 'Fixture Decisor', null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO consegue chamar create_client_project (não autorizado)', v_ok, 'esperada rejeição: não autorizado a criar projetos');
+
   execute 'reset role';
 
   select last_value into v_manager_code_after from manager_code_seq;
@@ -371,7 +526,7 @@ begin
   begin
     insert into audit_logs (organization_id, actor_user_id, action_type)
       values (v_org1, v_owner1, 'fixture_event')
-      returning id into v_project_a; -- reuse var, discarded
+      returning id into v_discard;
     update audit_logs set action_type = 'tampered' where organization_id = v_org1 and action_type = 'fixture_event';
   exception when others then
     v_ok := true;
@@ -379,16 +534,89 @@ begin
   insert into test_results (test_name, passed, detail)
     values ('owner NÃO consegue alterar audit_logs (append-only)', v_ok, 'esperado trigger de append-only');
 
+  -- ---------------------------------------------------------------------
+  -- Test 11: transfer_project_manager (Day 5, Session 3) — owner/admin
+  -- transaction boundary end to end, still as v_owner1 (authorized).
+  -- ---------------------------------------------------------------------
+  perform public.transfer_project_manager('90003', '901', 'fixture: primeira atribuição');
+
+  select count(*) into v_n
+  from project_assignments
+  where project_id = v_project_draft and is_current and manager_id = 'f0000000-0000-0000-0000-0000000000c2'::uuid;
+  insert into test_results (test_name, passed, detail)
+    values ('transfer_project_manager cria a primeira atribuição do projeto em draft', v_n = 1, format('count=%s', v_n));
+
+  select current_manager_id into v_discard from projects where id = v_project_draft;
+  insert into test_results (test_name, passed, detail)
+    values (
+      'transfer_project_manager atualiza projects.current_manager_id',
+      v_discard = 'f0000000-0000-0000-0000-0000000000c2'::uuid,
+      format('current_manager_id=%s', v_discard)
+    );
+
+  v_ok := false;
+  begin
+    perform public.transfer_project_manager('90003', '901', 'fixture: mesmo gestor');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('transfer_project_manager rejeita transferência para o mesmo gestor atual', v_ok, 'esperada rejeição: já atribuído a este gestor');
+
+  perform public.transfer_project_manager('90003', '900', 'fixture: transferência real');
+
+  select count(*) into v_n
+  from project_assignments
+  where project_id = v_project_draft and not is_current and manager_id = 'f0000000-0000-0000-0000-0000000000c2'::uuid;
+  insert into test_results (test_name, passed, detail)
+    values ('transfer_project_manager fecha a atribuição anterior sem apagá-la', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  -- Test 11b: salesperson cannot call transfer_project_manager (RLS on
+  -- project_assignments is owner/admin-only; the explicit check inside the
+  -- function is defense in depth on top of that, not instead of it).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+
+  v_ok := false;
+  begin
+    perform public.transfer_project_manager('90001', '900', 'fixture: vendedor tentando transferir');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO consegue chamar transfer_project_manager', v_ok, 'esperada rejeição: não autorizado');
+
   execute 'reset role';
 
   raise notice 'persona checks complete';
 end $$;
 
+insert into seq_snapshot (label, manager_code_seq, project_code_seq)
+select 'after',
+  (select last_value from manager_code_seq),
+  (select last_value from project_code_seq);
+
 select
   (select count(*) filter (where passed) from test_results) as passed_count,
   (select count(*) filter (where not passed) from test_results) as failed_count,
   (select count(*) from test_results) as total,
+  (
+    select manager_code_seq from seq_snapshot where label = 'before'
+  ) as manager_code_seq_before,
+  (
+    select manager_code_seq from seq_snapshot where label = 'after'
+  ) as manager_code_seq_after,
+  (
+    select project_code_seq from seq_snapshot where label = 'before'
+  ) as project_code_seq_before,
+  (
+    select project_code_seq from seq_snapshot where label = 'after'
+  ) as project_code_seq_after,
   (select json_agg(json_build_object('test', test_name, 'passed', passed, 'detail', detail) order by id)
      from test_results) as all_results,
   (select json_agg(json_build_object('test', test_name, 'detail', detail) order by id)
      from test_results where not passed) as failures;
+
+rollback;

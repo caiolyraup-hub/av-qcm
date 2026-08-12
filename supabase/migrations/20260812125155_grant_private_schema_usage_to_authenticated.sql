@@ -1,0 +1,42 @@
+-- Real bug found while testing public.transfer_project_manager against the
+-- linked project's real Postgres (npm run verify:rls, Day 5 Session 3):
+-- `permission denied for schema private` at the very first line of the
+-- function body (`private.current_app_user_id()`).
+--
+-- 20260811175104_move_privileged_functions_to_private_schema.sql revoked
+-- ALL privileges on schema `private` from `public` (which `authenticated`
+-- inherits from) when it created the schema, then granted EXECUTE on each
+-- individual helper function to `authenticated` — but never USAGE on the
+-- schema itself. That combination worked fine through Day 5 Session 2
+-- because every existing caller of a `private.*` function (every RLS
+-- policy, and the `security definer` helper functions that call each
+-- other) executes as an elevated role at the point the nested call is
+-- resolved: `security definer` switches the effective user for the rest of
+-- that function's execution, including any SPI-parsed calls it makes
+-- internally, so the schema-usage check for those nested lookups was
+-- always evaluated against the function *owner* (effectively postgres),
+-- never against the original caller.
+--
+-- public.create_client_project/public.transfer_project_manager
+-- (20260812124559_create_project_workflow_functions.sql) are deliberately
+-- `security invoker` (required by this session — see that migration's
+-- header on why `security definer` is the wrong choice here). Their entire
+-- body, including the call to `private.current_app_user_id()` on its first
+-- line, therefore executes and resolves names as the real caller
+-- (`authenticated`) — which needs USAGE on `private` to even look up a
+-- schema-qualified name in it, regardless of already holding EXECUTE on
+-- the specific function.
+--
+-- Fix: grant USAGE (read-only lookup, not CREATE) on schema `private` to
+-- `authenticated` only — not `public`, not `anon`. This does not change
+-- what is reachable through the Data API: PostgREST resolves RPC endpoints
+-- from `[api].schemas` in supabase/config.toml, which has never listed
+-- `private` and still doesn't; a role can have full USAGE+EXECUTE on every
+-- object in a schema and still have zero PostgREST-reachable endpoints in
+-- it if the schema itself isn't in that list. `authenticated` already had
+-- EXECUTE on every function that matters here since earlier migrations —
+-- this only fixes the missing other half of that same intended grant.
+
+grant usage on schema private to authenticated;
+
+notify pgrst, 'reload schema';

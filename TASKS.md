@@ -1,5 +1,53 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 5, Sessão 3
+
+Primeira sessão funcional de "Projetos e carteira": criação, listagem,
+atribuição e transferência de projeto, sobre o Supabase remoto real.
+
+Antes de qualquer CRUD, corrigido o efeito colateral conhecido da Sessão
+2 (verificador de RLS consumindo códigos reais a cada execução) — ver
+`docs/RLS.md` seção 13 e `DECISIONS.md`. Confirmado contra o banco real:
+`manager_code_seq`/`project_code_seq` inalterados (17→17, 23→23) depois
+da correção.
+
+Implementado: `public.create_client_project`/`public.
+transfer_project_manager` (`security invoker`, transação atômica,
+`supabase/migrations/20260812124559_create_project_workflow_functions.sql`);
+módulo de consultas real (`src/server/projects/queries.ts`) e server
+actions (`src/server/projects/actions.ts`); `/app/clientes` (lista real
+com busca por código/nome), `/app/clientes/novo` (cadastro), `/app/clientes/
+[projectCode]` (Cliente 360 real, `notFound()` idêntico para código
+inexistente/fora de escopo), `/app/clientes/[projectCode]/atribuir`
+(atribuição/transferência com confirmação humana explícita), `/app/
+carteira` (carteira real por gestor, RLS decide o escopo sem código
+duplicado, seção "projetos sem gestor" para owner/admin).
+
+Dois bugs reais e pré-existentes encontrados só ao testar contra o
+Postgres remoto real (não hipotéticos, não em teste estático): schema
+`private` sem `USAGE` para `authenticated` (só tinha `EXECUTE` por
+função) e o trigger `prevent_code_update()` do Dia 2 avaliando um campo
+inexistente ao disparar sobre a tabela errada. Ambos corrigidos por
+migration nova, nunca editando uma já aplicada — detalhe em
+`docs/RLS.md` seção 13.
+
+428 testes locais passando (367 antes desta sessão + 61 novos em
+`tests/projects-validation.test.ts`, `tests/projects-workflow.test.ts`,
+`tests/projects-app-layer.test.ts`, mais ajustes em
+`tests/app-shell.test.ts`/`tests/information-architecture.test.ts` para
+refletir o comportamento real das páginas), suíte obrigatória completa
+verde. 37/37 asserções de persona passando contra o Postgres remoto real
+(`npm run verify:rls`), incluindo o novo RPC de transferência. Advisors:
+só o WARN já conhecido de proteção de senha vazada (bloqueado pelo
+plano), nenhum achado novo de performance. Criação real de projeto por
+Caio através da interface e transferência real entre dois gestores reais
+ficam registradas em separado no relatório final da sessão (dependem de
+validação manual do Proprietário / da existência de um segundo gestor
+real). Não implementado nesta sessão (fora de escopo, por instrução
+explícita): webhook do Cremona, Trello, IA, onboarding, campanhas,
+relatórios, capacidade, portal de cliente, transferência de propriedade
+(`owner`), deploy, merge em `main`.
+
 ## Atualização Dia 5, Sessão 2
 
 Sessão de correção de segurança (não de funcionalidade nova), sobre o

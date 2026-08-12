@@ -1353,3 +1353,68 @@ roles ...)` direto dentro da própria política de `app_users`.
   RLS direto de dentro de uma política — sempre por uma função auxiliar
   `security definer`, o mesmo padrão já usado por todas as políticas
   desta migration desde o Dia 2.
+
+### Fronteira transacional de projeto/atribuição: RPCs `security invoker` em `public`, não uma sequência de inserts do cliente
+
+- **Data:** 2026-08-12 (Dia 5, Sessão 3).
+- **Contexto:** criar um projeto exige empresa + decisor + projeto +
+  auditoria atômicos; atribuir/transferir exige fechar a atribuição
+  atual, inserir a nova, atualizar `projects.current_manager_id` e
+  auditar, também atômico e concorrência-segura. `src/types/database.ts`
+  gerado marca `project_code` como obrigatório no tipo `Insert` mesmo o
+  trigger o preenchendo — inserir do lado do cliente exigiria um cast
+  inseguro.
+- **Decisão:** duas funções `public.create_client_project`/`public.
+transfer_project_manager`, `security invoker`, `search_path` vazio,
+  `EXECUTE` revogado de `PUBLIC`/`anon` e concedido só a `authenticated`
+  (`supabase/migrations/20260812124559_create_project_workflow_functions.sql`).
+  `security invoker` (não `definer`) é deliberado: a mesma lição já
+  registrada duas vezes nesta base (alocação de código, invariantes de
+  owner) — `security definer` trocaria `current_user` pelo dono da
+  função, neutralizando a checagem de papel escrita dentro do corpo.
+- **Consequência:** RLS continua sendo a barreira real (as funções rodam
+  como o chamador); a checagem de papel dentro delas é defesa em
+  profundidade, verificável por teste estático
+  (`tests/projects-workflow.test.ts`) e por teste de persona real contra
+  o Postgres remoto (`npm run verify:rls`, 37/37).
+
+### Criação de projeto cobre só o fluxo "novo cliente" nesta sessão
+
+- **Data:** 2026-08-12 (Dia 5, Sessão 3).
+- **Contexto:** o prompt da sessão permitia implementar "projeto para
+  empresa/decisor existente" apenas se isso não tornasse o fluxo
+  ambíguo. Não havia decisão de produto documentada sobre como a
+  interface distinguiria "novo cliente" de "cliente existente" sem
+  ambiguidade.
+- **Decisão:** `create_client_project` implementa só o cadastro completo
+  (empresa + decisor + projeto juntos, Fluxo 1 de `docs/FLOWS.md`);
+  reaproveitar uma empresa/decisor existente fica registrado como
+  extensão em aberto (Q-PRJ-01, `docs/OPEN_QUESTIONS.md`), não decidido
+  por adivinhação.
+- **Consequência:** um segundo projeto para o mesmo cliente real, hoje,
+  recadastra a empresa/decisor. Aceitável para o volume atual (poucos
+  clientes); reavaliar quando um caso real exigir o contrário.
+
+### Verificador de RLS: fixtures com trigger de alocação temporariamente desligado, não `session_replication_role`
+
+- **Data:** 2026-08-12 (Dia 5, Sessão 3).
+- **Contexto:** o verificador de persona (Dia 5, Sessão 2) consumia
+  permanentemente códigos reais de `manager_code_seq`/`project_code_seq`
+  a cada execução, porque as fixtures eram inseridas sem código
+  explícito, acionando os triggers de alocação de verdade mesmo como
+  papel com `BYPASSRLS`.
+- **Decisão:** `scripts/rls-persona-check.sql` agora desliga só
+  `trg_manager_profiles_assign_code`/`trg_projects_assign_code` via
+  `alter table ... disable trigger`, exclusivamente durante o insert das
+  fixtures (com código explícito fora do intervalo real de produção), e
+  religa os dois antes de qualquer asserção — confirmado lendo
+  `pg_trigger.tgenabled`, não inferido. Rejeitada a alternativa
+  `session_replication_role = replica`: exige superuser e desligaria
+  _todo_ trigger da sessão (inclusive os de auditoria/append-only que o
+  próprio script testa), um raio de alcance maior que o necessário.
+- **Consequência:** `npm run verify:rls` não avança mais nenhuma
+  sequência real (confirmado: 17→17, 23→23) nem deixa fixture
+  remanescente. Custo conhecido e aceito: `alter table ... disable
+trigger` toma um lock `ACCESS EXCLUSIVE` em `manager_profiles`/
+  `projects` até o `rollback;` — rode o verificador fora de horário de
+  uso concorrente real da aplicação.

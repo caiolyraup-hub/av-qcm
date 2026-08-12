@@ -240,30 +240,38 @@ current_organization_id();` sem qualificar não resolve mais (o
   pare e revise antes de aplicar (mesmo cuidado já registrado na seção
   "Cuidados ao alterar papéis e permissões").
 
-## Como rodar a verificação de RLS contra o Postgres remoto real (Dia 5, Sessão 2)
+## Como rodar a verificação de RLS contra o Postgres remoto real (Dia 5, Sessão 2; corrigido na Sessão 3)
 
-- `npm run verify:rls` (`scripts/verify-rls-remote.mjs` →
-  `scripts/rls-persona-check.sql`) roda 28 asserções de isolamento
-  (gestor × gestor, vendedor, sem-papel, administrador × owner,
-  cross-organização, ator de auditoria, alocação de código) contra o
-  **Postgres remoto real do projeto vinculado**, simulando cada persona
-  com `set local role authenticated` + `request.jwt.claim.sub`, dentro
-  de uma transação sempre revertida (`begin; ... rollback;`). Requer o
-  Supabase CLI logado e vinculado — mesmo pré-requisito de `db push`.
+- `npm run verify:rls` (`scripts/verify-rls-remote.mjs` → roda
+  `scripts/rls-persona-check.sql` e, em seguida, `scripts/
+rls-persona-check-post.sql` numa segunda invocação separada — o CLI só
+  imprime o resultado do último `select` de um arquivo, por isso são dois
+  arquivos, não um) executa 37 asserções (as 28 originais + 9 novas do
+  fluxo de projetos) contra o **Postgres remoto real do projeto
+  vinculado**, simulando cada persona com `set local role authenticated`
+  - `request.jwt.claim.sub`, dentro de uma transação sempre revertida
+    (`begin; ... rollback;`). Requer o Supabase CLI logado e vinculado —
+    mesmo pré-requisito de `db push`.
 - **Isso não é um login real do Supabase Auth** — nenhuma conta é
   criada; é Postgres real testado com JWT simulada. Não confunda os
   dois no relato de uma sessão.
-- **Custo real a cada execução:** os fixtures de gestor/projeto passam
-  pelos triggers reais de alocação de código, que chamam `nextval()` de
-  verdade — isso não é revertido por `ROLLBACK` (sequência do Postgres
-  não é transacional). Cada execução consome permanentemente alguns
-  valores de `manager_code_seq`/`project_code_seq` (nenhum atribuído a
-  uma linha real, só o intervalo pulado). Não rode em loop, não rode
-  sem necessidade — ver `docs/RLS.md` seção 12.6 para o histórico
-  exato de quanto já foi consumido.
-- Nunca rode `setval()` manualmente para "corrigir" isso sem decisão
-  explícita de Caio — mesmo princípio de nunca resetar uma sequência de
-  produção para esconder um teste (`AGENTS.md`).
+- **Corrigido no Dia 5, Sessão 3 — não consome mais código real:** até a
+  Sessão 2, os fixtures de gestor/projeto passavam pelos triggers reais
+  de alocação de código (chamando `nextval()` de verdade, não revertido
+  por `ROLLBACK`), consumindo permanentemente `manager_code_seq`/
+  `project_code_seq` a cada execução. `rls-persona-check.sql` agora
+  desliga só os dois triggers de alocação, só durante o insert das
+  fixtures (com código explícito fora do intervalo real), religa os dois
+  antes de qualquer asserção e confirma a restauração lendo
+  `pg_trigger.tgenabled` — ver `docs/RLS.md` seção 13. Verificado: 17→17
+  e 23→23, zero fixture remanescente, 37/37 passando.
+- **Custo residual aceito, documentado:** `alter table ... disable
+trigger` toma um lock `ACCESS EXCLUSIVE` em `manager_profiles`/
+  `projects` até o `rollback;` (poucos segundos, tabelas pequenas hoje) —
+  evite rodar durante uso concorrente real da aplicação.
+- Nunca rode `setval()` manualmente para "corrigir" uma sequência sem
+  decisão explícita de Caio — mesmo princípio de nunca resetar uma
+  sequência de produção para esconder um teste (`AGENTS.md`).
 
 ## Como criar o usuário real de Caio no Supabase (Dia 3+)
 

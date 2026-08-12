@@ -374,6 +374,39 @@ test` pelo mesmo motivo de `verify:remote` (`AGENTS.md` seção 8) e por
   rede, banco ou navegador — a verificação com rede/banco real
   (`verify:remote`, `verify:rls`) fica deliberadamente fora da suíte.
 
+### Dia 5, Sessão 3 — projetos e carteira
+
+- `tests/projects-validation.test.ts`: validação pura de criação/
+  atribuição de projeto (sem banco) — nome obrigatório, normalização,
+  formato de código de 5/3 dígitos, confirmação explícita exigida na
+  transferência, nenhuma regra de formato de contato inventada (o schema
+  não documenta uma).
+- `tests/projects-workflow.test.ts`: mesma estratégia de leitura de
+  string de `tests/rls-hardening.test.ts`, agora sobre as quatro
+  migrations desta sessão — `security invoker` (nunca `definer`) nas duas
+  novas funções, `EXECUTE` revogado de `PUBLIC`/`anon`, organização/ator
+  sempre derivados do lado do banco, autorização checada antes de
+  qualquer insert/nextval, bloqueio `for update` antes da transferência,
+  histórico fechado por `UPDATE` (nunca `DELETE`), auditoria obrigatória
+  nas duas funções, nenhum segredo nas migrations novas.
+- `tests/projects-app-layer.test.ts`: as páginas novas usam os módulos
+  reais de consulta (nunca dado fictício), continuam Server Components,
+  os server actions só leem os campos de formulário documentados (nunca
+  espalham `FormData` inteiro), checam permissão antes de chamar o RPC,
+  nunca repassam `error.message` cru ao usuário, nenhuma chave de
+  service role na camada de projetos.
+- `tests/app-shell.test.ts`/`tests/information-architecture.test.ts`
+  ajustados: `clientes`/`carteira` saíram da lista de rotas que usam o
+  modelo estrutural genérico (`OperationalRoutePage`) e passaram a ter
+  suas próprias asserções sobre consulta real e tratamento honesto de
+  "não encontrado".
+- Comportamento real contra o Postgres remoto (não repetido localmente):
+  37/37 asserções de persona, incluindo o RPC de transferência de ponta a
+  ponta, rejeição de gestor inativo/não-gestor/mesmo-gestor/outra
+  organização, e confirmação de que nenhuma sequência avançou — ver
+  `docs/RLS.md` seção 13.
+- Total após esta sessão: 428 testes locais (61 novos).
+
 ## E2E (futuro)
 
 - Planejado para quando existirem fluxos operacionais completos (login,

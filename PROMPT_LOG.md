@@ -669,3 +669,65 @@ definer`, o que faz `current_user` virar o dono da função (`postgres`)
   sem regressão) e `npm run verify:rls` (novo, 28/28 asserções de
   persona) rodados contra o serviço real.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 5, Sessão 3 (2026-08-12) — Projetos e carteira
+
+- **Objetivo:** primeiro fluxo operacional real: criar um projeto de
+  cliente, listar projetos acessíveis, atribuir a um gestor e transferir
+  entre gestores, preservando histórico.
+- **Antes de qualquer CRUD:** corrigido o efeito colateral conhecido e
+  aceito da Sessão 2 — `npm run verify:rls` consumia permanentemente
+  `manager_code_seq`/`project_code_seq` a cada execução, mesmo revertendo
+  toda fixture, porque o insert de fixture disparava os triggers reais de
+  alocação de código. Corrigido desligando só os dois triggers de
+  alocação, só durante o insert das fixtures (código explícito fora do
+  intervalo real), religando os dois antes de qualquer asserção e
+  confirmando a restauração por leitura direta de `pg_trigger.tgenabled`.
+  Verificado contra o projeto remoto real: `manager_code_seq`/
+  `project_code_seq` inalterados (17→17, 23→23) em três execuções
+  completas durante esta sessão.
+- **Implementado:** `public.create_client_project`/`public.
+transfer_project_manager` (`security invoker`, transação atômica,
+  `supabase/migrations/20260812124559_create_project_workflow_functions.sql`);
+  módulo real de consultas (`src/server/projects/queries.ts`) e server
+  actions (`src/server/projects/actions.ts`); `/app/clientes` (lista real,
+  busca por código/nome), `/app/clientes/novo` (cadastro), `/app/clientes/
+[projectCode]` (Cliente 360 real, `notFound()` idêntico para código
+  inexistente e fora de escopo), `/app/clientes/[projectCode]/atribuir`
+  (atribuição/transferência com confirmação humana explícita), `/app/
+carteira` (carteira real por gestor, RLS decide o escopo sem duplicar
+  lógica, seção "projetos sem gestor" para owner/admin).
+- **Dois bugs reais e pré-existentes encontrados só ao testar contra o
+  Postgres remoto real, não hipotéticos:** (1) `authenticated` tinha
+  `EXECUTE` em cada função de `private` desde a Sessão 2, mas nunca
+  `USAGE` no schema `private` em si — suficiente para uma política/
+  trigger já compilado (resolvido por OID), mas não para uma função
+  `security invoker` nova resolver o nome pela primeira vez como o
+  próprio chamador; corrigido concedendo `USAGE` só a `authenticated`.
+  (2) `prevent_code_update()`, o trigger `BEFORE UPDATE` compartilhado do
+  Dia 2 Sessão 1, avaliava `NEW.manager_code` mesmo disparando sobre
+  `projects` (que não tem essa coluna) — Postgres não garante avaliação
+  estritamente esquerda-para-direita em `AND`; nunca fora pego porque
+  todo `UPDATE` anterior em `projects` já esperava uma exceção por outro
+  motivo. Corrigido separando a checagem por tabela em blocos `IF`
+  aninhados (uma migration nova, `create or replace`, preservando o OID —
+  nunca editando a migration original aplicada). Uma quarta migration
+  corrigiu um WARN de advisor novo (`function_search_path_mutable`)
+  causado pela correção do trigger.
+- **Testes executados:** `npm run format`, `npm run lint`,
+  `npm run typecheck`, `npm run test` (428/428 — 61 testes novos:
+  `tests/projects-validation.test.ts`, `tests/projects-workflow.test.ts`,
+  `tests/projects-app-layer.test.ts`, mais ajustes em
+  `tests/app-shell.test.ts`/`tests/information-architecture.test.ts`),
+  `npm run build`, `npm run format:check` — todos com sucesso.
+  `npm run verify:remote` (sem regressão) e `npm run verify:rls`
+  (corrigido, 37/37 asserções de persona, incluindo o RPC de
+  transferência de ponta a ponta) rodados contra o serviço real.
+  Advisors: só o WARN já conhecido de proteção de senha vazada
+  (bloqueado pelo plano gratuito), nenhum achado novo de performance.
+- **Não validado nesta sessão:** login real em navegador para as páginas
+  novas (nenhuma credencial disponível para este agente); criação real de
+  projeto por Caio; transferência real entre dois gestores reais
+  distintos (só existe um gestor real hoje, Caio/001) — ver relatório
+  final da sessão para o detalhe completo de cada limitação.
+- **Commit final:** ver hash registrado no relatório final da sessão.

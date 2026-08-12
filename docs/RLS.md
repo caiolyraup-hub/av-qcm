@@ -485,3 +485,78 @@ desta sessão proíbem resetar uma sequência de produção, e a decisão de
 aceitar esse custo ou revisá-lo fica com Caio. `npm run verify:rls`
 sempre terá esse mesmo custo pequeno e conhecido a cada execução —
 rode-o com moderação, não em loop.
+
+## 13. Verificador de persona corrigido e fronteiras transacionais reais (Dia 5, Sessão 3)
+
+A seção 12.6 acima descreveu um custo conhecido e aceito: cada execução
+de `npm run verify:rls` consumia 2 códigos de gestor e 3 códigos de
+projeto reais, mesmo revertendo toda fixture. Esta sessão corrigiu a
+causa raiz, sem enfraquecer nenhuma política real:
+`scripts/rls-persona-check.sql` agora desabilita só os dois triggers de
+alocação de código (`trg_manager_profiles_assign_code`/
+`trg_projects_assign_code`), só durante o insert das fixtures, com
+`alter table ... disable/enable trigger <nome>` — nunca
+`session_replication_role` (exigiria superuser e desabilitaria todo
+trigger da sessão, não só os dois relevantes). Os triggers são
+reabilitados antes de qualquer asserção de persona rodar, e a restauração
+é confirmada lendo `pg_trigger.tgenabled` diretamente, não inferida do
+comportamento dos testes. Resultado medido contra o projeto remoto real:
+`manager_code_seq`/`project_code_seq` inalterados (17→17, 23→23) e zero
+linha de fixture remanescente após o `rollback;`, em 37/37 asserções
+passando — ver `docs/SUPABASE_REMOTE.md` seção 6 para o detalhe completo.
+
+Duas novas funções `security invoker` em `public` (schema deliberado —
+são a superfície real do Data API para este fluxo), criadas em
+`supabase/migrations/20260812124559_create_project_workflow_functions.sql`:
+
+- `create_client_project(p_company_name, p_company_segment,
+p_decision_maker_name, p_decision_maker_contact) returns text` —
+  empresa + decisor + projeto + evento de auditoria numa única transação;
+  só aceita o fluxo "novo cliente" (Q-PRJ-01 em `docs/OPEN_QUESTIONS.md`
+  registra a extensão não implementada). Restrito a
+  owner/administrator/vendedor, mesma regra de
+  `projects_insert_owner_admin_or_salesperson`.
+- `transfer_project_manager(p_project_code, p_manager_code, p_reason)
+returns void` — atribuição inicial e transferência (mesma operação,
+  `project_assignments` é apensável e única desde o Dia 2 Sessão 1);
+  bloqueia a linha do projeto e da atribuição atual (`select ... for
+update`) para serializar transferências concorrentes; restrito a
+  owner/administrator, mesma regra de
+  `project_assignments_insert_owner_or_admin`/`_update_owner_or_admin`.
+
+Ambas rodam como o chamador (`security invoker`, nunca `security
+definer` — o mesmo raciocínio já registrado nas seções 12.2/12.4 sobre
+por que `security definer` neutralizaria a própria checagem de
+autorização) e continuam sob RLS normalmente; a checagem de papel dentro
+de cada função é defesa em profundidade, nunca o único portão.
+
+**Dois bugs reais encontrados testando contra o Postgres remoto real, não
+hipotéticos:**
+
+1. `authenticated` tinha `EXECUTE` em cada função de `private`
+   individualmente (seção 12.1), mas nunca `USAGE` no schema `private`
+   em si — suficiente para uma política/trigger já compilado chamar essas
+   funções (resolvido por OID, não por nome), mas não para uma função
+   `security invoker` nova resolver `private.current_app_user_id()` pela
+   primeira vez como o próprio chamador. Corrigido por
+   `supabase/migrations/20260812125155_grant_private_schema_usage_to_authenticated.sql`
+   (`grant usage on schema private to authenticated` — não muda nada em
+   `[api].schemas`, `private` continua inalcançável por RPC).
+2. `prevent_code_update()` (Dia 2, Sessão 1), o trigger `BEFORE UPDATE`
+   compartilhado por `manager_profiles`/`projects`, combinava a checagem
+   de tabela e o acesso ao campo numa única expressão `AND` —
+   `NEW.manager_code` era avaliado mesmo disparando sobre `projects`
+   (que não tem essa coluna), porque Postgres não garante avaliação
+   estritamente da esquerda para a direita em `AND`. Nunca havia sido
+   pego porque todo `UPDATE` anterior em `projects` já esperava uma
+   exceção por outro motivo. Corrigido em
+   `supabase/migrations/20260812125330_fix_prevent_code_update_generic_trigger.sql`
+   (`create or replace`, dois blocos `IF` aninhados em vez de uma
+   condição combinada) e
+   `20260812130837_pin_search_path_prevent_code_update.sql` (fixa
+   `search_path`, achado novo do advisor causado pela primeira correção).
+
+Nenhuma das duas correções altera uma política de RLS existente — ambas
+fecham lacunas encontradas ao ligar, pela primeira vez, um caminho real
+de aplicação (`create_client_project`/`transfer_project_manager`) às
+camadas já existentes.

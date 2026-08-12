@@ -131,6 +131,12 @@
 - **Intervenção humana:** cadastro inicial é sempre feito pelo vendedor.
 - **Dia principal:** Dia 5 (Projetos e carteira). **Dependências:** Dia 2,
   Dia 3. **Validação final:** Dia 5.
+- **Implementado no Dia 5, Sessão 3:** `public.create_client_project`
+  (transação atômica: empresa + decisor + projeto + auditoria) e as
+  telas `/app/clientes` (lista real), `/app/clientes/novo` (cadastro) e
+  `/app/clientes/[projectCode]` (Cliente 360 real). Cobre só o cadastro
+  "novo cliente" — reaproveitar empresa/decisor existente fica em
+  Q-PRJ-01 (`docs/OPEN_QUESTIONS.md`), não implementado.
 
 ## 5. Carteira, atribuição e transferência
 
@@ -155,6 +161,14 @@
   Proprietário), nunca automática por IA.
 - **Dia principal:** Dia 5. **Dependências:** Dia 3 (Rosa/permissões).
   **Validação final:** Dia 5.
+- **Implementado no Dia 5, Sessão 3:** `public.transfer_project_manager`
+  (transação atômica com lock, cobre atribuição inicial e transferência)
+  e a tela `/app/carteira` (carteira real por gestor, seção "projetos sem
+  gestor") + `/app/clientes/[projectCode]/atribuir` (confirmação humana
+  explícita). Restrito a Proprietário/Administrador, validado contra o
+  Postgres remoto real. Transferência real entre dois gestores reais
+  distintos, pelo navegador, não pôde ser validada nesta sessão (só
+  existe um gestor real, Caio/001) — ver relatório final da sessão.
 
 ## 6. Onboarding
 

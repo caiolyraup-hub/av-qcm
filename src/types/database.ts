@@ -592,7 +592,23 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      create_client_project: {
+        Args: {
+          p_company_name: string;
+          p_company_segment: string;
+          p_decision_maker_contact: string;
+          p_decision_maker_name: string;
+        };
+        Returns: string;
+      };
+      transfer_project_manager: {
+        Args: {
+          p_manager_code: string;
+          p_project_code: string;
+          p_reason?: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;

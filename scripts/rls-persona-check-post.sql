@@ -1,0 +1,18 @@
+-- Runs as its own, separate `supabase db query` invocation, strictly after
+-- scripts/rls-persona-check.sql has already reached its `rollback;` and
+-- that connection/transaction is closed (see scripts/verify-rls-remote.mjs)
+-- — a genuinely new implicit transaction, reading only already-committed
+-- state. Confirms the rollback left zero trace of every fixture row,
+-- selected by the same f0000000-... namespace used throughout
+-- rls-persona-check.sql. `supabase db query -f` only prints the result of
+-- the last statement in a file, which is why this lives in its own file
+-- instead of appended after `rollback;` in the same one — that would have
+-- silently hidden the main pass/fail/sequence result set instead.
+
+select
+  (select count(*) from organizations where id::text like 'f0000000-%') as leftover_organizations,
+  (select count(*) from app_users where id::text like 'f0000000-%') as leftover_app_users,
+  (select count(*) from manager_profiles where id::text like 'f0000000-%') as leftover_manager_profiles,
+  (select count(*) from companies where id::text like 'f0000000-%') as leftover_companies,
+  (select count(*) from projects where id::text like 'f0000000-%') as leftover_projects,
+  (select count(*) from project_assignments where project_id::text like 'f0000000-%') as leftover_project_assignments;

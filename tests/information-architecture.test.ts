@@ -185,12 +185,27 @@ describe("arquitetura da informação", () => {
     );
   });
 
-  it("Cliente 360 trata projeto indisponível de forma honesta", () => {
+  it("Cliente 360 consulta o banco real e trata projeto indisponível de forma honesta", () => {
     const page = read("src/app/app/clientes/[projectCode]/page.tsx");
 
     expect(page).toContain("params: Promise");
     expect(page).toContain("await params");
-    expect(page).toContain("não inventa dados de cliente");
+    expect(page).toContain("findProjectByCode");
+    expect(page).toContain("isValidProjectCode");
+    expect(page).toContain("notFound()");
+    // Formato inválido e projeto não encontrado/fora de escopo devem levar
+    // ao mesmo notFound() — nunca a um caminho que distinga os dois casos
+    // (enumeração de código não pode vazar existência de outra
+    // organização/gestor).
+    expect(page.match(/notFound\(\)/g)?.length).toBeGreaterThanOrEqual(2);
     expect(CLIENTE_360_SECTIONS).toContain("Custos de IA");
+  });
+
+  it("rota de não encontrado do /app não vaza se o motivo foi inexistência ou falta de permissão", () => {
+    const notFoundPage = read("src/app/app/not-found.tsx");
+
+    expect(notFoundPage).not.toMatch(
+      /outra organiza[cç][aã]o|sem permiss[aã]o|acesso negado/i,
+    );
   });
 });

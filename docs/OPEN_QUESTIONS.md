@@ -529,6 +529,35 @@ armazenamento → encaminhamento ao Cremona` (AV → Cremona, não
   dela).
 - **Status:** Aberta.
 
+### Q-PRJ-01 — Como o cadastro deve lidar com um segundo projeto para uma empresa/decisor já existente?
+
+- **Por que importa:** o Dia 5, Sessão 3 implementou `public.
+create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
+  decisor + projeto, tudo criado junto — Fluxo 1 de `docs/FLOWS.md`).
+  Não existe ainda um caminho para criar um segundo projeto associado a
+  uma `companies`/`decision_makers` já cadastrada (ex.: o mesmo cliente
+  contratando um segundo serviço) — a interface de `/app/clientes/novo`
+  não oferece "buscar empresa existente" e o RPC não aceita
+  `company_id`/`decision_maker_id` como entrada.
+- **Opções possíveis:** (a) estender `create_client_project` com
+  parâmetros opcionais `p_company_id`/`p_decision_maker_id`, validando
+  que pertencem à organização do chamador antes de reutilizá-los; (b) um
+  RPC/fluxo separado "novo projeto para cliente existente", com sua
+  própria tela de busca; (c) manter apenas cadastro novo até haver
+  demanda real de um segundo projeto por cliente.
+- **Recomendação preliminar:** (c) para este MVP — implementar (a) ou (b)
+  sem um caso real para validar a UX de busca/desambiguação arriscaria
+  construir a interface errada. Reavaliar quando um cliente real precisar
+  de um segundo projeto.
+- **Decisão necessária até:** quando houver um cliente real precisando de
+  um segundo projeto.
+- **Quem deve decidir:** Proprietário (Caio), com base num caso real.
+- **Impacto se não for decidida:** cada novo projeto exige recadastrar a
+  empresa/decisor (dado duplicado em `companies`/`decision_makers`) até
+  esta decisão ser tomada.
+- **Classificação:** Não bloqueadora.
+- **Status:** Aberta.
+
 ---
 
 ## Resumo de classificação (questões ainda abertas)
@@ -552,5 +581,6 @@ armazenamento → encaminhamento ao Cremona` (AV → Cremona, não
 | Q-CNT-01 | Bloqueia um dia futuro                   | Dia 18                          |
 | Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                          |
 | Q-SEC-02 | Não bloqueadora                          | Antes de UI de gestão de papéis |
+| Q-PRJ-01 | Não bloqueadora                          | Quando houver caso real         |
 
 **Nenhuma questão está classificada como "Bloqueia o Dia 2".**

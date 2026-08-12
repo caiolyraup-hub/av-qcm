@@ -97,7 +97,7 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
       "Estrutura futura para localizar projetos, entender estágio, saúde, responsável e histórico.",
     visualId: "CL",
     group: "operacao",
-    availability: "in_preparation",
+    availability: "ready",
     primaryUser: "Vendedor, gestor e Rosa",
     requiredPermissions: [
       "projects.view.all",
@@ -163,7 +163,7 @@ export const APP_NAVIGATION: AppNavigationItem[] = [
       "Visão futura de gestores, atribuições, onboarding, riscos e carga observada.",
     visualId: "CT",
     group: "gestao",
-    availability: "in_preparation",
+    availability: "ready",
     primaryUser: "Gestor, administrador e Rosa",
   },
   {
