@@ -609,3 +609,10 @@ create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
 | Q-TRL-01 | Bloqueia um dia futuro (parcial)         | Dia 6, Sessão 2/3               |
 
 **Nenhuma questão está classificada como "Bloqueia o Dia 2".**
+
+## Atualização Dia 6, Sessão 3
+
+`Q-TRL-01` permanece aberta. `.env.local` usa
+`TRELLO_DATE_ONLY_DUE_POLICY=none` para a validação real segura, mas Caio
+ainda não confirmou se esse valor é a decisão permanente de produto.
+Não fechar essa questão sem confirmação explícita.

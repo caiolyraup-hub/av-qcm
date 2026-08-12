@@ -199,10 +199,20 @@ tests/            testes automatizados (Vitest)
 
 Não implementados ainda (documentados, não construídos): painel visual
 completo de Rosa e da administração (Dia 4 em diante), chat com IA (Dia
-8+), qualquer integração externa além do Supabase (OpenAI, Anthropic,
-Google, Trello, Cremona, Meta Ads), deploy e CI/CD real. Veja a lista
+8+), integrações externas além do Supabase e da projeção manual para
+Trello (OpenAI, Anthropic, Google, Cremona, Meta Ads), deploy e CI/CD
+real. Veja a lista
 normativa completa em [`docs/SCOPE.md`](./docs/SCOPE.md) e o quadro de
 sessões em [`TASKS.md`](./TASKS.md).
+
+### Dia 6, Sessão 3 — Trello reconciliation
+
+A integração com Trello continua sendo uma projeção operacional interna:
+a AV é a fonte da verdade. A Sessão 3 adiciona prévia de reconciliação
+somente leitura, correção confirmada de drift, reparo explícito de
+mapeamento stale, recriação separada de card ausente, retry limitado e
+painel de saúde em `/app/configuracoes/trello`. Não há worker em segundo
+plano, webhook real, tunnel, deploy ou sincronização em massa.
 
 ## Referências
 

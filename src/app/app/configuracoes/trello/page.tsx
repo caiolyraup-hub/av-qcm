@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "@/components/app/PageHeader";
 import { AccessDeniedState } from "@/components/app/StateBlock";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -16,12 +17,15 @@ import {
 } from "@/server/trello/config";
 import { getLiveTrelloConnectionState } from "@/server/trello/status";
 import {
+  getTrelloHealthSummary,
   listActionableTrelloOutbox,
+  listTaskTrelloLinks,
   listTasksWithoutTrelloLink,
   listTrelloBoardLinks,
 } from "@/server/trello/queries";
 import { computeCardDueIso } from "@/server/trello/provisioning";
 import {
+  forceRetryOutboxItemAction,
   provisionTrelloBoardAction,
   runManualTrelloSyncAction,
   syncOneTaskAction,
@@ -89,6 +93,9 @@ export default async function TrelloConfigPage({
       canManage ? listActionableTrelloOutbox() : Promise.resolve([]),
       canManage ? listAssignableProjects() : Promise.resolve([]),
     ]);
+  const [healthSummary, taskLinks] = canManage
+    ? await Promise.all([getTrelloHealthSummary(), listTaskTrelloLinks()])
+    : [null, []];
 
   const connectedBoards = boardLinks.filter(
     (link) => link.syncState === "connected",
@@ -145,10 +152,9 @@ export default async function TrelloConfigPage({
             <div className="flex flex-col gap-2">
               <StatusBadge status="empty" label="Não configurado" />
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                Nenhuma credencial encontrada. Configure a chave e o token do
-                Trello diretamente em <code>.env.local</code> (nunca cole essas
-                credenciais em uma conversa) — variáveis documentadas em{" "}
-                <code>.env.example</code> e em docs/TRELLO_INTEGRATION.md.
+                Nenhuma credencial encontrada. Configure a credencial do Trello
+                diretamente no ambiente local do servidor. Nunca cole esse valor
+                em conversa, log, print ou documentação.
               </p>
             </div>
           ) : connection.state === "error" ? (
@@ -175,6 +181,76 @@ export default async function TrelloConfigPage({
           )}
         </div>
       </Card>
+
+      {canManage && healthSummary ? (
+        <Card>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Saúde da integração
+              </h2>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                A AV é a fonte da verdade. A sincronização automática em segundo
+                plano não está ativa e webhooks do Trello não estão ativos.
+              </p>
+            </div>
+            <StatusBadge
+              status={
+                healthSummary.blockedOrAmbiguousCount > 0
+                  ? "attention"
+                  : "healthy"
+              }
+              label={
+                healthSummary.blockedOrAmbiguousCount > 0
+                  ? "Ação manual necessária"
+                  : "Sem bloqueios conhecidos"
+              }
+            />
+          </div>
+
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500 dark:text-zinc-400">
+                Cards vinculados
+              </dt>
+              <dd className="mt-1 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                {healthSummary.linkedCardCount}
+              </dd>
+            </div>
+            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500 dark:text-zinc-400">
+                Fila pendente elegível
+              </dt>
+              <dd className="mt-1 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                {healthSummary.pendingOutboxCount}
+              </dd>
+            </div>
+            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500 dark:text-zinc-400">
+                Aguardando retry
+              </dt>
+              <dd className="mt-1 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                {healthSummary.retryWaitingCount}
+              </dd>
+            </div>
+            <div className="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500 dark:text-zinc-400">
+                Bloqueados/ambíguos
+              </dt>
+              <dd className="mt-1 text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                {healthSummary.blockedOrAmbiguousCount}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+            Última reconciliação:{" "}
+            {healthSummary.lastReconciliationAt ?? "nunca"} · Última
+            sincronização bem-sucedida:{" "}
+            {healthSummary.lastSuccessfulSyncAt ?? "nunca"}.
+          </p>
+        </Card>
+      ) : null}
 
       {/* Quadros mapeados — org-wide e por projeto. */}
       <Card>
@@ -409,6 +485,46 @@ export default async function TrelloConfigPage({
         </Card>
       ) : null}
 
+      {canManage && taskLinks.length > 0 ? (
+        <Card>
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            Reconciliação de cards vinculados
+          </h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            A prévia é somente leitura: compara o estado atual da tarefa na AV
+            com o card real do Trello antes de qualquer correção.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {taskLinks.map((link) => (
+              <li
+                key={link.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-800"
+              >
+                <div>
+                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                    {link.taskTitle ?? link.taskId}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Estado AV: {link.taskStatus ?? "não encontrado"} · Sync:{" "}
+                    {link.syncState} · Última checagem:{" "}
+                    {link.lastReconciliationStatus ?? "nunca"}
+                    {link.lastErrorCategory
+                      ? ` · Falha segura: ${link.lastErrorCategory}`
+                      : ""}
+                  </p>
+                </div>
+                <Link
+                  href={`/app/configuracoes/trello/tarefas/${link.taskId}`}
+                  className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  Abrir reconciliação
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
       {canManage ? (
         <Card>
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -417,7 +533,8 @@ export default async function TrelloConfigPage({
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
             Mudanças em tarefas já projetadas ficam nesta fila até uma
             sincronização manual — não há worker automático nem execução em
-            segundo plano.
+            segundo plano. Eventos pendentes da mesma tarefa são coalescidos em
+            uma única leitura do estado atual da AV.
           </p>
 
           {actionableOutbox.length === 0 ? (
@@ -436,6 +553,32 @@ export default async function TrelloConfigPage({
                   {item.lastErrorCategory
                     ? ` — última falha: ${item.lastErrorCategory}`
                     : ""}
+                  {item.nextEligibleRetryAt
+                    ? ` — próxima tentativa elegível: ${item.nextEligibleRetryAt}`
+                    : ""}
+                  {item.status === "failed" || item.nextEligibleRetryAt ? (
+                    <form
+                      action={forceRetryOutboxItemAction}
+                      className="mt-2 flex flex-wrap items-center gap-2"
+                    >
+                      <input type="hidden" name="outboxId" value={item.id} />
+                      <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          name="confirm"
+                          value="true"
+                          required
+                        />
+                        Confirmo tentar novamente este item agora.
+                      </label>
+                      <SubmitButton
+                        pendingLabel="Tentando..."
+                        className="px-3 py-1 text-xs"
+                      >
+                        Tentar agora
+                      </SubmitButton>
+                    </form>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -444,7 +587,7 @@ export default async function TrelloConfigPage({
           {actionableOutbox.length > 0 ? (
             <form action={runManualTrelloSyncAction} className="mt-4">
               <SubmitButton pendingLabel="Sincronizando...">
-                Processar até 5 itens pendentes agora
+                Processar até 5 tarefas pendentes agora
               </SubmitButton>
             </form>
           ) : null}

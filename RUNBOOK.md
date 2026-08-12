@@ -486,3 +486,29 @@ instalado, ou remoto) e seguir os passos da seção anterior.
 - Deploy configurado (Vercel). A CI local existe (`.github/workflows/
 ci.yml`) mas ainda não foi executada no GitHub — não há remote
   configurado.
+
+## Operação Trello: reconciliação, retry e rotação de token (Dia 6, Sessão 3)
+
+1. Antes de qualquer mutação real, rodar `npm run verify:trello`. O script
+   só confirma presença/validade das credenciais e identidade básica; ele
+   não deve imprimir segredo nem criar recurso.
+2. Abrir `/app/configuracoes/trello`. A tela mostra a AV como fonte da
+   verdade, ausência de background sync e ausência de webhook ativo.
+3. Para um card vinculado, abrir o detalhe da tarefa e rodar a prévia de
+   reconciliação. A prévia é somente leitura e deve listar o que a AV
+   espera, o que o Trello contém e o que será alterado.
+4. Aplicar correção só com confirmação explícita. Se o card estiver
+   ausente, usar a ação separada de recriação; se o ID salvo estiver
+   antigo mas o marcador achar exatamente um card, usar reparo de
+   mapeamento; se houver múltiplos marcadores, resolver manualmente no
+   Trello antes de continuar.
+5. Falhas retryable (`network`, `timeout`, 429, 5xx) voltam para retry
+   limitado com backoff persistido. Não há sleep longo dentro de Server
+   Action e não há loop infinito. "Tentar agora" é sempre uma ação manual
+   de owner/admin.
+6. Para rotação/revogação de token: revogar o token antigo no Trello,
+   gerar novo token fora do repositório, atualizar somente `.env.local` ou
+   o ambiente seguro equivalente, rodar `npm run verify:trello`, depois
+   rodar uma prévia de reconciliação antes de qualquer mutação.
+7. Não registrar webhook enquanto não houver deployment HTTPS público. O
+   plano futuro fica em `docs/TRELLO_WEBHOOK_PLAN.md`.

@@ -105,3 +105,25 @@ export function validateTaskSyncInput(
 
   return { ok: true, data: { taskId } };
 }
+
+/**
+ * Same {taskId, confirm} shape used by every reconciliation action
+ * (aplicar correção, reparar mapeamento, recriar card, verificar agora)
+ * — only the confirmation copy differs per action, so the caller passes
+ * it in rather than this module guessing which action is asking.
+ */
+export function validateTaskIdWithConfirm(
+  input: TaskSyncFormInput,
+  confirmErrorMessage: string,
+): ValidationResult<ValidatedTaskSync> {
+  const taskId = normalize(input.taskId);
+
+  if (!taskId) {
+    return { ok: false, error: "Tarefa não informada." };
+  }
+  if (input.confirm !== "true") {
+    return { ok: false, error: confirmErrorMessage };
+  }
+
+  return { ok: true, data: { taskId } };
+}

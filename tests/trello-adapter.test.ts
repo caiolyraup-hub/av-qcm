@@ -118,8 +118,10 @@ describe("verifyConnection", () => {
           headers: {
             "x-rate-limit-api-token-remaining": "95",
             "x-rate-limit-api-token-max": "100",
+            "x-rate-limit-api-token-interval-ms": "10000",
             "x-rate-limit-api-key-remaining": "295",
             "x-rate-limit-api-key-max": "300",
+            "x-rate-limit-api-key-interval-ms": "10000",
           },
         },
       ),
@@ -129,8 +131,10 @@ describe("verifyConnection", () => {
     expect(result.rateLimit).toEqual({
       tokenRemaining: 95,
       tokenMax: 100,
+      tokenIntervalMs: 10000,
       keyRemaining: 295,
       keyMax: 300,
+      keyIntervalMs: 10000,
     });
   });
 });
@@ -186,6 +190,7 @@ describe("findBoardByMarker — busca por marcador, nunca por título", () => {
         name: "Quadro",
         url: "https://trello.com/b/b1",
         desc: `x\n${MARKER}`,
+        closed: false,
       },
     });
   });
@@ -208,57 +213,64 @@ describe("findCardByMarker — mesma lógica de busca por marcador, escopada a u
   const MARKER = "av-task:22222222-2222-2222-2222-222222222222";
 
   it("nenhum, um ou múltiplos cards com o marcador", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ cards: [] }));
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
     expect((await findCardByMarker(CREDENTIALS, "b1", MARKER)).data).toEqual({
       outcome: "none",
     });
 
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        cards: [
-          {
-            id: "c1",
-            name: "Tarefa",
-            desc: MARKER,
-            url: "https://trello.com/c/c1",
-            closed: false,
-            idList: "l1",
-            due: null,
-          },
-        ],
-      }),
+      jsonResponse([
+        {
+          id: "c1",
+          name: "Tarefa",
+          desc: MARKER,
+          url: "https://trello.com/c/c1",
+          closed: true,
+          idList: "l1",
+          due: null,
+        },
+      ]),
     );
     const found = await findCardByMarker(CREDENTIALS, "b1", MARKER);
     expect(found.data.outcome).toBe("found");
 
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        cards: [
-          {
-            id: "c1",
-            name: "A",
-            desc: MARKER,
-            url: "u1",
-            closed: false,
-            idList: "l1",
-            due: null,
-          },
-          {
-            id: "c2",
-            name: "B",
-            desc: MARKER,
-            url: "u2",
-            closed: false,
-            idList: "l1",
-            due: null,
-          },
-        ],
-      }),
+      jsonResponse([
+        {
+          id: "c1",
+          name: "A",
+          desc: MARKER,
+          url: "u1",
+          closed: false,
+          idList: "l1",
+          due: null,
+        },
+        {
+          id: "c2",
+          name: "B",
+          desc: MARKER,
+          url: "u2",
+          closed: false,
+          idList: "l1",
+          due: null,
+        },
+      ]),
     );
     expect((await findCardByMarker(CREDENTIALS, "b1", MARKER)).data).toEqual({
       outcome: "ambiguous",
       count: 2,
     });
+  });
+
+  it("usa GET /boards/{id}/cards com filter=all para incluir cards arquivados", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    await findCardByMarker(CREDENTIALS, "b1", MARKER);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(init.method).toBe("GET");
+    expect(parsed.pathname).toBe("/1/boards/b1/cards");
+    expect(parsed.searchParams.get("filter")).toBe("all");
   });
 });
 

@@ -548,3 +548,23 @@ npm run build
 todos executam com sucesso, sem etapas puladas ou ignoradas. Critérios
 mais detalhados por tipo de entrega estão em
 [`docs/DEFINITION_OF_DONE.md`](./docs/DEFINITION_OF_DONE.md).
+
+### Dia 6, Sessão 3 — reconciliação e saúde Trello
+
+- `tests/trello-reconciliation.test.ts`: cálculo canônico do estado
+  desejado do card, drift de título/lista/prazo/arquivado, ausência de
+  falso drift em comentários/anexos/checklists/labels/membros/votos,
+  preservação de texto manual na descrição, retry limitado, parsing de
+  rate limit e salvaguardas estáticas contra criação/destruição silenciosa
+  durante reconciliação.
+- `tests/trello-reconciliation-migration.test.ts`: checagens estáticas da
+  migração nova, grants mínimos, `security invoker`, owner/admin em RPCs,
+  coalescing por tarefa, leases, backoff persistido, auditoria de reparo,
+  ausência de payload bruto/credenciais e ausência de webhook real.
+- `tests/trello-adapter.test.ts` e `tests/app-shell.test.ts` foram
+  ajustados para a busca de card por marcador via cards do board
+  (`filter=all`, incluindo arquivados) e para permitir a subrota
+  administrativa Trello sem liberar Trello em outras áreas do shell.
+- A suíte local passou durante a implementação com 595 testes. O bloco
+  final da sessão deve registrar novamente os comandos obrigatórios, sem
+  reaproveitar esse resultado como verificação final.

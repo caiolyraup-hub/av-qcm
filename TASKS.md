@@ -595,3 +595,16 @@ funcionalidade. Cronograma completo dos 21 dias em
 ## Itens fora do MVP
 
 Ver lista normativa completa em [`docs/SCOPE.md`](./docs/SCOPE.md).
+
+## Atualização Dia 6, Sessão 3 — Trello reconciliation
+
+- A reconciliação manual Trello foi implementada no código, mas a
+  verificação remota final depende do CLI Supabase autenticado para
+  aplicar/listar migrations, rodar `verify:remote`, `verify:rls` e
+  advisors. Sem essa autenticação, a parte local pode passar, mas a
+  sessão não deve ser marcada como operacionalmente concluída.
+- Pendente decisão explícita de Caio sobre a política permanente para
+  tarefas com `due_date` sem `due_time` (`Q-TRL-01`).
+- Pendente autorização para o teste controlado de drift no card real de
+  validação. Sem essa autorização, não arquivar, apagar, renomear lista,
+  fechar quadro, criar quadro novo ou processar fila real ampla.

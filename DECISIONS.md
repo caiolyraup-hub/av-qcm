@@ -1537,3 +1537,27 @@ organization_id`), um owner/admin da organização B conseguiria fazer
   cross-organização agora afeta zero linhas — verificado contra o projeto
   Supabase remoto real (85/85 asserções passando, sequências de código
   inalteradas, nenhuma fixture remanescente após o rollback).
+
+### Trello: reconciliação manual, drift explícito e webhook futuro documentado
+
+- **Data:** 2026-08-12 (Dia 6, Sessão 3).
+- **Contexto:** depois do commit da Sessão 2 (`62810cee...`), Caio
+  configurou as credenciais reais em `.env.local` e validou manualmente o
+  provisionamento real: credenciais aceitas, workspace correto, um quadro
+  criado, quatro listas na ordem aprovada, uma tarefa selecionada virou
+  um card, repetir sync não duplicou card, e mudança de estado na AV
+  moveu o mesmo card. Esse resultado é evidência operacional válida da
+  Sessão 3, não parte do commit da Sessão 2.
+- **Decisão:** a AV permanece fonte da verdade e o Trello é apenas
+  projeção. A reconciliação começa sempre por prévia somente leitura; a
+  aplicação corrige drift só depois de confirmação explícita de
+  proprietário/administrador. Missing, stale mapping e ambiguous não
+  criam correção silenciosa: reparo de mapeamento e recriação de card
+  são ações separadas.
+- **Consequência:** não há sincronização em segundo plano, cron, polling,
+  webhook real, endpoint público ou túnel local. O plano futuro de
+  webhook exige callback HTTPS público, `HEAD 200`, verificação HMAC-SHA1
+  do corpo bruto + URL exata, comparação em tempo constante,
+  idempotência e remoção/rollback testados somente após deploy real. A
+  política de prazo sem horário (`TRELLO_DATE_ONLY_DUE_POLICY=none`)
+  continua aberta até Caio confirmar se é decisão permanente.

@@ -707,3 +707,22 @@ expira; isolamento cross-organização de claim; `finalize_trello_outbox_item`
 só aceitando o reivindicante atual; `release_trello_outbox_claim` idem.
 Nenhuma sequência de código avançou durante o verificador; nenhuma
 fixture de quadro/card/outbox permanece após o `rollback;`.
+
+## 16. Reconciliação Trello, retry e reparo administrativo (Dia 6, Sessão 3)
+
+A migração de reconciliação mantém o mesmo princípio da Sessão 2: todas
+as RPCs novas são `security invoker`, têm `search_path` travado e chamam
+`private.require_trello_owner_or_admin()` antes de escrever. Não há
+`GRANT ALL`, nada é concedido a `anon`, e não foi introduzida service
+role. `record_task_reconciliation_check`,
+`repair_task_trello_link_mapping`, `force_claim_trello_outbox_item`,
+`claim_trello_outbox_batch` e `finalize_trello_outbox_item` só podem
+agir em linhas visíveis/pertencentes à organização do chamador.
+
+O teste remoto de persona foi estendido para cobrir owner/admin
+reconciliando/reparando, gestor/operacional/vendedor/roleless/anonymous
+negados, isolamento cross-organização, metadata de retry não forjável
+por `UPDATE` direto e auditoria append-only. A execução final contra o
+Supabase real deve ser registrada na sessão; se o CLI não estiver
+autenticado, isso fica como bloqueio e não pode ser reinterpretado como
+passou.

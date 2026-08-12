@@ -293,7 +293,7 @@ formulário de provisionamento; a única validação automática é: 3–100
 caracteres, sem `@` nem sequência de 6+ dígitos (heurística conservadora
 contra colar e-mail/telefone/documento sem querer).
 
-### 8.6 Estado no fim desta sessão
+### 8.6 Estado no fim da Sessão 2
 
 - Migração `20260812200907_extend_trello_provisioning_schema.sql` +
   `20260812201516_...` (correção de coluna ambígua) +
@@ -335,3 +335,123 @@ contra colar e-mail/telefone/documento sem querer).
   `.env.local`: rodar a verificação real de leitura, depois apresentar de
   novo a confirmação de mutação (workspace, quadro, listas) antes de
   qualquer escrita real — nenhuma etapa disso é automática.
+
+## 9. Dia 6, Sessão 3 — reconciliação, drift e saúde
+
+### 9.1 Validação manual atrasada da Sessão 2
+
+Depois do commit `62810cee0611f39232bdbf5b2018c46b07b03c9d`, Caio
+configurou localmente as credenciais reais do Trello e executou a
+validação manual. Essa evidência aconteceu **após** o commit da Sessão 2;
+portanto a Sessão 2 não deve ser reescrita como se já tivesse feito essa
+validação real antes do commit.
+
+Caio confirmou: credenciais aceitas; workspace pretendido selecionado; um
+único board real provisionado; quatro listas criadas na ordem `Pendente`,
+`Em andamento`, `Concluída`, `Cancelada`; uma tarefa real selecionada
+virou exatamente um card; sincronização repetida não duplicou card; uma
+mudança de estado na AV moveu o mesmo card. Nenhum segredo foi registrado.
+
+### 9.2 Contrato de propriedade de campos
+
+A AV controla: título do card derivado do título da tarefa; lista derivada
+do estado da tarefa; prazo conforme `TRELLO_DATE_ONLY_DUE_POLICY`; estado
+aberto/arquivado conforme `tasks.archived_at`; marcador AV não secreto;
+código de projeto aprovado; descrição da tarefa somente quando
+`TRELLO_SYNC_TASK_DESCRIPTION=true`.
+
+O Trello preserva dados colaborativos que a AV não sincroniza: comentários,
+anexos, checklists, labels, membros, votos e histórico de atividade. Esses
+campos não geram drift e a reconciliação não os apaga.
+
+Quando `TRELLO_SYNC_TASK_DESCRIPTION=false`, a AV não envia descrição
+privada da tarefa. A descrição do card passa a ter uma seção AV delimitada;
+texto manual acima do delimitador é preservado sempre que possível. A AV
+restaura o marcador dentro da seção AV sem apagar notas arbitrárias do
+Trello.
+
+### 9.3 Taxonomia de reconciliação
+
+Status usados pela prévia: `in_sync`, `pending_sync`, `drift_detected`,
+`retryable_failure`, `auth_failure`, `card_missing`,
+`card_stale_mapping`, `card_ambiguous`, `board_missing_or_closed`,
+`list_missing_or_closed`, `credentials_not_configured` e
+`invalid_response`.
+
+Drift gerenciado: título divergente, lista divergente, prazo divergente,
+card arquivado quando deveria estar aberto, card aberto quando deveria
+estar arquivado e marcador AV ausente. Campos colaborativos Trello-only
+não entram na comparação.
+
+### 9.4 Comportamento de recuperação
+
+A prévia é sempre o primeiro passo e não muta o Trello. Aplicar correção
+exige confirmação explícita e atualiza apenas o card existente; não cria
+substituto e não adota outro ID.
+
+Se o `external_card_id` salvo não resolve, a AV busca o marcador no board,
+incluindo cards arquivados. Se exatamente um card é encontrado, a UI
+propõe reparar o mapeamento; a adoção do novo ID exige confirmação e gera
+auditoria (`trello_card_mapping_repaired`). Se nenhum card é encontrado, a
+AV marca missing e oferece ação separada de recriar card. Antes de criar,
+a ação busca novamente pelo marcador. Se há múltiplos cards com o marcador,
+a AV marca ambíguo e não move, arquiva, atualiza, cria nem apaga nada.
+
+Board ausente/fechado ou lista obrigatória ausente/fechada bloqueia a
+sincronização comum. A reconciliação não cria segundo board nem recria
+listas automaticamente.
+
+### 9.5 Retry e outbox
+
+Política conservadora proposta nesta sessão: máximo de 3 tentativas para
+falhas retryable (`network`, `timeout`, HTTP 429, HTTP 5xx), backoff
+persistido em `task_trello_outbox.next_eligible_retry_at`, sem sleep longo
+dentro de Server Action, sem worker e sem loop infinito. `Tentar agora`
+continua ação manual owner/admin. Esta política só deve ser descrita como
+decisão fechada depois da confirmação explícita de Caio.
+
+Falhas não retryable não voltam ao loop: 400/validação, 401/403,
+credenciais ausentes, board/list missing, marcador ambíguo, resposta
+inválida, negação de RLS ou cross-org.
+
+O claim manual agora coalesce eventos por tarefa: uma tarefa com lease
+`processing` válido não é reivindicada por outro consumidor; leases
+expirados podem ser reaproveitados; o processamento sempre relê a tarefa
+atual da AV, nunca um payload antigo da outbox; só linhas reivindicadas
+naquele lote são finalizadas.
+
+### 9.6 Interface de saúde
+
+`/app/configuracoes/trello` mostra conexão, identidade Trello autenticada
+sem segredo, boards vinculados, contagem de cards vinculados, fila
+pendente, itens aguardando retry, bloqueados/ambíguos, última
+reconciliação e última sincronização bem-sucedida. A página declara que a
+AV é fonte da verdade, que não há sincronização automática de fundo e que
+webhooks Trello não estão ativos.
+
+Cada card vinculado tem uma subpágina de reconciliação em
+`/app/configuracoes/trello/tarefas/[taskId]`, com prévia somente leitura,
+aplicação confirmada de drift, reparo confirmado de mapeamento stale e
+recriação confirmada de card missing.
+
+### 9.7 Documentação oficial consultada em 2026-08-12
+
+Fontes oficiais Atlassian/Trello verificadas nesta sessão:
+
+- Webhooks: `https://developer.atlassian.com/cloud/trello/guides/rest-api/webhooks/`.
+  Registro exige callback público válido; Trello envia `HEAD` e espera
+  HTTP 200; assinatura `X-Trello-Webhook` usa HMAC-SHA1 sobre corpo bruto
+  - callback URL exata; `X-Trello-Client-Identifier` pode ser usado
+    futuramente para prevenção de loop.
+- Rate limits: `https://developer.atlassian.com/cloud/trello/guides/rest-api/rate-limits/`.
+  Limites documentados: 300 requests/10s por API key, 100 requests/10s
+  por token, limite especial para `/1/members`; Trello retorna 429 e
+  headers de rate limit com intervalo, máximo e restante.
+- Cards API: `https://developer.atlassian.com/cloud/trello/rest/api-group-cards/`.
+  `POST /cards` cria card; `GET /cards/{id}` lê card; `PUT /cards/{id}`
+  atualiza campos como `name`, `desc`, `closed`, `idList` e `due`.
+
+Como não há deploy público nesta sessão, nenhum webhook foi registrado,
+nenhum callback falso foi criado, nenhum tunnel foi aberto e nenhum
+segredo de application/webhook foi adicionado. A estratégia MVP honesta é
+pull manual por reconciliação.

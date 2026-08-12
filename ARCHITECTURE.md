@@ -429,3 +429,24 @@ Essa regra vale desde a primeira integração implementada.
   escopo).
 
 Ver `DECISIONS.md` para o registro formal de decisões já tomadas.
+
+## Trello: reconciliação manual e saúde da integração (Dia 6, Sessão 3)
+
+A integração real com Trello continua sendo uma projeção operacional da
+AV. O banco da AV calcula o estado desejado do card a partir da tarefa
+atual, compara esse estado com o card real no Trello e mostra uma prévia
+somente leitura antes de qualquer correção. A aplicação nunca usa um
+payload antigo da outbox como fonte da verdade.
+
+Correções exigem confirmação explícita de proprietário/administrador.
+Recriação de card ausente e reparo de mapeamento antigo são ações
+separadas, com nova busca por marcador imediatamente antes da mutação.
+Múltiplos cards com o mesmo marcador bloqueiam a automação; a AV não
+escolhe um deles, não apaga duplicata e não cria outro card.
+
+Não há worker, cron, polling automático ou webhook ativo nesta sessão. A
+tela `/app/configuracoes/trello` é a interface administrativa única para
+saúde, prévia, correção manual, retry manual e recuperação segura.
+Plano futuro de webhook fica documentado em
+[`docs/TRELLO_WEBHOOK_PLAN.md`](./docs/TRELLO_WEBHOOK_PLAN.md), sem
+registrar callback real.

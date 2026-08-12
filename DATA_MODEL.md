@@ -641,3 +641,23 @@ Schema completo em
 Nenhuma tabela de histórico nova para tarefas — `audit_logs` (Dia 2,
 Sessão 1) já cobre todas as transições relevantes, mesmo padrão já usado
 por projetos (Dia 5, Sessão 3).
+
+## Extensão do estado Trello para reconciliação e retry (Dia 6, Sessão 3)
+
+A migração
+`supabase/migrations/20260812221459_add_trello_reconciliation_and_retry_state.sql`
+é aditiva. Ela acrescenta metadados operacionais seguros em
+`task_trello_links` e `task_trello_outbox`: última reconciliação,
+resultado seguro da reconciliação, contagem de tentativas, próxima
+tentativa elegível, categoria segura de erro, lease e último sucesso.
+Nenhuma credencial, cabeçalho de autorização, URL com segredo, payload
+bruto do Trello ou descrição privada de tarefa é persistida por essa
+extensão.
+
+O contrato de ownership de campos fica explícito: a AV controla título,
+lista por estado, prazo conforme política configurada, aberto/arquivado,
+marcador não secreto, metadado de projeto e descrição somente quando
+`TRELLO_SYNC_TASK_DESCRIPTION=true`. Comentários, anexos, checklists,
+labels, membros, votos e histórico do Trello continuam dados de
+colaboração do Trello e não produzem drift nem são apagados pela
+reconciliação.

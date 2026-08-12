@@ -676,6 +676,8 @@ export type Database = {
           id: string;
           idempotency_key: string;
           last_error_category: string | null;
+          last_reconciled_at: string | null;
+          last_reconciliation_status: string | null;
           last_synced_at: string | null;
           last_verified_at: string | null;
           retry_count: number;
@@ -692,6 +694,8 @@ export type Database = {
           id?: string;
           idempotency_key?: string;
           last_error_category?: string | null;
+          last_reconciled_at?: string | null;
+          last_reconciliation_status?: string | null;
           last_synced_at?: string | null;
           last_verified_at?: string | null;
           retry_count?: number;
@@ -708,6 +712,8 @@ export type Database = {
           id?: string;
           idempotency_key?: string;
           last_error_category?: string | null;
+          last_reconciled_at?: string | null;
+          last_reconciliation_status?: string | null;
           last_synced_at?: string | null;
           last_verified_at?: string | null;
           retry_count?: number;
@@ -744,6 +750,7 @@ export type Database = {
           idempotency_key: string;
           last_attempted_at: string | null;
           last_error_category: string | null;
+          next_eligible_retry_at: string | null;
           operation: string;
           status: string;
           task_id: string;
@@ -759,6 +766,7 @@ export type Database = {
           idempotency_key?: string;
           last_attempted_at?: string | null;
           last_error_category?: string | null;
+          next_eligible_retry_at?: string | null;
           operation: string;
           status?: string;
           task_id: string;
@@ -774,6 +782,7 @@ export type Database = {
           idempotency_key?: string;
           last_attempted_at?: string | null;
           last_error_category?: string | null;
+          next_eligible_retry_at?: string | null;
           operation?: string;
           status?: string;
           task_id?: string;
@@ -1034,6 +1043,7 @@ export type Database = {
           idempotency_key: string;
           last_attempted_at: string | null;
           last_error_category: string | null;
+          next_eligible_retry_at: string | null;
           operation: string;
           status: string;
           task_id: string;
@@ -1083,13 +1093,48 @@ export type Database = {
         };
         Returns: undefined;
       };
-      finalize_trello_outbox_item: {
-        Args: {
-          p_error_category?: string;
-          p_outbox_id: string;
-          p_result: string;
+      finalize_trello_outbox_item:
+        | {
+            Args: {
+              p_error_category?: string;
+              p_outbox_id: string;
+              p_result: string;
+            };
+            Returns: undefined;
+          }
+        | {
+            Args: {
+              p_error_category?: string;
+              p_next_eligible_retry_at?: string;
+              p_outbox_id: string;
+              p_result: string;
+            };
+            Returns: undefined;
+          };
+      force_claim_trello_outbox_item: {
+        Args: { p_lease_seconds?: number; p_outbox_id: string };
+        Returns: {
+          attempt_count: number;
+          claim_expires_at: string | null;
+          claimed_at: string | null;
+          claimed_by: string | null;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          last_attempted_at: string | null;
+          last_error_category: string | null;
+          next_eligible_retry_at: string | null;
+          operation: string;
+          status: string;
+          task_id: string;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "task_trello_outbox";
+          isOneToOne: false;
+          isSetofReturn: true;
         };
-        Returns: undefined;
       };
       generate_task_occurrence: {
         Args: { p_occurrence_date: string; p_rule_id: string };
@@ -1111,8 +1156,24 @@ export type Database = {
         };
         Returns: undefined;
       };
+      record_task_reconciliation_check: {
+        Args: {
+          p_checked_at?: string;
+          p_status: string;
+          p_task_link_id: string;
+        };
+        Returns: undefined;
+      };
       release_trello_outbox_claim: {
         Args: { p_outbox_id: string };
+        Returns: undefined;
+      };
+      repair_task_trello_link_mapping: {
+        Args: {
+          p_new_external_card_id: string;
+          p_new_external_card_url: string;
+          p_task_link_id: string;
+        };
         Returns: undefined;
       };
       reserve_task_trello_link: {

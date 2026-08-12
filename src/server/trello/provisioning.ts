@@ -4,9 +4,11 @@ import type { TrelloCredentials } from "./adapter";
 import * as trello from "./adapter";
 import { mapTrelloRpcError, describeTrelloErrorCategory } from "./errors";
 import {
+  getBoardStatusListMap,
   getTaskProjectionPreview,
   getTrelloBoardLinkForContext,
 } from "./queries";
+import { decideRetry } from "./retry";
 import { TASK_STATUS_LIST_NAMES, TASK_STATUS_ORDER } from "@/types/trello";
 import type { TaskStatus } from "@/types/tasks";
 
@@ -30,13 +32,22 @@ export type ProvisionOutcome =
       boardLinkId: string;
     }
   | { outcome: "ambiguous"; message: string }
-  | { outcome: "error"; message: string };
+  | { outcome: "error"; message: string; category: string };
 
 export type CardSyncResult =
   | { outcome: "synced"; cardId: string; cardUrl: string }
   | { outcome: "ambiguous"; message: string }
   | { outcome: "no_op" }
-  | { outcome: "error"; message: string };
+  | { outcome: "error"; message: string; category: string };
+
+export interface CardSyncMode {
+  /**
+   * Ordinary projection/recreation may create a card after a fresh marker
+   * search finds none. Reconciliation correction passes false: missing
+   * cards are handled only by the separate "recriar card" action.
+   */
+  allowCreate: boolean;
+}
 
 function errorCategory(error: unknown): string {
   return trello.isTrelloApiError(error) ? error.category : "unknown";
@@ -72,6 +83,7 @@ export async function provisionBoard(
     return {
       outcome: "error",
       message: mapTrelloRpcError(reserveError?.message),
+      category: "database",
     };
   }
 
@@ -180,7 +192,11 @@ export async function provisionBoard(
       p_sync_state: "error",
       p_error_category: category,
     });
-    return { outcome: "error", message: describeTrelloErrorCategory(category) };
+    return {
+      outcome: "error",
+      message: describeTrelloErrorCategory(category),
+      category,
+    };
   }
 }
 
@@ -207,6 +223,56 @@ export function buildCardDescription(params: {
   lines.push("");
   lines.push(params.marker);
   return lines.join("\n");
+}
+
+/**
+ * Everything below this line in a card's description is AV-owned and
+ * safe to fully regenerate on every sync; everything above it is
+ * Trello-only collaboration content the AV must never delete (session
+ * prompt, Dia 6 Sessão 3: "Preserve manually added Trello text when
+ * safely possible... Do not erase arbitrary Trello notes merely to
+ * restore the marker").
+ */
+export const AV_DESCRIPTION_DELIMITER =
+  "--- AV (não editar abaixo desta linha) ---";
+
+/**
+ * Combines the real, current Trello description with the freshly
+ * computed AV-owned block. If the delimiter already exists, only the
+ * text *before* it is kept as the Trello-owned prefix — the AV section
+ * itself is always fully replaced, never patched field-by-field. If the
+ * delimiter doesn't exist yet (a card from before this session, or the
+ * very first sync), the current description is treated as the Trello
+ * prefix and the AV section is appended after it — except for a bare
+ * marker-only line matching `marker`, which is dropped from the prefix
+ * so it isn't duplicated once the same marker reappears inside the new
+ * AV section (this is the one narrow, marker-scoped exception to "never
+ * remove existing text": nothing else in the prefix is ever touched).
+ */
+export function mergeCardDescription(
+  existingDesc: string,
+  avBlock: string,
+  marker: string,
+): string {
+  const delimiterIndex = existingDesc.indexOf(AV_DESCRIPTION_DELIMITER);
+  let trelloPrefix =
+    delimiterIndex === -1
+      ? existingDesc
+      : existingDesc.slice(0, delimiterIndex);
+
+  if (delimiterIndex === -1) {
+    trelloPrefix = trelloPrefix
+      .split("\n")
+      .filter((line) => line.trim() !== marker)
+      .join("\n");
+  }
+
+  trelloPrefix = trelloPrefix.replace(/\s+$/, "");
+  const avSection = `${AV_DESCRIPTION_DELIMITER}\n${avBlock}`;
+
+  return trelloPrefix.length > 0
+    ? `${trelloPrefix}\n\n${avSection}`
+    : avSection;
 }
 
 export type DateOnlyDuePolicy = "end_of_day" | "fixed_hour" | "none";
@@ -284,7 +350,7 @@ export function computeCardDueIso(params: {
   return null;
 }
 
-interface CardFieldContractOptions {
+export interface CardFieldContractOptions {
   includeDescription: boolean;
   dateOnlyPolicy: DateOnlyDuePolicy;
   fixedHour: number;
@@ -303,22 +369,102 @@ function resolveListForStatus(
   return statusListMap[status] ?? null;
 }
 
+export interface TaskForDesiredState {
+  title: string;
+  description: string | null;
+  status: string;
+  dueDate: string | null;
+  dueTime: string | null;
+  projectCode: string | null;
+  archivedAt: string | null;
+}
+
+export interface DesiredCardState {
+  title: string;
+  targetListId: string;
+  due: string | null;
+  closed: boolean;
+  avDescriptionBlock: string;
+}
+
+export type DesiredCardStateResult =
+  { ok: true; state: DesiredCardState } | { ok: false; message: string };
+
+/**
+ * The single, canonical place that turns "current AV task + connected
+ * board + field-contract options" into the exact card state the AV
+ * wants — always computed from the live database row, never from a
+ * stale outbox payload. Both `syncTaskToCard` (outbox-driven) and
+ * `previewReconciliation` (drift detection) call this same function, so
+ * "what should this card look like" is defined in exactly one place.
+ */
+export function computeDesiredCardState(params: {
+  task: TaskForDesiredState;
+  statusListMap: Record<string, string>;
+  marker: string;
+  options: CardFieldContractOptions;
+}): DesiredCardStateResult {
+  const targetListId = resolveListForStatus(
+    params.statusListMap,
+    params.task.status,
+  );
+
+  if (!targetListId) {
+    return {
+      ok: false,
+      message: `O quadro não tem uma lista mapeada para o estado "${params.task.status}".`,
+    };
+  }
+
+  const avDescriptionBlock = buildCardDescription({
+    marker: params.marker,
+    projectCode: params.task.projectCode,
+    includeDescription: params.options.includeDescription,
+    taskDescription: params.task.description,
+  });
+
+  const due = computeCardDueIso({
+    dueDate: params.task.dueDate,
+    dueTime: params.task.dueTime,
+    dateOnlyPolicy: params.options.dateOnlyPolicy,
+    fixedHour: params.options.fixedHour,
+  });
+
+  return {
+    ok: true,
+    state: {
+      title: params.task.title,
+      targetListId,
+      due,
+      closed: params.task.archivedAt !== null,
+      avDescriptionBlock,
+    },
+  };
+}
+
 /**
  * Create-or-update-or-adopt a task's card so it reflects the task's
  * *current* state — never a replayed stale event (session prompt:
  * "project current state, not stale replayed events"). Used for
  * `create_card`, `update_card` and `complete_card` outbox operations,
- * which all reduce to the same idempotent "make the card match AV now."
+ * for the manual outbox consumer, and for applying a confirmed
+ * reconciliation correction — every caller converges on this one
+ * idempotent function.
  */
 export async function syncTaskToCard(
   supabase: DbClient,
   credentials: TrelloCredentials,
   taskId: string,
   options: CardFieldContractOptions,
+  mode: CardSyncMode = { allowCreate: true },
 ): Promise<CardSyncResult> {
   const task = await getTaskProjectionPreview(taskId);
   if (!task) {
-    return { outcome: "error", message: "Tarefa não encontrada." };
+    return {
+      outcome: "error",
+      message: "Tarefa não encontrada.",
+      category: "not_found",
+    };
   }
 
   const boardLink = await getTrelloBoardLinkForContext(task.projectId);
@@ -330,6 +476,7 @@ export async function syncTaskToCard(
     return {
       outcome: "error",
       message: "Quadro não configurado para este contexto.",
+      category: "board_not_configured",
     };
   }
 
@@ -342,6 +489,7 @@ export async function syncTaskToCard(
     return {
       outcome: "error",
       message: mapTrelloRpcError(reserveError?.message),
+      category: "database",
     };
   }
 
@@ -353,76 +501,161 @@ export async function syncTaskToCard(
     };
   }
 
-  const { data: boardRow } = await supabase
-    .from("trello_board_links")
-    .select("status_list_map")
-    .eq("id", boardLink.id)
+  const statusListMap = await getBoardStatusListMap(boardLink.id);
+  const marker = reservation.sync_marker;
+  const { data: currentLink } = await supabase
+    .from("task_trello_links")
+    .select("external_card_id")
+    .eq("id", reservation.task_link_id)
     .maybeSingle();
-  const statusListMap = (boardRow?.status_list_map ?? {}) as Record<
-    string,
-    string
-  >;
-  const targetListId = resolveListForStatus(statusListMap, task.status);
 
-  if (!targetListId) {
+  const desired = computeDesiredCardState({
+    task,
+    statusListMap,
+    marker,
+    options,
+  });
+
+  if (!desired.ok) {
+    await supabase.rpc("mark_task_trello_link_status", {
+      p_task_link_id: reservation.task_link_id,
+      p_sync_state: "error",
+      p_error_category: "list_missing_or_closed",
+    });
     return {
       outcome: "error",
-      message: `O quadro não tem uma lista mapeada para o estado "${task.status}".`,
+      message: desired.message,
+      category: "list_missing_or_closed",
     };
   }
 
-  const marker = reservation.sync_marker;
-  const desc = buildCardDescription({
-    marker,
-    projectCode: task.projectCode,
-    includeDescription: options.includeDescription,
-    taskDescription: null,
-  });
-  const due = computeCardDueIso({
-    dueDate: task.dueDate,
-    dueTime: task.dueTime,
-    dateOnlyPolicy: options.dateOnlyPolicy,
-    fixedHour: options.fixedHour,
-  });
-
   try {
-    const search = await trello.findCardByMarker(
-      credentials,
-      boardLink.externalBoardId,
-      marker,
-    );
-
     let card: trello.TrelloCard;
-    if (search.data.outcome === "ambiguous") {
-      await supabase.rpc("mark_task_trello_link_status", {
-        p_task_link_id: reservation.task_link_id,
-        p_sync_state: "ambiguous",
-        p_error_category: "card_marker_ambiguous",
-      });
-      return {
-        outcome: "ambiguous",
-        message: `Encontrados ${search.data.count} cards com o mesmo marcador no quadro.`,
-      };
-    } else if (search.data.outcome === "found") {
-      const updated = await trello.updateCard(
-        credentials,
-        search.data.object.id,
-        {
-          name: task.title,
+
+    if (currentLink?.external_card_id) {
+      try {
+        const existing = await trello.getCard(
+          credentials,
+          currentLink.external_card_id,
+        );
+        const desc = mergeCardDescription(
+          existing.data.desc,
+          desired.state.avDescriptionBlock,
+          marker,
+        );
+        const updated = await trello.updateCard(credentials, existing.data.id, {
+          name: desired.state.title,
           desc,
-          due,
-          idList: targetListId,
-        },
-      );
-      card = updated.data;
+          due: desired.state.due,
+          idList: desired.state.targetListId,
+          closed: desired.state.closed,
+        });
+        card = updated.data;
+      } catch (error) {
+        if (trello.isTrelloApiError(error) && error.category === "not_found") {
+          const search = await trello.findCardByMarker(
+            credentials,
+            boardLink.externalBoardId,
+            marker,
+          );
+          if (search.data.outcome === "ambiguous") {
+            await supabase.rpc("mark_task_trello_link_status", {
+              p_task_link_id: reservation.task_link_id,
+              p_sync_state: "ambiguous",
+              p_error_category: "card_marker_ambiguous",
+            });
+            return {
+              outcome: "ambiguous",
+              message: `Encontrados ${search.data.count} cards com o mesmo marcador no quadro.`,
+            };
+          }
+          if (search.data.outcome === "found") {
+            await supabase.rpc("mark_task_trello_link_status", {
+              p_task_link_id: reservation.task_link_id,
+              p_sync_state: "error",
+              p_error_category: "card_stale_mapping",
+            });
+            return {
+              outcome: "error",
+              message:
+                "O card salvo não responde mais, mas o marcador aponta para outro card. Repare o mapeamento explicitamente antes de sincronizar.",
+              category: "card_stale_mapping",
+            };
+          }
+          await supabase.rpc("mark_task_trello_link_status", {
+            p_task_link_id: reservation.task_link_id,
+            p_sync_state: "error",
+            p_error_category: "card_missing",
+          });
+          return {
+            outcome: "error",
+            message:
+              "O card salvo não existe mais no Trello. Use a ação separada de recriar card se esse for o caminho correto.",
+            category: "card_missing",
+          };
+        }
+        throw error;
+      }
     } else {
-      const created = await trello.createCard(credentials, {
-        listId: targetListId,
-        name: task.title,
-        desc,
-        due,
-      });
-      card = created.data;
+      const search = await trello.findCardByMarker(
+        credentials,
+        boardLink.externalBoardId,
+        marker,
+      );
+
+      if (search.data.outcome === "ambiguous") {
+        await supabase.rpc("mark_task_trello_link_status", {
+          p_task_link_id: reservation.task_link_id,
+          p_sync_state: "ambiguous",
+          p_error_category: "card_marker_ambiguous",
+        });
+        return {
+          outcome: "ambiguous",
+          message: `Encontrados ${search.data.count} cards com o mesmo marcador no quadro.`,
+        };
+      }
+
+      if (search.data.outcome === "found") {
+        const desc = mergeCardDescription(
+          search.data.object.desc,
+          desired.state.avDescriptionBlock,
+          marker,
+        );
+        const updated = await trello.updateCard(
+          credentials,
+          search.data.object.id,
+          {
+            name: desired.state.title,
+            desc,
+            due: desired.state.due,
+            idList: desired.state.targetListId,
+            closed: desired.state.closed,
+          },
+        );
+        card = updated.data;
+      } else if (!mode.allowCreate) {
+        await supabase.rpc("mark_task_trello_link_status", {
+          p_task_link_id: reservation.task_link_id,
+          p_sync_state: "error",
+          p_error_category: "card_missing",
+        });
+        return {
+          outcome: "error",
+          message:
+            "Nenhum card existente foi encontrado para corrigir. Use a ação separada de recriar card.",
+          category: "card_missing",
+        };
+      } else if (task.archivedAt !== null) {
+        return { outcome: "no_op" };
+      } else {
+        const created = await trello.createCard(credentials, {
+          listId: desired.state.targetListId,
+          name: desired.state.title,
+          desc: desired.state.avDescriptionBlock,
+          due: desired.state.due,
+        });
+        card = created.data;
+      }
     }
 
     await supabase.rpc("finalize_task_trello_link", {
@@ -439,8 +672,23 @@ export async function syncTaskToCard(
       p_sync_state: "error",
       p_error_category: category,
     });
-    return { outcome: "error", message: describeTrelloErrorCategory(category) };
+    return {
+      outcome: "error",
+      message: describeTrelloErrorCategory(category),
+      category,
+    };
   }
+}
+
+export async function updateExistingTaskCard(
+  supabase: DbClient,
+  credentials: TrelloCredentials,
+  taskId: string,
+  options: CardFieldContractOptions,
+): Promise<CardSyncResult> {
+  return syncTaskToCard(supabase, credentials, taskId, options, {
+    allowCreate: false,
+  });
 }
 
 /**
@@ -487,7 +735,11 @@ export async function archiveTaskCard(
       p_sync_state: "error",
       p_error_category: category,
     });
-    return { outcome: "error", message: describeTrelloErrorCategory(category) };
+    return {
+      outcome: "error",
+      message: describeTrelloErrorCategory(category),
+      category,
+    };
   }
 }
 
@@ -508,9 +760,23 @@ export interface OutboxProcessingSummary {
  * The manual outbox consumer (session prompt: "owner/admin-triggered,
  * NOT a background worker"). Claims up to `limit` rows atomically (DB
  * lease, see `claim_trello_outbox_batch`), then processes each claimed
- * row sequentially against the *current* task state — never inside the
- * claiming transaction, so no DB transaction stays open across the
- * external HTTP calls.
+ * row against the *current* task state — never inside the claiming
+ * transaction, so no DB transaction stays open across the external HTTP
+ * calls.
+ *
+ * Coalescing: multiple claimed rows for the same task are processed with
+ * ONE Trello call, not one per row — `syncTaskToCard` always reads the
+ * task's current state, including `archived_at`, so a single call covers
+ * every event in the group. Only rows actually claimed in *this* batch
+ * are grouped and finalized; a newer event inserted for the same task
+ * after this claim (by a concurrent edit) is a separate row, claimed and
+ * finalized on its own next time — never swept in here by accident.
+ *
+ * Retryable failures (network/timeout/429/5xx, bounded at 3 attempts —
+ * `src/server/trello/retry.ts`) go back to `pending` with a persisted
+ * backoff; anything else, or a retryable failure past the attempt limit,
+ * stays `failed` until an explicit "tentar agora" (`force_claim_trello_
+ * outbox_item`) — never an automatic unbounded retry loop.
  */
 export async function runManualOutboxBatch(
   supabase: DbClient,
@@ -538,35 +804,57 @@ export async function runManualOutboxBatch(
   let succeededCount = 0;
   let failedCount = 0;
 
+  const groupsByTask = new Map<string, typeof claimed>();
   for (const item of claimed) {
-    const outcome =
-      item.operation === "archive_card"
-        ? await archiveTaskCard(supabase, credentials, item.task_id)
-        : await syncTaskToCard(supabase, credentials, item.task_id, options);
+    const group = groupsByTask.get(item.task_id) ?? [];
+    group.push(item);
+    groupsByTask.set(item.task_id, group);
+  }
+
+  for (const [taskId, group] of groupsByTask) {
+    const outcome = await syncTaskToCard(
+      supabase,
+      credentials,
+      taskId,
+      options,
+    );
 
     const succeeded =
       outcome.outcome === "synced" || outcome.outcome === "no_op";
+    const category = outcome.outcome === "error" ? outcome.category : null;
     const message =
       outcome.outcome === "error" || outcome.outcome === "ambiguous"
         ? outcome.message
         : undefined;
 
-    await supabase.rpc("finalize_trello_outbox_item", {
-      p_outbox_id: item.id,
-      p_result: succeeded ? "succeeded" : "failed",
-      p_error_category: succeeded ? undefined : "sync_failed",
-    });
+    const highestAttemptCount = Math.max(
+      ...group.map((item) => item.attempt_count),
+    );
+    const retryDecision = category
+      ? decideRetry({ category, attemptCount: highestAttemptCount })
+      : { shouldReoffer: false, nextEligibleRetryAt: null };
 
-    if (succeeded) succeededCount += 1;
-    else failedCount += 1;
+    for (const item of group) {
+      await supabase.rpc("finalize_trello_outbox_item", {
+        p_outbox_id: item.id,
+        p_result: succeeded ? "succeeded" : "failed",
+        p_error_category: succeeded ? undefined : (category ?? "unknown"),
+        p_next_eligible_retry_at: succeeded
+          ? undefined
+          : (retryDecision.nextEligibleRetryAt ?? undefined),
+      });
 
-    results.push({
-      outboxId: item.id,
-      taskId: item.task_id,
-      operation: item.operation,
-      result: succeeded ? "succeeded" : "failed",
-      message,
-    });
+      if (succeeded) succeededCount += 1;
+      else failedCount += 1;
+
+      results.push({
+        outboxId: item.id,
+        taskId: item.task_id,
+        operation: item.operation,
+        result: succeeded ? "succeeded" : "failed",
+        message,
+      });
+    }
   }
 
   return {
@@ -575,4 +863,60 @@ export async function runManualOutboxBatch(
     failedCount,
     results,
   };
+}
+
+/**
+ * "Tentar agora" for one specific outbox item — the explicit owner/admin
+ * override that bypasses the backoff gate (`force_claim_trello_outbox_
+ * item`, never called automatically). Same claim → process-against-
+ * current-state → finalize shape as the batch consumer, just for exactly
+ * one row.
+ */
+export async function forceRetryOutboxItem(
+  supabase: DbClient,
+  credentials: TrelloCredentials,
+  outboxId: string,
+  options: CardFieldContractOptions,
+): Promise<{ result: "succeeded" | "failed"; message?: string }> {
+  const { data: claimed, error: claimError } = await supabase.rpc(
+    "force_claim_trello_outbox_item",
+    { p_outbox_id: outboxId },
+  );
+
+  const item = claimed?.[0];
+  if (claimError || !item) {
+    return {
+      result: "failed",
+      message: mapTrelloRpcError(claimError?.message),
+    };
+  }
+
+  const outcome = await syncTaskToCard(
+    supabase,
+    credentials,
+    item.task_id,
+    options,
+  );
+
+  const succeeded = outcome.outcome === "synced" || outcome.outcome === "no_op";
+  const category = outcome.outcome === "error" ? outcome.category : null;
+  const message =
+    outcome.outcome === "error" || outcome.outcome === "ambiguous"
+      ? outcome.message
+      : undefined;
+
+  const retryDecision = category
+    ? decideRetry({ category, attemptCount: item.attempt_count })
+    : { shouldReoffer: false, nextEligibleRetryAt: null };
+
+  await supabase.rpc("finalize_trello_outbox_item", {
+    p_outbox_id: item.id,
+    p_result: succeeded ? "succeeded" : "failed",
+    p_error_category: succeeded ? undefined : (category ?? "unknown"),
+    p_next_eligible_retry_at: succeeded
+      ? undefined
+      : (retryDecision.nextEligibleRetryAt ?? undefined),
+  });
+
+  return { result: succeeded ? "succeeded" : "failed", message };
 }

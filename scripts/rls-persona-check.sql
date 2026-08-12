@@ -248,6 +248,7 @@ declare
   v_task_link_a_2 uuid;
   v_outbox_pending uuid;
   v_outbox_task_b uuid;
+  v_outbox_retry uuid;
   v_is_new boolean;
 begin
   select id into v_role_owner from roles where code = 'owner';
@@ -1025,6 +1026,73 @@ begin
   insert into test_results (test_name, passed, detail)
     values ('mark_task_trello_link_status registra o estado error', v_n = 1, format('count=%s', v_n));
 
+  -- Day 6, Session 3: reconciliation metadata is owner/admin-only and
+  -- org-scoped. It only records the result of a TypeScript preview; it
+  -- never performs Trello I/O inside Postgres.
+  perform public.record_task_reconciliation_check(v_task_link_a, 'drift_detected');
+  select count(*) into v_n
+  from task_trello_links
+  where id = v_task_link_a
+    and last_reconciliation_status = 'drift_detected'
+    and last_reconciled_at is not null;
+  insert into test_results (test_name, passed, detail)
+    values ('owner registra metadado de reconciliação de card Trello', v_n = 1, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+
+  v_ok := false;
+  begin
+    perform public.record_task_reconciliation_check(v_task_link_a, 'in_sync');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('manager A NÃO consegue registrar reconciliação Trello mesmo para tarefa do próprio projeto', v_ok, 'esperada rejeição: não autorizado');
+
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+
+  update task_trello_links set last_reconciliation_status = 'in_sync' where id = v_task_link_a;
+  get diagnostics v_n = row_count;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue forjar metadado de reconciliação por UPDATE direto', v_n = 0, format('linhas afetadas=%s', v_n));
+
+  v_ok := false;
+  begin
+    perform public.repair_task_trello_link_mapping(v_task_link_a, 'fixture-external-card-2', 'https://trello.com/c/fixture2');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da org 2 NÃO consegue reparar mapeamento de card da org 1', v_ok, 'esperada rejeição: mapeamento de card não encontrado');
+
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+
+  perform public.repair_task_trello_link_mapping(v_task_link_a, 'fixture-external-card-2', 'https://trello.com/c/fixture2');
+  select count(*) into v_n
+  from task_trello_links
+  where id = v_task_link_a
+    and external_card_id = 'fixture-external-card-2'
+    and sync_state = 'synced';
+  insert into test_results (test_name, passed, detail)
+    values ('owner repara explicitamente mapeamento stale de card Trello', v_n = 1, format('count=%s', v_n));
+
+  select count(*) into v_n
+  from audit_logs
+  where target_table = 'task_trello_links'
+    and target_id = v_task_link_a
+    and action_type = 'trello_card_mapping_repaired';
+  insert into test_results (test_name, passed, detail)
+    values ('reparo de mapeamento Trello gera auditoria append-only', v_n = 1, format('count=%s', v_n));
+
   execute 'reset role';
 
   -- outbox: claim, prevent immediate re-claim of the same row, cross-org
@@ -1060,7 +1128,7 @@ begin
   -- owner2 cannot finalize a row it never claimed (claimed_by mismatch -> not found)
   v_ok := false;
   begin
-    perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null);
+    perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null, null);
   exception when others then
     v_ok := true;
   end;
@@ -1073,7 +1141,7 @@ begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub', v_owner1::text, true);
 
-  perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null);
+  perform public.finalize_trello_outbox_item(v_outbox_pending, 'succeeded', null, null);
   select count(*) into v_n from task_trello_outbox where id = v_outbox_pending and status = 'succeeded';
   insert into test_results (test_name, passed, detail)
     values ('finalize_trello_outbox_item marca a linha como succeeded', v_n = 1, format('count=%s', v_n));
@@ -1092,7 +1160,34 @@ begin
   insert into test_results (test_name, passed, detail)
     values ('release_trello_outbox_claim devolve a linha para pending, sem reivindicação', v_n = 1, format('count=%s', v_n));
 
-  perform id from public.claim_trello_outbox_batch(5, 120) where task_id = v_task_b; -- owner1 reivindica de novo
+  select id into v_outbox_retry
+    from public.force_claim_trello_outbox_item(v_outbox_task_b, 120)
+    limit 1;
+  insert into test_results (test_name, passed, detail)
+    values ('force_claim_trello_outbox_item reivindica explicitamente item pendente', v_outbox_retry = v_outbox_task_b, format('id=%s', v_outbox_retry));
+
+  perform public.finalize_trello_outbox_item(v_outbox_task_b, 'failed', 'network', now() + interval '1 hour');
+  select count(*) into v_n
+  from task_trello_outbox
+  where id = v_outbox_task_b
+    and status = 'pending'
+    and claimed_by is null
+    and next_eligible_retry_at > now()
+    and last_error_category = 'network';
+  insert into test_results (test_name, passed, detail)
+    values ('falha retryable volta para pending com backoff persistido', v_n = 1, format('count=%s', v_n));
+
+  select count(*) into v_n from public.claim_trello_outbox_batch(5, 120) where id = v_outbox_task_b;
+  insert into test_results (test_name, passed, detail)
+    values ('claim_trello_outbox_batch NÃO reivindica item ainda aguardando backoff', v_n = 0, format('count=%s', v_n));
+
+  select id into v_outbox_retry
+    from public.force_claim_trello_outbox_item(v_outbox_task_b, 120)
+    limit 1;
+  insert into test_results (test_name, passed, detail)
+    values ('force_claim_trello_outbox_item ignora backoff somente quando owner/admin pede tentar agora', v_outbox_retry = v_outbox_task_b, format('id=%s', v_outbox_retry));
+
+  perform public.finalize_trello_outbox_item(v_outbox_task_b, 'succeeded', null, null);
 
   execute 'reset role';
 

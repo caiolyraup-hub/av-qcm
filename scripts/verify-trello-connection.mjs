@@ -66,9 +66,18 @@ if (!apiKey || !token) {
 
 const baseUrl = "https://api.trello.com/1";
 
-async function getJson(pathname) {
-  const url = `${baseUrl}${pathname}?key=${encodeURIComponent(apiKey)}&token=${encodeURIComponent(token)}`;
-  const response = await fetch(url, { method: "GET" });
+async function getJson(pathname, params = {}) {
+  const url = new URL(`${baseUrl}${pathname}`);
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, value);
+  }
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `OAuth oauth_consumer_key="${apiKey}", oauth_token="${token}"`,
+      Accept: "application/json",
+    },
+  });
   const body = await response.json().catch(() => null);
   return { status: response.status, body };
 }
@@ -91,7 +100,7 @@ try {
     `[OK] Membro autenticado confirmado (id presente: ${Boolean(me.body.id)}, username presente: ${Boolean(me.body.username)}).`,
   );
 
-  const boards = await getJson("/members/me/boards?fields=id");
+  const boards = await getJson("/members/me/boards", { fields: "id" });
 
   if (boards.status !== 200 || !Array.isArray(boards.body)) {
     console.error(

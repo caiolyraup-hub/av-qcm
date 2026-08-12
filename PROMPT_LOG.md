@@ -872,3 +872,34 @@ null` faziam o gerador de tipos do Supabase marcá-los como obrigatórios
   em `RUNBOOK.md`. Resultado da validação manual e o que mais ficou
   pendente: ver relatório final da sessão.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 6, Sessão 3 (2026-08-12) — Reconciliação Trello e hardening operacional
+
+- **Objetivo:** fechar a fundação Trello com reconciliação manual
+  owner/admin, drift explícito, recuperação segura de missing/stale/
+  ambiguous, retry limitado, saúde da integração e plano futuro de
+  webhook sem registrar webhook real.
+- **Baseline verificado:** branch `d06-s03-trello-reconciliation` criada a
+  partir de `62810cee0611f39232bdbf5b2018c46b07b03c9d`; `HEAD` local e
+  `origin/d06-s02-trello-projection` apontavam para o mesmo commit.
+  Working tree inicial da sessão já continha alterações de reconciliação
+  feitas antes deste agente; elas foram preservadas e auditadas.
+- **Validação atrasada da Sessão 2 registrada:** após o commit
+  `62810cee...`, Caio configurou credenciais reais localmente e confirmou
+  credenciais aceitas, workspace correto, um quadro real, quatro listas na
+  ordem aprovada, uma tarefa virando um card, sync repetido sem duplicar e
+  mudança de estado da AV movendo o mesmo card.
+- **Implementado/auditado nesta sessão:** prévia somente leitura,
+  aplicação confirmada sem criar card substituto, reparo explícito de
+  mapeamento antigo, recriação separada de card ausente, retry limitado,
+  coalescing de outbox por tarefa, lease recuperável, interface de saúde
+  em `/app/configuracoes/trello`, subpágina por tarefa vinculada e plano
+  futuro de webhook em `docs/TRELLO_WEBHOOK_PLAN.md`.
+- **Pendente de decisão/autorização de Caio:** teste real controlado de
+  drift no card de validação; aprovação/ajuste final do envelope de retry;
+  confirmação se `TRELLO_DATE_ONLY_DUE_POLICY=none` é decisão permanente.
+- **Verificações finais:** registrar no relatório final. Se o CLI Supabase
+  continuar sem autenticação, `migration list`, `verify:remote`,
+  `verify:rls` e advisors ficam bloqueados e a sessão não deve ser
+  declarada completa.
+- **Commit final:** ver hash registrado no relatório final da sessão.

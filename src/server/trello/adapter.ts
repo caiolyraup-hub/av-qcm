@@ -43,8 +43,10 @@ export type TrelloErrorCategory =
 export interface RateLimitInfo {
   tokenRemaining: number | null;
   tokenMax: number | null;
+  tokenIntervalMs: number | null;
   keyRemaining: number | null;
   keyMax: number | null;
+  keyIntervalMs: number | null;
 }
 
 /**
@@ -84,7 +86,7 @@ function classifyStatus(status: number): TrelloErrorCategory {
   return "unknown";
 }
 
-function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
+export function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
   const toNumber = (value: string | null): number | null => {
     if (value === null) return null;
     const parsed = Number(value);
@@ -94,8 +96,12 @@ function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
   return {
     tokenRemaining: toNumber(headers.get("x-rate-limit-api-token-remaining")),
     tokenMax: toNumber(headers.get("x-rate-limit-api-token-max")),
+    tokenIntervalMs: toNumber(
+      headers.get("x-rate-limit-api-token-interval-ms"),
+    ),
     keyRemaining: toNumber(headers.get("x-rate-limit-api-key-remaining")),
     keyMax: toNumber(headers.get("x-rate-limit-api-key-max")),
+    keyIntervalMs: toNumber(headers.get("x-rate-limit-api-key-interval-ms")),
   };
 }
 
@@ -205,6 +211,7 @@ export interface TrelloBoard {
   name: string;
   url: string;
   desc: string;
+  closed: boolean;
 }
 
 export interface TrelloList {
@@ -263,6 +270,7 @@ function assertBoard(value: unknown, context: string): TrelloBoard {
     name: value.name,
     url: value.url,
     desc: typeof value.desc === "string" ? value.desc : "",
+    closed: value.closed === true,
   };
 }
 
@@ -433,6 +441,49 @@ export async function createBoard(
   };
 }
 
+/**
+ * GET /boards/{id} — read-only, used by reconciliation to confirm the
+ * linked board still exists and is open (a 404 here is classified
+ * `not_found` by `trelloRequest`, same as any other missing resource;
+ * `closed: true` is a distinct "board archived, not deleted" state).
+ */
+export async function getBoard(
+  credentials: TrelloCredentials,
+  boardId: string,
+): Promise<TrelloResult<TrelloBoard>> {
+  const result = await trelloRequest<unknown>(credentials, {
+    method: "GET",
+    path: `/boards/${boardId}`,
+    query: { fields: "id,name,url,desc,closed" },
+  });
+  return {
+    data: assertBoard(result.data, "GET /boards/{id}"),
+    rateLimit: result.rateLimit,
+  };
+}
+
+/**
+ * GET /cards/{id} — read-only, fetches a card directly by its stored id
+ * (reconciliation's primary path; `findCardByMarker`'s `/search` is only
+ * a fallback for a stale/missing id). A 404 here — `not_found` category
+ * — is how reconciliation distinguishes "card was deleted" from "card is
+ * archived" (`closed: true` on an otherwise-successful response).
+ */
+export async function getCard(
+  credentials: TrelloCredentials,
+  cardId: string,
+): Promise<TrelloResult<TrelloCard>> {
+  const result = await trelloRequest<unknown>(credentials, {
+    method: "GET",
+    path: `/cards/${cardId}`,
+    query: { fields: "id,name,desc,url,closed,idList,due" },
+  });
+  return {
+    data: assertCard(result.data, "GET /cards/{id}"),
+    rateLimit: result.rateLimit,
+  };
+}
+
 /** GET /boards/{id}/lists — `filter=all` so a recovery pass also sees closed lists. */
 export async function listBoardLists(
   credentials: TrelloCredentials,
@@ -466,27 +517,22 @@ export async function createList(
   };
 }
 
-/** GET /search — finds a card whose description contains the exact sync marker, scoped to one board. */
+/** GET /boards/{id}/cards — finds a card whose description contains the exact sync marker, including archived cards. */
 export async function findCardByMarker(
   credentials: TrelloCredentials,
   boardId: string,
   marker: string,
 ): Promise<TrelloResult<MarkerSearchResult<TrelloCard>>> {
-  const result = await trelloRequest<unknown>(credentials, {
+  const result = await trelloRequest<unknown[]>(credentials, {
     method: "GET",
-    path: "/search",
+    path: `/boards/${boardId}/cards`,
     query: {
-      query: marker,
-      idBoards: boardId,
-      modelTypes: "cards",
-      partial: false,
-      cards_limit: 10,
-      card_fields: "id,name,desc,url,closed,idList,due",
+      filter: "all",
+      fields: "id,name,desc,url,closed,idList,due",
     },
   });
 
-  const body = result.data;
-  const cards = isRecord(body) && Array.isArray(body.cards) ? body.cards : [];
+  const cards = Array.isArray(result.data) ? result.data : [];
   const matches = cards.filter(
     (c) => isRecord(c) && typeof c.desc === "string" && c.desc.includes(marker),
   );
@@ -502,7 +548,7 @@ export async function findCardByMarker(
   return {
     data: {
       outcome: "found",
-      object: assertCard(matches[0], "GET /search (cards)"),
+      object: assertCard(matches[0], "GET /boards/{id}/cards"),
     },
     rateLimit: result.rateLimit,
   };

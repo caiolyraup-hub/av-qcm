@@ -467,3 +467,19 @@
 - **Critério futuro de aceite:** reenvio do mesmo webhook não duplica
   efeito (teste automatizado, ver `TESTING.md`).
 - **Situação atual:** Não implementado.
+
+### REQ-INT-03 — Reconciliação Trello preservando a AV como fonte da verdade
+
+- **Regra de negócio:** `ARCHITECTURE.md` ("AV como fonte central da
+  verdade") e `docs/TRELLO_INTEGRATION.md` seção de ownership de campos.
+- **Fluxo relacionado:** `FLOWS.md` fluxo 22.
+- **Módulo responsável:** `MODULES.md` módulo 8.
+- **Risco relacionado:** `RISKS.md` R-35 e R-36.
+- **Dia previsto:** Dia 6, Sessão 3.
+- **Critério de aceite:** prévia somente leitura detecta drift de título,
+  lista, prazo, aberto/arquivado e mapeamento antigo; correção exige
+  confirmação; missing/ambiguous falham sem mutação automática; retry é
+  limitado; webhooks não são simulados sem deploy real.
+- **Situação atual:** Implementado no código e coberto por testes locais;
+  validação remota e teste real de drift dependem, respectivamente, de
+  CLI Supabase autenticado e autorização explícita de Caio.

@@ -586,3 +586,35 @@ o usuário deve se orientar no shell enquanto os módulos reais ainda não exist
    responsável.
 
 Detalhe dos caminhos de interface em `docs/USER_FLOWS.md`.
+
+## 22. Reconciliação manual Trello (Dia 6, Sessão 3)
+
+- **Ator responsável:** Proprietário/Rosa ou Administrador.
+- **Gatilho:** suspeita de divergência entre tarefa da AV e card Trello,
+  falha na outbox, ou rotina manual de saúde da integração.
+- **Pré-condições:** credenciais Trello configuradas, quadro vinculado,
+  tarefa já vinculada a card ou link com marcador conhecido.
+- **Etapas:** abrir `/app/configuracoes/trello` → revisar saúde e cards
+  vinculados → abrir a tarefa → rodar prévia somente leitura → conferir
+  diferenças em português → confirmar correção, reparo de mapeamento ou
+  recriação separadamente.
+- **Decisões:** aplicar ou não a correção; reparar ou não um ID externo
+  antigo; recriar ou não um card ausente.
+- **Dados gerados:** metadados seguros de reconciliação/retry, eventos de
+  auditoria administrativa para reparo/recriação.
+- **Sistemas envolvidos:** AV e Trello.
+- **Aprovações:** toda mutação exige confirmação explícita; ambiguous
+  exige resolução humana fora da automação.
+- **Resultado esperado:** o mesmo card volta a refletir a AV sem apagar
+  comentários, anexos, checklists, labels, membros, votos ou histórico do
+  Trello.
+- **Estados de falha:** credenciais ausentes, 401/403, quadro/lista
+  ausente ou fechado, card ausente, marcador ambíguo, resposta remota
+  inválida, 429/5xx/rede/timeout retryable.
+- **Forma de retomada:** retry manual para falhas retryable dentro do
+  limite; reparo/recriação confirmados; procedimento manual para
+  board/list ausente.
+- **Evidência de conclusão:** nova prévia reporta `in_sync`, mesmo
+  `external_card_id`, nenhuma duplicata criada.
+- **Evento de auditoria necessário:** reparo de mapeamento e recriação de
+  card.

@@ -745,3 +745,35 @@
 - **Evidência de resolução:** teste de reconciliação corrigindo
   divergência simulada.
 - **Status:** Identificado.
+
+## Atualização Dia 6, Sessão 3 — Trello
+
+`R-35` está parcialmente mitigado para Trello por prévia manual,
+correção confirmada, retry limitado e tratamento seguro de
+missing/stale/ambiguous. Continua identificado para Drive/Cremona e para
+validação real de drift controlado, que exige autorização explícita de
+Caio.
+
+### R-36 — Token pessoal Trello sem expiração
+
+- **Categoria:** Segurança/Integrações
+- **Descrição:** a automação Trello usa a conta pessoal de Caio e token
+  `never`; revogação/rotação não é automática.
+- **Causa:** Trello não oferece identidade "somente API" dedicada para
+  este caso; Caio escolheu conta pessoal e token sem expiração na Sessão 2.
+- **Gatilho observável:** perda do token, saída/comprometimento da conta,
+  suspeita de acesso indevido ou troca de workspace.
+- **Probabilidade:** Baixa-Média · **Impacto:** Alto · **Severidade:**
+  Alta
+- **Mitigação:** credenciais só em `.env.local`/ambiente, nunca no banco,
+  docs ou URL; requisições via cabeçalho `Authorization`; tela não
+  renderiza nomes/valores de variáveis; rotação manual documentada em
+  `RUNBOOK.md`.
+- **Contingência:** revogar token no Trello, gerar novo token, atualizar
+  ambiente, rodar `npm run verify:trello` e prévia de reconciliação antes
+  de qualquer mutação.
+- **Responsável:** Proprietário (Caio) e Engenharia.
+- **Dia em que será tratado:** Dia 6 e revisões de segurança futuras.
+- **Evidência de resolução:** procedimento de rotação executado e
+  verificado sem vazamento de segredo.
+- **Status:** Identificado e mitigado por processo, não eliminado.
