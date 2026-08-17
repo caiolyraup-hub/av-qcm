@@ -450,3 +450,50 @@ saúde, prévia, correção manual, retry manual e recuperação segura.
 Plano futuro de webhook fica documentado em
 [`docs/TRELLO_WEBHOOK_PLAN.md`](./docs/TRELLO_WEBHOOK_PLAN.md), sem
 registrar callback real.
+
+## Google Workspace: fundação segura da conexão OAuth (Dia 7, Sessão 1)
+
+Primeira integração do projeto que exige um segredo real persistido
+(refresh token do Google — o token de acesso expira em ~1h). Diferente
+do Trello (par chave+token estático, nunca em tabela), esta sessão
+introduz a primeira tabela do projeto que guarda um segredo, sempre
+cifrado (AES-256-GCM, `node:crypto` nativo), isolada em `private` sem
+nenhum `GRANT` direto para `authenticated`/`anon` — só três funções
+`security definer` alcançam a linha.
+
+Fluxo de autorização (`/api/google/oauth/authorize` →
+`/api/google/oauth/callback`) com `state` CSRF + PKCE S256, cookie
+`HttpOnly`/`SameSite=Lax`/`Secure` (fora de dev) de vida curta (10 min).
+Uma falha em qualquer etapa nunca cria ou atualiza uma conexão. Escopo
+único e narrow: `https://www.googleapis.com/auth/drive.file` —
+verificado no que foi realmente concedido, nunca assumido a partir do
+que foi solicitado.
+
+Gestão da conexão (conectar/verificar/reautorizar/desconectar) restrita
+a `owner` (`google.manage`) — a primeira exceção deliberada à regra
+"administrador tem o mesmo conjunto de permissões que proprietário"
+(`docs/PERMISSIONS.md`, `src/lib/permissions/matrix.ts`), espelhada no
+banco por `private.require_google_owner()`. `administrator` só vê o
+status seguro (`google.view`), nunca o envelope cifrado.
+
+Descoberta real durante a implementação: o Data API do Supabase só
+alcança os schemas em `[api].schemas` (`public`/`graphql_public`) — o
+cliente Supabase JS do servidor nunca conseguiria chamar uma função
+`private` diretamente, mesmo com `EXECUTE` concedido. Corrigido por uma
+migration aditiva com um wrapper fino `public`, `security invoker`
+(`get_google_connection_credentials`), sem duplicar a checagem de
+autorização (que continua só na função `private`) — ver `docs/RLS.md`
+seção 17 e `RUNBOOK.md`.
+
+Validado contra o Postgres remoto real: 119/119 asserções de persona
+(`npm run verify:rls`, 34 novas), incluindo isolamento cross-organização
+real (owner de outra organização negado em toda operação) e
+administrator negado de ler o envelope cifrado mesmo tendo
+`google.view`. Detalhe completo, incluindo o checklist de configuração
+manual no Google Cloud Console, em
+[`docs/GOOGLE_WORKSPACE.md`](./docs/GOOGLE_WORKSPACE.md).
+
+Fora de escopo desta sessão (nenhum implementado): criação real de
+pasta/arquivo/formulário do Drive/Forms, upload, Google Picker,
+ingestão de resposta, watch/Pub/Sub, webhook, Google Meet, Google
+Calendar, fluxo completo de onboarding.

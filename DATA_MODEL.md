@@ -661,3 +661,31 @@ marcador não secreto, metadado de projeto e descrição somente quando
 labels, membros, votos e histórico do Trello continuam dados de
 colaboração do Trello e não produzem drift nem são apagados pela
 reconciliação.
+
+## Modelo físico — conexão OAuth com o Google Workspace (Dia 7, Sessão 1)
+
+Schema completo em
+`supabase/migrations/20260817142759_add_google_workspace_connection.sql`
+e `..._20260817154646_add_google_connection_credentials_public_wrapper.sql`.
+Detalhe funcional completo em `docs/GOOGLE_WORKSPACE.md`; RLS em
+`docs/RLS.md` seção 17. Resumo:
+
+- **`public.google_connections`** — metadados seguros, sem nenhum
+  segredo: `organization_id`, conta Google conectada (e-mail +
+  identificador estável), escopos concedidos, status
+  (`connected`/`needs_reauth`/`disconnected`/`error`), quem conectou/
+  reautorizou/desconectou e quando, resultado/categoria de erro da
+  última verificação. Índice único parcial garante uma única conexão
+  ativa por organização.
+- **`private.google_connection_credentials`** — a primeira tabela do
+  projeto que guarda um segredo: o refresh token do Google, sempre
+  cifrado (AES-256-GCM), em três colunas separadas
+  (`encrypted_refresh_token`/`iv`/`auth_tag`) mais `key_version`. Vive em
+  `private`, sem nenhum `GRANT` para `authenticated`/`anon` — só três
+  funções `security definer` tocam esta tabela.
+- Nenhuma coluna de token de acesso — o access token do Google nunca é
+  persistido, só existe em memória durante uma requisição.
+- Mesmo padrão já usado pelo Trello: identificadores/metadados externos
+  não são autorização; a diferença aqui é que o Google exige um segredo
+  real persistido (refresh token), o que o par chave+token estático do
+  Trello nunca precisou.

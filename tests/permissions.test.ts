@@ -58,10 +58,20 @@ describe("proprietário tem permissões globais", () => {
 });
 
 describe("administrador tem administração delegada", () => {
-  it("administrator tem o mesmo conjunto de permissões que owner nesta sessão", () => {
+  it("administrator tem o mesmo conjunto de permissões que owner, exceto a exceção deliberada do Dia 7 Sessão 1", () => {
     const ownerKeys = [...permissionsForRoles(["owner"])].sort();
     const adminKeys = [...permissionsForRoles(["administrator"])].sort();
-    expect(adminKeys).toEqual(ownerKeys);
+    // google.manage (Dia 7, Sessão 1) é a primeira exceção deliberada a
+    // "administrador tem tudo que owner tem": Caio decidiu que só o
+    // proprietário gerencia a conexão Google Workspace (conectar/
+    // reautorizar/verificar/desconectar) — administrador mantém
+    // google.view. Ver src/lib/permissions/matrix.ts e
+    // private.require_google_owner() no banco.
+    expect(ownerKeys).toContain("google.manage");
+    expect(adminKeys).not.toContain("google.manage");
+    expect(adminKeys).toEqual(
+      ownerKeys.filter((key) => key !== "google.manage"),
+    );
   });
 
   // A proteção real contra "administrador remove poder do proprietário"

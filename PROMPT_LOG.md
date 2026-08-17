@@ -903,3 +903,57 @@ null` faziam o gerador de tipos do Supabase marcá-los como obrigatórios
   `verify:rls` e advisors ficam bloqueados e a sessão não deve ser
   declarada completa.
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 7, Sessão 1 (2026-08-17) — Fundação segura da conexão OAuth com o Google Workspace
+
+- **Objetivo:** implementar a fundação OAuth para Google Drive/Forms
+  (escopo único `drive.file`), sem implementar o workflow completo de
+  onboarding nem criar qualquer recurso real do Drive/Forms.
+- **Baseline verificado:** branch `d07-s01-google-workspace-foundation`
+  criada a partir de `4909e6736cf7a8a6b1e5c76b236a8122723c7bab`
+  (`d06-s03-trello-reconciliation`), local/`origin` idênticos, working
+  tree limpo, 595/595 testes locais confirmados antes de qualquer
+  alteração. O CLI do Supabase estava autenticado nesta sessão
+  (diferente do bloqueio do Dia 6, Sessão 3) — `migration list --linked`
+  confirmou as 25 migrations existentes idênticas local/remoto antes de
+  qualquer mudança.
+- **Decisões confirmadas com Caio antes de qualquer implementação:**
+  conta Google pessoal de Caio; projeto Google Cloud dedicado ao AV QCM;
+  só `owner` gerencia a conexão (`google.manage`); escopo único
+  `drive.file`. Ver `DECISIONS.md` para o relato completo, incluindo por
+  que PKCE foi implementado mesmo sem exigência explícita na
+  documentação consultada para este fluxo, e a correção de rota
+  descoberta durante a implementação (wrapper público necessário para
+  alcançar uma função `private` via Data API).
+- **Implementado:** duas migrations aditivas aplicadas e confirmadas
+  contra o Postgres remoto real (`public.google_connections`,
+  `private.google_connection_credentials`, `private.require_google_owner`,
+  três funções privilegiadas do envelope, `upsert_google_connection`/
+  `record_google_verification`/`disconnect_google_connection`, wrapper
+  público `get_google_connection_credentials`); criptografia AES-256-GCM
+  nativa (`src/server/google/crypto.ts`); fluxo OAuth completo com
+  `state` + PKCE S256 (`/api/google/oauth/authorize`,
+  `/api/google/oauth/callback`); verificação de identidade via Drive
+  `about.get`; interface `/app/configuracoes/google`; `npm run
+verify:google`; permissões `google.view`/`google.manage` (primeira
+  exceção deliberada a "administrador igual a proprietário").
+- **Testado localmente:** 736 testes locais (141 novos), suíte
+  obrigatória completa (`format`/`lint`/`typecheck`/`test`/`build`/
+  `format:check`) verde.
+- **Testado contra o Postgres remoto real:** 119/119 asserções de
+  persona (`npm run verify:rls`, 34 novas), incluindo isolamento
+  cross-organização real e administrator negado de ler o envelope
+  cifrado. Sequências de código inalteradas; zero fixture remanescente.
+  `npm run verify:remote` com nova checagem de negação anônima para
+  `google_connections`. Advisors: só o WARN já conhecido, sem achado
+  novo.
+- **Não implementado nesta sessão (fora de escopo, por instrução
+  explícita):** criação real de pasta/arquivo/formulário do Drive/Forms,
+  upload, compartilhamento, Google Picker, ingestão de resposta, watch/
+  Pub/Sub, webhook, Google Meet, Google Calendar, onboarding completo,
+  service account, worker/cron, deploy.
+- **Autorização OAuth real:** ver relatório final da sessão para se
+  Caio completou a configuração manual no Google Cloud Console e a
+  autorização real — se não completada, a sessão fica honestamente
+  titulada "fundação implementada, ativação real pendente".
+- **Commit final:** ver hash registrado no relatório final da sessão.

@@ -726,3 +726,61 @@ por `UPDATE` direto e auditoria append-only. A execução final contra o
 Supabase real deve ser registrada na sessão; se o CLI não estiver
 autenticado, isso fica como bloqueio e não pode ser reinterpretado como
 passou.
+
+## 17. Conexão OAuth com o Google Workspace (Dia 7, Sessão 1)
+
+`supabase/migrations/20260817142759_add_google_workspace_connection.sql`
+e `..._20260817154646_add_google_connection_credentials_public_wrapper.sql`
+introduzem a primeira tabela do projeto que guarda um segredo
+(`private.google_connection_credentials` — refresh token cifrado
+AES-256-GCM, nunca texto puro) e o primeiro modelo de gestão **owner-only**
+(diferente do padrão owner-ou-administrator usado pelo Trello e por todo
+o resto do projeto):
+
+- `public.google_connections` (metadados seguros): RLS habilitada,
+  `SELECT` para `owner`/`administrator` da própria organização
+  (`google_connections_select_owner_or_admin`), `INSERT`/`UPDATE` só para
+  `owner` (`google_connections_insert_owner`/`google_connections_update_owner`)
+  — nenhuma política de `DELETE`. Índice único parcial
+  (`uq_google_connections_active_per_org`) garante uma única conexão
+  ativa por organização diretamente no banco, não só por disciplina de
+  aplicação.
+- `private.google_connection_credentials` (envelope cifrado): RLS
+  habilitada **sem nenhuma política**, e **nenhum `GRANT`** para
+  `authenticated`/`anon` — nega tudo por padrão. O único acesso possível
+  é através de três funções `security definer`
+  (`upsert_google_credential_envelope`/`get_google_credential_envelope`/
+  `clear_google_credential_envelope`), cada uma revalidando
+  `private.current_user_is_owner()` e o `organization_id` da conexão por
+  conta própria — nunca confiam que quem já chamou a função validou isso.
+- `private.require_google_owner()` só aceita `owner`, nunca
+  `administrator` — mais estrito que `private.require_trello_owner_or_admin()`.
+  É o análogo de banco da primeira exceção deliberada na matriz de
+  permissões da aplicação (`google.manage` só para `owner`,
+  `docs/PERMISSIONS.md`).
+- `public.get_google_connection_credentials` é um wrapper fino
+  `security invoker`, necessário porque o Data API só alcança os schemas
+  em `[api].schemas` (`public`/`graphql_public`) — o cliente Supabase JS
+  do servidor nunca conseguiria chamar uma função de `private` diretamente
+  (mesma regra já documentada na seção 12 para as demais funções
+  privilegiadas). O wrapper não faz nenhuma checagem própria — só repassa
+  para a função privilegiada real.
+
+Validado contra o **Postgres remoto real** (`npm run verify:rls`, 34
+asserções novas, total 119): owner e administrator da própria organização
+veem os metadados; vendedor, gestor, operacional, usuário sem papel e
+**owner de outra organização** não veem nada; administrator não consegue
+fazer `UPDATE` direto nem ler o envelope cifrado, mesmo tendo
+`google.view`; owner de outra organização não consegue inserir reivindicando
+`organization_id` alheio, nem ler o envelope, nem chamar nenhum RPC de
+gestão (`upsert_google_connection`/`disconnect_google_connection`/
+`record_google_verification`) sobre a conexão de outra organização;
+reautorizar atualiza a mesma linha lógica sem criar uma segunda conexão
+ativa; desconectar apaga o envelope cifrado mas preserva a linha de
+metadados e o histórico de auditoria; cada ação de gestão grava pelo
+menos um evento em `audit_logs`. Nenhuma sequência de código (`manager_code_seq`/
+`project_code_seq`) avançou; nenhuma fixture de conexão/credencial
+permanece após o `rollback;` (`scripts/rls-persona-check-post.sql`).
+`npm run verify:remote` também confirma que um cliente anônimo real
+recebe erro de permissão (`42501`), não uma lista vazia, ao tentar ler
+`public.google_connections`.

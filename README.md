@@ -6,6 +6,22 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 7, Sessão 1
+
+Fundação segura da conexão OAuth com o Google Workspace (Drive/Forms,
+escopo único `https://www.googleapis.com/auth/drive.file`) — nenhuma
+pasta, arquivo, formulário ou resposta é criado/lido/alterado nesta
+sessão, só a conexão em si. Fluxo completo com `state` CSRF + PKCE S256,
+refresh token cifrado (AES-256-GCM, primeira tabela do projeto guardando
+um segredo), identidade verificada via Drive `about.get`, interface em
+`/app/configuracoes/google` restrita a `owner` para gerenciar
+(`google.manage`, primeira exceção deliberada à regra "administrador
+igual a proprietário") e `owner`/`administrator` para visualizar
+(`google.view`). Validado com 119 asserções de persona contra o Postgres
+remoto real, incluindo isolamento cross-organização. Ver
+[`docs/GOOGLE_WORKSPACE.md`](./docs/GOOGLE_WORKSPACE.md) para o detalhe
+completo, incluindo o que fica para sessões futuras de Drive/Forms.
+
 ## Atualização — Dia 5, Sessão 2
 
 Sessão de correção de segurança sobre o Supabase remoto conectado na
@@ -60,6 +76,12 @@ Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHIT
 e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
+
+**Dia 7, Sessão 1 concluída — fundação segura da conexão OAuth com o Google Workspace.**
+
+Ver [`docs/GOOGLE_WORKSPACE.md`](./docs/GOOGLE_WORKSPACE.md) para o
+detalhe completo. Nenhum recurso real do Drive/Forms foi criado — o
+escopo desta sessão foi só a conexão segura.
 
 **Dia 5, Sessão 2 concluída — endurecimento de autorização do Supabase remoto real.**
 
@@ -134,19 +156,20 @@ Acesse `http://localhost:3000`.
 
 ## Comandos disponíveis
 
-| Comando                 | Descrição                                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                               |
-| `npm run build`         | Gera o build de produção                                                                                                                                                                         |
-| `npm run start`         | Roda o build de produção                                                                                                                                                                         |
-| `npm run lint`          | Executa o ESLint                                                                                                                                                                                 |
-| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                 |
-| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                               |
-| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                             |
-| `npm run format`        | Formata o código com Prettier                                                                                                                                                                    |
-| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                         |
-| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                            |
-| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6) |
+| Comando                 | Descrição                                                                                                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                                             |
+| `npm run build`         | Gera o build de produção                                                                                                                                                                                       |
+| `npm run start`         | Roda o build de produção                                                                                                                                                                                       |
+| `npm run lint`          | Executa o ESLint                                                                                                                                                                                               |
+| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                               |
+| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                                             |
+| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                                           |
+| `npm run format`        | Formata o código com Prettier                                                                                                                                                                                  |
+| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                                       |
+| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                                          |
+| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6)               |
+| `npm run verify:google` | Verifica a conexão real com o Google Workspace (read-only): decifra a credencial armazenada, renova o access token, confirma escopo e identidade (requer Supabase CLI logado — ver `docs/GOOGLE_WORKSPACE.md`) |
 
 ## Shell interno (Dia 4, Sessão 1)
 
@@ -255,6 +278,9 @@ plano, webhook real, tunnel, deploy ou sincronização em massa.
 - [`docs/SUPABASE_REMOTE.md`](./docs/SUPABASE_REMOTE.md) — conexão com o
   Supabase remoto real, grants, Auth interno e recuperação de divergência
   (Dia 5, Sessão 1)
+- [`docs/GOOGLE_WORKSPACE.md`](./docs/GOOGLE_WORKSPACE.md) — conexão OAuth
+  segura com o Google Workspace, criptografia do refresh token, RLS e
+  interface de configuração (Dia 7, Sessão 1)
 
 ### Engenharia e processo
 

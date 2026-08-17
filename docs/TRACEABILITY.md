@@ -436,7 +436,12 @@
 - **Situação atual:** Não implementado. **Dia 6, Sessão 1:** contrato de
   dados preparado (`trello_board_links`/`task_trello_links`/
   `task_trello_outbox`), nenhum quadro/lista/card real criado — ver
-  `docs/TRELLO_INTEGRATION.md`.
+  `docs/TRELLO_INTEGRATION.md`. **Dia 7, Sessão 1:** fundação segura da
+  conexão OAuth com o Google (Drive/Forms) implementada e validada
+  contra o Postgres remoto real — `public.google_connections`/
+  `private.google_connection_credentials`, escopo único `drive.file`,
+  nenhum recurso real do Drive/Forms criado ainda — ver
+  `docs/GOOGLE_WORKSPACE.md`.
 
 ### REQ-OPS-04 — Modelo de tarefa da AV como fonte da verdade (Dia 6, Sessão 1)
 

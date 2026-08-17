@@ -239,6 +239,17 @@ current_organization_id();` sem qualificar não resolve mais (o
   esta sessão fechou. Se um `config push` futuro alterar esse array,
   pare e revise antes de aplicar (mesmo cuidado já registrado na seção
   "Cuidados ao alterar papéis e permissões").
+- **Dia 7, Sessão 1:** por causa da regra acima, o cliente Supabase JS do
+  servidor (`supabase.rpc(...)`) **nunca** consegue chamar uma função
+  `private.*` diretamente — o Data API só roteia para `public`/
+  `graphql_public`, independente de `GRANT`. Qualquer função `private`
+  que precise ser chamada pelo código da aplicação precisa de um wrapper
+  fino em `public`, `security invoker`, que só repassa a chamada (exemplo
+  real: `public.get_google_connection_credentials` →
+  `private.get_google_credential_envelope`,
+  `supabase/migrations/20260817154646_..._public_wrapper.sql`) — a
+  checagem de autorização continua inteiramente dentro da função
+  `private`, nunca duplicada no wrapper.
 
 ## Como rodar a verificação de RLS contra o Postgres remoto real (Dia 5, Sessão 2; corrigido na Sessão 3)
 
@@ -512,3 +523,41 @@ ci.yml`) mas ainda não foi executada no GitHub — não há remote
    rodar uma prévia de reconciliação antes de qualquer mutação.
 7. Não registrar webhook enquanto não houver deployment HTTPS público. O
    plano futuro fica em `docs/TRELLO_WEBHOOK_PLAN.md`.
+
+## Como configurar a conexão real com o Google Workspace (Dia 7, Sessão 1)
+
+1. Checklist completo de configuração manual no Google Cloud Console:
+   `docs/GOOGLE_WORKSPACE.md` seção 10 (projeto dedicado, tela de
+   consentimento, ativar Drive API/Forms API, criar credencial OAuth tipo
+   Web, registrar a URI de callback exata).
+2. Preencher em `.env.local` (nunca em `.env.example`, nunca neste chat):
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `GOOGLE_REDIRECT_URI=http://localhost:3000/api/google/oauth/callback`
+   e `GOOGLE_TOKEN_ENCRYPTION_KEY` (32 bytes em base64, gerar com
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
+3. Logado como `owner` (só `owner` tem `google.manage`), abrir
+   `/app/configuracoes/google` e clicar "Conectar" — a AV redireciona
+   para o Google, Caio autoriza com a própria conta, o Google redireciona
+   de volta para `/api/google/oauth/callback`.
+4. Confirmar na tela: status "Conectado", a conta Google correta, escopo
+   exibido é só `https://www.googleapis.com/auth/drive.file`.
+5. Rodar `npm run verify:google` para uma checagem read-only por linha de
+   comando — decifra a credencial armazenada, renova o access token,
+   confirma o escopo real via `/tokeninfo` e a identidade via
+   `about.get`. Requer o Supabase CLI logado/vinculado (mesmo
+   pré-requisito de `npm run verify:rls`), porque o script lê o envelope
+   cifrado via `supabase db query --linked`, não pelo Data API.
+6. "Verificar conexão" na própria tela faz a mesma checagem com a sessão
+   real do owner e grava o resultado (`last_verified_at`); `npm run
+verify:google` é um diagnóstico de linha de comando independente, que
+   nunca grava nada no banco.
+7. Para desconectar: marcar a caixa de confirmação explícita e clicar
+   "Desconectar" — revoga o acesso no Google (melhor esforço) e sempre
+   marca a conexão local como desconectada, mesmo se a revogação no
+   Google falhar.
+8. Para reautorizar (ex.: acesso revogado do lado do Google, escopo
+   insuficiente): clicar "Reautorizar" — mesmo fluxo de "Conectar",
+   atualiza a mesma linha lógica da conexão.
+9. Nunca cole `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, o
+   código de autorização, o access token ou o refresh token em chat, log,
+   print ou documentação — só em `.env.local`.

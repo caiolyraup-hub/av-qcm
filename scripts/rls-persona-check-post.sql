@@ -31,4 +31,10 @@ select
   (select count(*) from trello_board_links where organization_id::text like 'f0000000-%') as leftover_trello_board_links,
   (select count(*) from task_trello_links where task_id in (
     select id from tasks where organization_id::text like 'f0000000-%'
-  )) as leftover_task_trello_links;
+  )) as leftover_task_trello_links,
+  -- Dia 7, Sessão 1: nenhuma conexão/credencial de fixture do Google
+  -- Workspace pode sobreviver ao rollback também.
+  (select count(*) from google_connections where organization_id::text like 'f0000000-%') as leftover_google_connections,
+  (select count(*) from private.google_connection_credentials where connection_id in (
+    select id from google_connections where organization_id::text like 'f0000000-%'
+  )) as leftover_google_connection_credentials;

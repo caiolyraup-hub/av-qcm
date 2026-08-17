@@ -1208,6 +1208,289 @@ begin
   raise notice 'persona checks complete';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Dia 7, Sessão 1 — conexão Google Workspace. Novo bloco `do $$ ... $$`
+-- separado (não anexado ao bloco anterior) para manter a seção legível;
+-- reutiliza os mesmos UUIDs de fixture literais já usados acima (owner1/
+-- admin1/sales1/mgr_a/oper1/norole1/owner2/org1/org2), nunca cria uma
+-- segunda organização/usuário. Nenhum token real do Google — só payload
+-- cifrado fictício claramente marcado ("fixture-fake-ciphertext" etc.), a
+-- credencial nunca é decifrada aqui (a chave de criptografia real nem
+-- existe neste contexto SQL — decifrar só acontece em Node).
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_org1 uuid := 'f0000000-0000-0000-0000-000000000001';
+  v_org2 uuid := 'f0000000-0000-0000-0000-000000000002';
+  v_owner1 uuid := 'f0000000-0000-0000-0000-0000000000a1';
+  v_admin1 uuid := 'f0000000-0000-0000-0000-0000000000a2';
+  v_sales1 uuid := 'f0000000-0000-0000-0000-0000000000a3';
+  v_mgr_a  uuid := 'f0000000-0000-0000-0000-0000000000a4';
+  v_oper1  uuid := 'f0000000-0000-0000-0000-0000000000a6';
+  v_norole1 uuid := 'f0000000-0000-0000-0000-0000000000a7';
+  v_owner2 uuid := 'f0000000-0000-0000-0000-0000000000b1';
+  v_conn uuid := 'f0000000-0000-0000-0000-0000000000f1';
+  v_n int;
+  v_ok boolean;
+begin
+  -- Fixture inserida como o papel que conecta (bypass de RLS, mesmo
+  -- padrão já usado para organizations/app_users/projects acima) — nunca
+  -- passa pelo RPC real para a criação inicial, só para as assertivas.
+  insert into public.google_connections (
+    id, organization_id, google_account_email, google_account_id, granted_scopes,
+    status, connected_by, connected_at
+  ) values (
+    v_conn, v_org1, 'fixture-owner1@test.local', 'fixture-permission-id-1',
+    array['https://www.googleapis.com/auth/drive.file'], 'connected', v_owner1, now()
+  );
+
+  insert into private.google_connection_credentials (
+    connection_id, encrypted_refresh_token, iv, auth_tag, key_version
+  ) values (
+    v_conn, 'fixture-fake-ciphertext-never-a-real-token', 'fixture-fake-iv', 'fixture-fake-auth-tag', 1
+  );
+
+  -- SELECT: owner e administrator da própria organização veem a conexão;
+  -- nenhum outro papel, nenhuma outra organização.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da própria organização vê a conexão Google', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator da própria organização vê a conexão (google.view)', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO vê a conexão Google', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('gestor NÃO vê a conexão Google', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_oper1::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO vê a conexão Google', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_norole1::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário autenticado sem papel algum NÃO vê a conexão Google', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de OUTRA organização (cross-org) NÃO vê a conexão Google', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  -- INSERT/UPDATE diretos (fora do RPC) continuam owner-only na política
+  -- de RLS — administrator tem só SELECT, nunca INSERT/UPDATE.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    update public.google_connections set last_error_category = 'tentativa-indevida' where id = v_conn;
+    get diagnostics v_n = row_count;
+    v_ok := (v_n = 0);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue UPDATE direto em google_connections (RLS owner-only)', v_ok, null);
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    insert into public.google_connections (
+      organization_id, google_account_email, google_account_id, granted_scopes, status, connected_by, connected_at
+    ) values (
+      v_org1, 'attacker@test.local', 'attacker-id', array['https://www.googleapis.com/auth/drive.file'], 'connected', v_owner2, now()
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue INSERT reivindicando organization_id alheio', v_ok, null);
+  execute 'reset role';
+
+  -- private.get_google_connection_credentials (via wrapper público) — só o
+  -- owner da própria organização lê o envelope cifrado; nunca decifrado
+  -- aqui, só confirma que a linha certa (ou nenhuma) volta.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select count(*) into v_n from public.get_google_connection_credentials(v_conn) where encrypted_refresh_token = 'fixture-fake-ciphertext-never-a-real-token';
+  insert into test_results (test_name, passed, detail)
+    values ('owner da própria organização lê o envelope cifrado (ainda cifrado)', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.get_google_connection_credentials(v_conn);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue ler o envelope cifrado, mesmo tendo google.view', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.get_google_connection_credentials(v_conn);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização (cross-org) NÃO consegue ler o envelope cifrado', v_ok, 'esperada rejeição: conexão não encontrada');
+  execute 'reset role';
+
+  -- RPCs de gestão (upsert/verify/disconnect) — só owner da própria
+  -- organização; todo outro papel (mesmo administrator) é rejeitado por
+  -- private.require_google_owner().
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.upsert_google_connection(
+      'attacker@test.local', 'attacker-id', array['https://www.googleapis.com/auth/drive.file'],
+      'x', 'x', 'x', 1
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue chamar upsert_google_connection (só owner gerencia)', v_ok, 'esperada rejeição: não autorizado a gerenciar');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+  v_ok := false;
+  begin
+    perform public.disconnect_google_connection(v_conn);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO consegue chamar disconnect_google_connection', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+  v_ok := false;
+  begin
+    perform public.record_google_verification(v_conn, 'success', null, null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('gestor NÃO consegue chamar record_google_verification', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_oper1::text, true);
+  v_ok := false;
+  begin
+    perform public.upsert_google_connection(
+      'attacker@test.local', 'attacker-id', array['https://www.googleapis.com/auth/drive.file'],
+      'x', 'x', 'x', 1
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO consegue chamar upsert_google_connection', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_norole1::text, true);
+  v_ok := false;
+  begin
+    perform public.disconnect_google_connection(v_conn);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário sem papel algum NÃO consegue chamar disconnect_google_connection', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.disconnect_google_connection(v_conn);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização (cross-org) NÃO consegue desconectar a conexão de org1', v_ok, 'esperada rejeição: conexão não encontrada ou já desconectada');
+  execute 'reset role';
+
+  -- owner1 reautoriza (upsert sobre uma conexão já existente) — mesma
+  -- linha lógica, nunca uma segunda linha ativa.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  perform public.upsert_google_connection(
+    'fixture-owner1@test.local', 'fixture-permission-id-1', array['https://www.googleapis.com/auth/drive.file'],
+    'fixture-fake-ciphertext-reauthorized', 'fixture-fake-iv-2', 'fixture-fake-auth-tag-2', 1
+  );
+  select count(*) into v_n from public.google_connections where organization_id = v_org1;
+  insert into test_results (test_name, passed, detail)
+    values ('reautorizar não cria uma segunda conexão ativa para a mesma organização', v_n = 1, format('count=%s', v_n));
+
+  perform public.record_google_verification(v_conn, 'success', null, null);
+  select count(*) into v_n from public.google_connections where id = v_conn and last_verification_result = 'success';
+  insert into test_results (test_name, passed, detail)
+    values ('record_google_verification grava o resultado de verificação do owner', v_n = 1, format('count=%s', v_n));
+
+  perform public.disconnect_google_connection(v_conn);
+  select count(*) into v_n from public.google_connections where id = v_conn and status = 'disconnected';
+  insert into test_results (test_name, passed, detail)
+    values ('owner desconecta a própria conexão com sucesso', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  -- Desconectar limpa o envelope cifrado, mas preserva a linha de
+  -- metadados/auditoria (bypass de RLS aqui só para inspecionar o estado
+  -- interno da fixture, não uma chamada de aplicação).
+  select count(*) into v_n from private.google_connection_credentials where connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('desconectar apaga o envelope cifrado (private.google_connection_credentials)', v_n = 0, format('count=%s', v_n));
+
+  select count(*) into v_n from public.google_connections where id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('desconectar preserva a linha de metadados (histórico nunca apagado)', v_n = 1, format('count=%s', v_n));
+
+  select count(*) into v_n from public.audit_logs
+  where target_table = 'google_connections' and target_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('cada ação de gestão (conectar/reautorizar/verificar/desconectar) grava auditoria', v_n >= 3, format('count=%s', v_n));
+
+  raise notice 'google workspace persona checks complete';
+end $$;
+
 insert into seq_snapshot (label, manager_code_seq, project_code_seq)
 select 'after',
   (select last_value from manager_code_seq),

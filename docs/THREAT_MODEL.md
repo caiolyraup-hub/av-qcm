@@ -504,19 +504,173 @@ linha do schema físico.
 
 ---
 
+## Ameaças da conexão OAuth com o Google Workspace (Dia 7, Sessão 1)
+
+### T-18 — Vazamento de credencial OAuth do Google (client secret, chave de criptografia, refresh token, log)
+
+- **Descrição:** exposição de `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`
+  ou um refresh token — em commit, log, print, resposta de API ou chat —
+  permitiria a um atacante trocar tokens em nome da AV ou decifrar
+  credenciais já armazenadas.
+- **Impacto:** Alto — acesso ao Drive/Forms com o escopo `drive.file` da
+  conta conectada até a revogação manual.
+- **Probabilidade inicial:** Baixa, se a disciplina de `.env.local` for
+  seguida; Alta se algum código futuro logar um erro bruto do Google.
+- **Mitigação prevista no MVP:** `GoogleApiError`/`TrelloApiError` nunca
+  carregam o corpo bruto da resposta; nenhuma função em
+  `src/server/google/*` loga `console.*`; a UI nunca renderiza token,
+  segredo, IV, auth tag ou valor de variável de ambiente
+  (`tests/google-app-layer.test.ts`); o refresh token é limpo da variável
+  local logo após o uso (`connection.ts`); `.env.example` só documenta
+  categorias vazias.
+- **O que deve ser testado depois:** varredura de segredo em CI (regex
+  sobre diffs) antes de cada push, quando essa automação existir.
+- **Status:** mitigado por disciplina de código e teste estático; sem
+  varredura automática de CI ainda.
+
+### T-19 — CSRF via `state`, sequestro de redirect URI e phishing de consentimento
+
+- **Descrição:** um atacante induz a vítima a completar um fluxo OAuth
+  forjado (CSRF sem `state`), registra um `redirect_uri` extra para
+  interceptar o código de autorização, ou cria uma tela de consentimento
+  do Google visualmente parecida para roubar credenciais da conta Google
+  da vítima (fora do controle da AV).
+- **Impacto:** Alto — código de autorização interceptado poderia ser
+  trocado por um refresh token de uma conta não autorizada.
+- **Probabilidade inicial:** Baixa — exige múltiplos controles falhando ao
+  mesmo tempo.
+- **Mitigação prevista no MVP:** `state` aleatório de 32 bytes + PKCE S256
+  (`src/server/google/state.ts`), cookie `HttpOnly`/`SameSite=Lax`/
+  `Secure` fora de dev, TTL de 600s, comparação exata de `state` antes de
+  qualquer troca de código, validação de que a sessão atual (usuário +
+  organização) confere com quem iniciou o fluxo (`session_mismatch`);
+  `GOOGLE_REDIRECT_URI` é uma variável configurada explicitamente, nunca
+  derivada do host da requisição; o Google exige correspondência exata do
+  `redirect_uri` registrado no Cloud Console. Phishing da própria tela do
+  Google está fora do controle da AV — mitigação é orientar Caio a só
+  autorizar a partir do fluxo iniciado pela própria tela
+  `/app/configuracoes/google`.
+- **O que deve ser testado depois:** nenhum item pendente identificado
+  além de manutenção da disciplina acima.
+- **Status:** mitigado.
+
+### T-20 — Escopo excessivo concedido ou conta Google errada conectada
+
+- **Descrição:** o Google concede um escopo mais amplo do que o
+  solicitado (erro de configuração do consent screen, ou um usuário
+  autoriza por engano com uma conta diferente da esperada).
+- **Impacto:** Médio a alto — um escopo mais amplo do que `drive.file`
+  ampliaria o que a AV pode acessar sem que ninguém tenha decidido isso
+  explicitamente; a conta errada quebraria a premissa de que Caio é o
+  dono do conteúdo.
+- **Probabilidade inicial:** Baixa.
+- **Mitigação prevista no MVP:** `checkGrantedScopes` rejeita qualquer
+  escopo além de `drive.file`, tanto na conexão inicial quanto em cada
+  verificação (`unexpected_scope`); a identidade confirmada por
+  `about.get` é comparada contra a conta já registrada
+  (`identity_mismatch`) nas verificações seguintes; o checklist manual
+  (seção 12, "Manual real validation") exige confirmar a conta e o escopo
+  exibido antes de autorizar.
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado.
+
+### T-21 — Concessão revogada/expirada e conexões ativas duplicadas
+
+- **Descrição:** o Google revoga o grant do lado dele (usuário revoga
+  manualmente, política de segurança do Google expira o token) sem a AV
+  saber; ou um bug de aplicação tenta criar uma segunda conexão ativa
+  para a mesma organização.
+- **Impacto:** Médio — uma credencial revogada não detectada levaria a
+  falhas silenciosas em operações futuras de Drive/Forms; duas conexões
+  ativas criariam ambiguidade sobre qual credencial é a real.
+- **Probabilidade inicial:** Média para revogação (fora do controle da
+  AV); baixa para duplicação (protegida por constraint).
+- **Mitigação prevista no MVP:** `record_google_verification` mapeia
+  `invalid_grant` do Google para o estado seguro `needs_reauth`, exibido
+  na UI; `uq_google_connections_active_per_org` (índice único parcial)
+  impede duas linhas `status <> 'disconnected'` para a mesma organização
+  no banco, testado contra o Postgres remoto real (`npm run verify:rls`).
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado.
+
+### T-22 — Acesso cross-organização à credencial e administrador comprometido
+
+- **Descrição:** um owner de outra organização tenta ler/gerenciar a
+  conexão Google de uma organização alheia; ou a conta de um
+  administrador é comprometida e tenta usar `google.view` para alcançar o
+  envelope cifrado (que `google.view` nunca concede).
+- **Impacto:** Alto se bem-sucedido — vazamento de credencial entre
+  organizações ou escalonamento de administrador para acesso de owner.
+- **Probabilidade inicial:** Baixa — exige múltiplas camadas falhando.
+- **Mitigação prevista no MVP:** toda função privilegiada
+  (`private.get_google_credential_envelope` e as demais) revalida owner +
+  `organization_id` por conta própria, nunca confiando no chamador;
+  `google.manage` nunca é concedido a `administrator` (única exceção
+  deliberada à regra geral da matriz, `src/lib/permissions/matrix.ts`).
+  Validado contra o Postgres remoto real: owner de outra organização
+  rejeitado em SELECT, INSERT, leitura do envelope e todos os RPCs de
+  gestão; administrator rejeitado ao tentar ler o envelope cifrado mesmo
+  tendo `google.view` (`npm run verify:rls`, 34 asserções novas).
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado e validado contra o banco real.
+
+### T-23 — Desconexão insegura (acidental, sem confirmação, ou que apaga histórico)
+
+- **Descrição:** um clique acidental desconecta a integração sem intenção;
+  ou uma implementação futura apaga a linha de metadados/auditoria em vez
+  de só marcar como desconectada.
+- **Impacto:** Médio — perda de acesso operacional (recuperável
+  reconectando) versus perda de histórico auditável (não recuperável).
+- **Probabilidade inicial:** Baixa.
+- **Mitigação prevista no MVP:** caixa de confirmação explícita obrigatória
+  no formulário de desconexão (`required`, testado em
+  `tests/google-app-layer.test.ts`); `disconnect_google_connection` nunca
+  executa `DELETE` em `google_connections`, só `UPDATE status =
+'disconnected'`; o histórico de `audit_logs` permanece imutável
+  (triggers append-only desde o Dia 2).
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado.
+
+### T-24 — Conteúdo do Google entrando em prompt de IA sem necessidade
+
+- **Descrição:** uma sessão futura de IA (Dia 8+) passa conteúdo de
+  arquivo/formulário do Drive/Forms para um prompt de modelo sem que isso
+  seja necessário para a tarefa, ampliando a superfície de dado sensível
+  exposta a um provedor externo de IA.
+- **Impacto:** Médio a alto, dependendo do conteúdo do arquivo/formulário
+  em questão — dado de cliente poderia chegar a um provedor de IA sem
+  necessidade.
+- **Probabilidade inicial:** Não aplicável ainda — nenhuma camada de IA
+  existe nesta sessão.
+- **Mitigação prevista no MVP:** nenhuma implementação de IA existe
+  nesta sessão; registrado aqui como lembrete para quando a camada de IA
+  (Dia 8+) e a leitura real de conteúdo do Drive/Forms (Dia 7+
+  operacional) existirem ao mesmo tempo — a regra geral já registrada em
+  `docs/PERMISSIONS.md` seção 7 ("a IA só pode falar sobre o que aquele
+  papel já poderia ver/fazer") deve se aplicar também a conteúdo do
+  Google, minimizando o que entra no prompt ao estritamente necessário.
+- **O que deve ser testado depois:** quando a camada de IA existir, um
+  teste que confirme que o prompt nunca inclui conteúdo de arquivo/
+  formulário além do estritamente necessário para a tarefa pedida.
+- **Status:** identificado preventivamente, não mitigável ainda (não há
+  o que mitigar sem a funcionalidade existir).
+
+---
+
 ## Resumo de responsabilidade
 
-| Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T-01        | Preparado (organization_id), RLS pendente                                                                                       | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                              |
-| T-02        | Preparado (histórico com um único gestor atual), RLS pendente                                                                   | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                     |
-| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes                                                                      | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                              |
-| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente                                                          | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                      |
-| T-05        | Corrigido (`project_assignments` agora append-only)                                                                             | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                |
-| T-06        | Já mitigado desde a Sessão 1                                                                                                    | Sem mudança                                                                                                                                                                                                                                                               |
-| T-07        | Revisado, sem achado; teste estático adicionado                                                                                 | Sem mudança                                                                                                                                                                                                                                                               |
-| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                                                        | Sem mudança                                                                                                                                                                                                                                                               |
-| T-14        | Regra de domínio já decidida; aguarda UI                                                                                        | Sem mudança                                                                                                                                                                                                                                                               |
-| T-15        | Identificado, documentado, correção adiada                                                                                      | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                             |
-| T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                 |
-| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima) |
+| Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-01        | Preparado (organization_id), RLS pendente                                                                                       | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                                           |
+| T-02        | Preparado (histórico com um único gestor atual), RLS pendente                                                                   | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                                  |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes                                                                      | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                                           |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente                                                          | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                                   |
+| T-05        | Corrigido (`project_assignments` agora append-only)                                                                             | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                             |
+| T-06        | Já mitigado desde a Sessão 1                                                                                                    | Sem mudança                                                                                                                                                                                                                                                                            |
+| T-07        | Revisado, sem achado; teste estático adicionado                                                                                 | Sem mudança                                                                                                                                                                                                                                                                            |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                                                        | Sem mudança                                                                                                                                                                                                                                                                            |
+| T-14        | Regra de domínio já decidida; aguarda UI                                                                                        | Sem mudança                                                                                                                                                                                                                                                                            |
+| T-15        | Identificado, documentado, correção adiada                                                                                      | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                                          |
+| T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                              |
+| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima)              |
+| T-18 a T-24 | Não existiam — conexão OAuth com o Google Workspace criada no Dia 7, Sessão 1                                                   | Mitigadas nesta sessão (vazamento de credencial, CSRF/redirect/phishing, escopo/conta errada, revogação/duplicação, cross-organização/admin comprometido, desconexão insegura); T-24 (dado do Google em prompt de IA) identificada preventivamente, sem funcionalidade a mitigar ainda |

@@ -1561,3 +1561,106 @@ organization_id`), um owner/admin da organização B conseguiria fazer
   idempotência e remoção/rollback testados somente após deploy real. A
   política de prazo sem horário (`TRELLO_DATE_ONLY_DUE_POLICY=none`)
   continua aberta até Caio confirmar se é decisão permanente.
+
+---
+
+## Dia 7, Sessão 1 — Fundação segura da conexão OAuth com o Google Workspace
+
+### Conta Google pessoal de Caio, projeto Google Cloud dedicado, gestão owner-only, escopo único drive.file
+
+- **Data:** 2026-08-17.
+- **Contexto:** o prompt desta sessão exigia perguntar explicitamente a
+  Caio, antes de qualquer autorização real: conta Google, projeto Google
+  Cloud, quem gerencia a conexão, escopo OAuth.
+- **Decisão:** conta Google pessoal de Caio (não uma conta operacional
+  dedicada — risco registrado em `docs/RISKS.md` R-37); projeto Google
+  Cloud dedicado ao AV QCM, sem billing; só `owner` pode conectar,
+  verificar, reautorizar ou desconectar (`google.manage`); `owner` e
+  `administrator` podem ver o status seguro (`google.view`); escopo único
+  `https://www.googleapis.com/auth/drive.file`.
+- **Consequência:** `google.manage` é a primeira exceção deliberada à
+  regra "administrador tem o mesmo conjunto de permissões que
+  proprietário" (`src/lib/permissions/matrix.ts`,
+  `tests/permissions.test.ts`), espelhada no banco por
+  `private.require_google_owner()` — mais estrita que
+  `private.require_trello_owner_or_admin()`. Qualquer sessão futura que
+  reveja esse modelo (ex.: migrar para conta operacional dedicada) deve
+  atualizar `docs/GOOGLE_WORKSPACE.md` e os dois lados (aplicação + banco)
+  juntos, nunca só um.
+
+### PKCE além do `state`, mesmo sem exigência explícita na documentação consultada para clientes confidenciais
+
+- **Data:** 2026-08-17.
+- **Contexto:** a documentação oficial do fluxo OAuth 2.0 para
+  aplicações de servidor web (acesso em 2026-08-17) descreve `state` para
+  proteção CSRF, mas não descreve PKCE para este fluxo especificamente
+  (PKCE é mais comumente documentado para clientes públicos/nativos). O
+  prompt desta sessão exigia PKCE S256 explicitamente.
+- **Decisão:** implementar PKCE (S256) mesmo assim — o endpoint de token
+  do Google aceita `code_verifier`/`code_challenge` independente do tipo
+  de cliente, e a defesa adicional contra interceptação de código não
+  tem custo real (`src/server/google/state.ts`).
+- **Consequência:** o fluxo de autorização carrega `state` E PKCE
+  simultaneamente, nunca um no lugar do outro; nenhuma sessão futura deve
+  remover o PKCE por não estar explicitamente documentado para este
+  fluxo — a decisão de mantê-lo é por defesa em profundidade, não por
+  exigência estrita do provedor.
+
+### `GOOGLE_TOKEN_ENCRYPTION_KEY` dedicada, não reaproveitando `INTERNAL_ENCRYPTION_KEY`
+
+- **Data:** 2026-08-17.
+- **Contexto:** `.env.example` já reservava (sem uso) uma variável
+  genérica `INTERNAL_ENCRYPTION_KEY` desde o Dia 3, Sessão 1. O prompt
+  desta sessão especificava explicitamente `GOOGLE_TOKEN_ENCRYPTION_KEY`
+  como uma das quatro variáveis a preparar.
+- **Decisão:** criar `GOOGLE_TOKEN_ENCRYPTION_KEY` como variável própria,
+  não reaproveitar `INTERNAL_ENCRYPTION_KEY` — a instrução explícita da
+  sessão prevalece sobre a variável genérica já reservada, e uma chave
+  dedicada por integração evita que uma rotação futura do Google afete
+  qualquer outro uso genérico que `INTERNAL_ENCRYPTION_KEY` venha a ter.
+- **Consequência:** `INTERNAL_ENCRYPTION_KEY` continua reservada e sem
+  uso, exatamente como antes desta sessão; `GOOGLE_TOKEN_ENCRYPTION_KEY`
+  é a única chave que `src/server/google/crypto.ts` lê.
+
+### Uma única linha lógica de conexão por organização, reutilizada em todo o ciclo de vida
+
+- **Data:** 2026-08-17.
+- **Contexto:** o prompt exigia que reautorizar atualize a conexão
+  existente em vez de criar uma duplicata, e que desconectar preserve
+  histórico em vez de apagar.
+- **Decisão:** `public.upsert_google_connection` sempre localiza a linha
+  existente da organização (independente do status, mesmo já
+  `disconnected`) e a atualiza — nunca insere uma segunda linha para a
+  mesma organização. `disconnect_google_connection` só marca
+  `status = 'disconnected'`, nunca `DELETE`. Reforçado por
+  `uq_google_connections_active_per_org` (índice único parcial) como
+  barreira de banco, não só disciplina de aplicação.
+- **Consequência:** o histórico completo de uma organização (conectar →
+  verificar → reautorizar → desconectar → reconectar) sempre vive na
+  mesma linha de `google_connections`, com `audit_logs` reconstituindo a
+  linha do tempo — nenhuma sessão futura deve criar uma segunda linha
+  "para simplificar", mesmo que pareça mais simples no momento.
+
+### Wrapper público `security invoker` para alcançar uma função `private` via Data API
+
+- **Data:** 2026-08-17.
+- **Contexto:** durante a implementação, `src/server/google/connection.ts`
+  tentou chamar `private.get_google_credential_envelope` diretamente via
+  `supabase.rpc()` (cliente JS do servidor) e falhou — o Data API só
+  alcança os schemas listados em `[api].schemas`
+  (`public`/`graphql_public`, decisão do Dia 5, Sessão 2), então uma
+  função em `private` nunca é roteável pelo PostgREST, independente de
+  `GRANT`.
+- **Decisão:** criar uma migration aditiva
+  (`20260817154646_add_google_connection_credentials_public_wrapper.sql`)
+  com `public.get_google_connection_credentials`, um wrapper fino
+  `security invoker` que só repassa para a função privilegiada real — a
+  checagem de autorização continua inteiramente dentro da função
+  `private`, nunca duplicada no wrapper.
+- **Consequência:** qualquer função `private` que precise ser chamada
+  pelo código do servidor (via `supabase.rpc()`) precisa de um wrapper
+  `public` equivalente — chamar uma função `private` diretamente do
+  cliente Supabase JS sempre falha, mesmo com `EXECUTE` concedido a
+  `authenticated`. Documentado em `docs/RLS.md` seção 17 e
+  `RUNBOOK.md` para a próxima sessão que adicionar uma função
+  privilegiada nova.

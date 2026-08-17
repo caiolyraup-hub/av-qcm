@@ -78,6 +78,25 @@ async function checkAnonCannotReadOperationalData() {
   );
 }
 
+async function checkAnonCannotReadGoogleConnections() {
+  // Dia 7, Sessão 1: mesma prova que checkAnonCannotReadOperationalData —
+  // um cliente só com a chave publicável deve receber erro de permissão
+  // real (42501), nunca uma lista vazia filtrada por RLS.
+  const response = await fetch(
+    `${url}/rest/v1/google_connections?select=id&limit=1`,
+    {
+      headers: { apikey: publishableKey },
+    },
+  );
+  const body = await response.json().catch(() => null);
+  const deniedByGrant = response.status === 401 && body?.code === "42501";
+  report(
+    "Cliente anônimo não lê public.google_connections",
+    deniedByGrant,
+    `HTTP ${response.status}, code=${body?.code ?? "?"}`,
+  );
+}
+
 async function checkNoPublicSignup() {
   const response = await fetch(`${url}/auth/v1/signup`, {
     method: "POST",
@@ -117,6 +136,7 @@ async function checkNoAnonymousSignIn() {
 console.log(`Verificando projeto Supabase remoto: ${url}\n`);
 
 await checkAnonCannotReadOperationalData();
+await checkAnonCannotReadGoogleConnections();
 await checkNoPublicSignup();
 await checkNoAnonymousSignIn();
 

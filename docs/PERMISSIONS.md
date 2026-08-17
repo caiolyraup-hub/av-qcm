@@ -181,6 +181,21 @@ como reserva — não há camada de IA (Dia 8+) nem rastreamento de custo
 **Ver seção 7 — "A AV como interface conversacional central"** para o
 que essas permissões significam na prática do produto.
 
+### Google Workspace (Dia 7, Sessão 1)
+
+| Permissão                                                    | Proprietário | Administrador | Vendedor | Gestor | Operacional |
+| ------------------------------------------------------------ | :----------: | :-----------: | :------: | :----: | :---------: |
+| `google.view` — ver status seguro da conexão                 |      ✓       |       ✓       |    —     |   —    |      —      |
+| `google.manage` — conectar/verificar/reautorizar/desconectar |      ✓       |       —       |    —     |   —    |      —      |
+
+`google.manage` é a **primeira exceção deliberada** à regra "Administrador
+tem exatamente as mesmas permissões que Proprietário" (seção 5) — Caio
+decidiu explicitamente que só o proprietário gerencia a conexão OAuth com
+sua própria conta Google (Drive/Forms, escopo `drive.file`). Espelha
+`private.require_google_owner()` no banco, mais estrito que
+`private.require_trello_owner_or_admin()` — ver `docs/GOOGLE_WORKSPACE.md`
+e `docs/RLS.md` seção 17.
+
 ## 4. Helpers obrigatórios (testáveis sem Supabase)
 
 `src/server/auth/permissions.ts`:

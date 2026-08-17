@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.15";
   };
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       app_users: {
@@ -276,6 +251,95 @@ export type Database = {
             columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      google_connections: {
+        Row: {
+          connected_at: string;
+          connected_by: string;
+          created_at: string;
+          disconnected_at: string | null;
+          disconnected_by: string | null;
+          google_account_email: string;
+          google_account_id: string;
+          granted_scopes: string[];
+          id: string;
+          last_error_category: string | null;
+          last_verification_result: string | null;
+          last_verified_at: string | null;
+          organization_id: string;
+          reauthorized_at: string | null;
+          reauthorized_by: string | null;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          connected_at?: string;
+          connected_by: string;
+          created_at?: string;
+          disconnected_at?: string | null;
+          disconnected_by?: string | null;
+          google_account_email: string;
+          google_account_id: string;
+          granted_scopes: string[];
+          id?: string;
+          last_error_category?: string | null;
+          last_verification_result?: string | null;
+          last_verified_at?: string | null;
+          organization_id: string;
+          reauthorized_at?: string | null;
+          reauthorized_by?: string | null;
+          status: string;
+          updated_at?: string;
+        };
+        Update: {
+          connected_at?: string;
+          connected_by?: string;
+          created_at?: string;
+          disconnected_at?: string | null;
+          disconnected_by?: string | null;
+          google_account_email?: string;
+          google_account_id?: string;
+          granted_scopes?: string[];
+          id?: string;
+          last_error_category?: string | null;
+          last_verification_result?: string | null;
+          last_verified_at?: string | null;
+          organization_id?: string;
+          reauthorized_at?: string | null;
+          reauthorized_by?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "google_connections_connected_by_fkey";
+            columns: ["connected_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_connections_disconnected_by_fkey";
+            columns: ["disconnected_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_connections_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_connections_reauthorized_by_fkey";
+            columns: ["reauthorized_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
             referencedColumns: ["id"];
           },
         ];
@@ -1076,6 +1140,34 @@ export type Database = {
         };
         Returns: string;
       };
+      disconnect_google_connection: {
+        Args: { p_connection_id: string };
+        Returns: {
+          connected_at: string;
+          connected_by: string;
+          created_at: string;
+          disconnected_at: string | null;
+          disconnected_by: string | null;
+          google_account_email: string;
+          google_account_id: string;
+          granted_scopes: string[];
+          id: string;
+          last_error_category: string | null;
+          last_verification_result: string | null;
+          last_verified_at: string | null;
+          organization_id: string;
+          reauthorized_at: string | null;
+          reauthorized_by: string | null;
+          status: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_connections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       finalize_task_trello_link: {
         Args: {
           p_external_card_id: string;
@@ -1140,6 +1232,15 @@ export type Database = {
         Args: { p_occurrence_date: string; p_rule_id: string };
         Returns: string;
       };
+      get_google_connection_credentials: {
+        Args: { p_connection_id: string };
+        Returns: {
+          auth_tag: string;
+          encrypted_refresh_token: string;
+          iv: string;
+          key_version: number;
+        }[];
+      };
       mark_task_trello_link_status: {
         Args: {
           p_error_category?: string;
@@ -1155,6 +1256,39 @@ export type Database = {
           p_sync_state: string;
         };
         Returns: undefined;
+      };
+      record_google_verification: {
+        Args: {
+          p_connection_id: string;
+          p_error_category?: string;
+          p_granted_scopes?: string[];
+          p_result: string;
+        };
+        Returns: {
+          connected_at: string;
+          connected_by: string;
+          created_at: string;
+          disconnected_at: string | null;
+          disconnected_by: string | null;
+          google_account_email: string;
+          google_account_id: string;
+          granted_scopes: string[];
+          id: string;
+          last_error_category: string | null;
+          last_verification_result: string | null;
+          last_verified_at: string | null;
+          organization_id: string;
+          reauthorized_at: string | null;
+          reauthorized_by: string | null;
+          status: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_connections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       record_task_reconciliation_check: {
         Args: {
@@ -1213,6 +1347,42 @@ export type Database = {
       update_task_status: {
         Args: { p_new_status: string; p_reason?: string; p_task_id: string };
         Returns: undefined;
+      };
+      upsert_google_connection: {
+        Args: {
+          p_auth_tag: string;
+          p_encrypted_refresh_token: string;
+          p_google_account_email: string;
+          p_google_account_id: string;
+          p_granted_scopes: string[];
+          p_iv: string;
+          p_key_version: number;
+        };
+        Returns: {
+          connected_at: string;
+          connected_by: string;
+          created_at: string;
+          disconnected_at: string | null;
+          disconnected_by: string | null;
+          google_account_email: string;
+          google_account_id: string;
+          granted_scopes: string[];
+          id: string;
+          last_error_category: string | null;
+          last_verification_result: string | null;
+          last_verified_at: string | null;
+          organization_id: string;
+          reauthorized_at: string | null;
+          reauthorized_by: string | null;
+          status: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_connections";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {
@@ -1342,9 +1512,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {},
   },

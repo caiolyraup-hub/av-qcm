@@ -1,5 +1,49 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 7, Sessão 1
+
+Fundação segura da conexão OAuth com o Google Workspace (Drive/Forms,
+escopo único `drive.file`) — decisões confirmadas com Caio antes da
+implementação: conta Google pessoal, projeto Google Cloud dedicado,
+gestão restrita a `owner` (`google.manage`, primeira exceção deliberada
+à regra "administrador igual a proprietário"), owner e administrator
+podem ver o status seguro (`google.view`).
+
+Implementado: duas migrations aditivas
+(`20260817142759_add_google_workspace_connection.sql`,
+`20260817154646_add_google_connection_credentials_public_wrapper.sql`) —
+`public.google_connections` (metadados seguros) e
+`private.google_connection_credentials` (refresh token cifrado
+AES-256-GCM, primeira tabela do projeto guardando um segredo, sem nenhum
+`GRANT` para `authenticated`/`anon`); fluxo OAuth completo com `state` +
+PKCE S256 (`/api/google/oauth/authorize`, `/api/google/oauth/callback`);
+criptografia nativa `node:crypto` (`src/server/google/crypto.ts`);
+verificação de identidade via Drive `about.get`; reautorização/
+desconexão explícitas com auditoria; interface
+`/app/configuracoes/google`; `npm run verify:google` (diagnóstico
+read-only via `supabase db query --linked`, já que o Data API não
+alcança `private.*`).
+
+736 testes locais passando (141 novos), suíte obrigatória completa
+verde. 119/119 asserções de persona contra o Postgres remoto real
+(`npm run verify:rls`, 34 novas), incluindo isolamento cross-organização
+real (owner de outra organização negado em toda operação) e
+administrator negado de ler o envelope cifrado mesmo tendo
+`google.view`. `npm run verify:remote` ganhou uma checagem real de
+negação anônima para `google_connections`. Nenhuma sequência de código
+avançou; nenhuma fixture remanescente. Advisors: só o WARN já conhecido
+de proteção de senha vazada (bloqueado pelo plano), nenhum achado novo.
+
+Não implementado nesta sessão (fora de escopo, por instrução explícita):
+criação real de pasta/arquivo/formulário do Drive/Forms, upload,
+compartilhamento, Google Picker, resposta de formulário, watch/Pub/Sub,
+webhook, Google Meet, Google Calendar, fluxo completo de onboarding,
+service account, worker/cron, deploy. Autorização OAuth real com a conta
+de Caio e validação manual em navegador ficam registradas em separado no
+relatório final da sessão — dependem da configuração manual do Google
+Cloud Console por Caio (`docs/GOOGLE_WORKSPACE.md` seção 10) e de sua
+aprovação explícita antes de abrir a URL de autorização.
+
 ## Atualização Dia 6, Sessão 1
 
 Fundação de tarefas internas (fonte de verdade para o futuro espelho no

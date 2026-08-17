@@ -162,16 +162,22 @@ describe("AV como centro da operação", () => {
 
     // Exceção deliberada e restrita: a partir do Dia 6, Sessões 2/3, o
     // Trello tem uma área dedicada em /app/configuracoes/trello, incluindo
-    // subpáginas operacionais de reconciliação. Toda outra página/componente
-    // do shell continua proibida de importar qualquer integração externa.
+    // subpáginas operacionais de reconciliação; a partir do Dia 7, Sessão 1,
+    // o Google Workspace tem a mesma exceção em /app/configuracoes/google.
+    // Toda outra página/componente do shell continua proibida de importar
+    // qualquer integração externa.
     const trelloAreaPath = path.join(ROOT, "src/app/app/configuracoes/trello");
+    const googleAreaPath = path.join(ROOT, "src/app/app/configuracoes/google");
 
     for (const file of [...appFiles, ...componentFiles]) {
       const source = readFileSync(file, "utf-8");
       expect(source).not.toMatch(/from ["'](openai|@anthropic|ai)["']/);
-      expect(source).not.toMatch(/from ["'].*(google|meta|cremona)/i);
+      expect(source).not.toMatch(/from ["'].*(meta|cremona)/i);
       if (!file.startsWith(trelloAreaPath)) {
         expect(source).not.toMatch(/from ["'].*trello/i);
+      }
+      if (!file.startsWith(googleAreaPath)) {
+        expect(source).not.toMatch(/from ["'].*\/google/i);
       }
       expect(source).not.toContain("signInWithPassword");
     }

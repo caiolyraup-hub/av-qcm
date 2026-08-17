@@ -777,3 +777,60 @@ Caio.
 - **Evidência de resolução:** procedimento de rotação executado e
   verificado sem vazamento de segredo.
 - **Status:** Identificado e mitigado por processo, não eliminado.
+
+### R-37 — Conexão Google Workspace na conta pessoal de Caio
+
+- **Categoria:** Segurança/Integrações
+- **Descrição:** a conexão OAuth com o Google Drive/Forms usa a conta
+  Google pessoal de Caio (decisão explícita do Dia 7, Sessão 1), não uma
+  conta operacional dedicada da QCM.
+- **Causa:** ainda não existe uma conta Google Workspace operacional
+  separada da QCM; Caio escolheu a conta pessoal para não bloquear a
+  sessão.
+- **Gatilho observável:** perda de acesso à conta pessoal de Caio, saída
+  de Caio da operação, comprometimento da conta pessoal.
+- **Probabilidade:** Baixa · **Impacto:** Alto · **Severidade:** Alta
+- **Mitigação:** escopo estreito (`drive.file`, só arquivos que a própria
+  AV cria/recebe, nunca o Drive pessoal completo de Caio); gestão da
+  conexão restrita a `owner` (`google.manage`); refresh token cifrado,
+  nunca em texto puro; desconexão explícita disponível a qualquer momento.
+- **Contingência:** desconectar a conexão atual, criar/migrar para uma
+  conta operacional dedicada da QCM, reautorizar apontando para a nova
+  conta — o RPC `upsert_google_connection` já suporta trocar a conta
+  conectada sem exigir migration nova.
+- **Responsável:** Proprietário (Caio).
+- **Dia em que será tratado:** decisão de migrar para conta dedicada fica
+  com Caio, sem data definida.
+- **Evidência de resolução:** conexão reautorizada com uma conta Google
+  operacional dedicada da QCM, confirmada em `/app/configuracoes/google`.
+- **Status:** Identificado e mitigado por escopo estreito, não eliminado.
+
+### R-38 — Perda da chave de criptografia do refresh token do Google
+
+- **Categoria:** Segurança/Banco de dados
+- **Descrição:** `GOOGLE_TOKEN_ENCRYPTION_KEY` existe só em `.env.local`;
+  perdê-la torna qualquer refresh token já armazenado permanentemente
+  indecifrável (a decifragem falha fechado, por design — nunca há
+  fallback para texto puro).
+- **Causa:** a chave nunca é persistida no banco (por design de
+  segurança — separar chave e dado cifrado); se o `.env.local` local for
+  perdido sem backup, não há cópia em nenhum outro lugar.
+- **Gatilho observável:** troca de máquina/ambiente sem migrar
+  `.env.local`; `npm run verify:google` ou "Verificar conexão" passam a
+  falhar com `decryption_failed` para uma conexão que antes funcionava.
+- **Probabilidade:** Baixa · **Impacto:** Médio · **Severidade:** Média
+- **Mitigação:** a perda desta chave nunca expõe o refresh token (ela
+  protege contra leitura, não seu próprio backup); recuperação é sempre
+  reautorizar (o Google emite um novo refresh token), nunca uma tentativa
+  de recuperar o antigo.
+- **Contingência:** reautorizar a conexão pela tela
+  `/app/configuracoes/google` — `upsert_google_connection` substitui o
+  envelope cifrado antigo pelo novo automaticamente.
+- **Responsável:** Engenharia.
+- **Dia em que será tratado:** preparação para rotação de chave
+  (múltiplas `key_version`) fica para uma sessão futura, se necessário.
+- **Evidência de resolução:** não aplicável — este risco é
+  estruturalmente aceito (é o comportamento de segurança correto, não um
+  bug a corrigir), documentado para que a reautorização não seja
+  confundida com uma falha do sistema.
+- **Status:** Aceito por design (fail closed é o comportamento correto).

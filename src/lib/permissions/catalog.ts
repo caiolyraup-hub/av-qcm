@@ -251,6 +251,30 @@ export const PERMISSIONS = [
       "Verificar credenciais, provisionar quadro, projetar tarefa em card e disparar sincronização manual — ações sensíveis, sempre com confirmação explícita.",
   },
   // ---------------------------------------------------------------------
+  // Conexão com o Google Workspace (Dia 7, Sessão 1) — só a fundação da
+  // conexão OAuth (drive.file); nenhum recurso real do Drive/Forms ainda.
+  // `google.manage` é a primeira exceção deliberada à regra "administrador
+  // tem o mesmo conjunto de permissões que proprietário" (ver matrix.ts):
+  // Caio decidiu explicitamente que só o proprietário conecta, reautoriza,
+  // verifica ou desconecta — administrador só vê o status seguro
+  // (`google.view`). Espelha `private.require_google_owner()` no banco,
+  // que também é mais estrito que `private.require_trello_owner_or_admin()`.
+  // ---------------------------------------------------------------------
+  {
+    key: "google.view",
+    domain: "google",
+    label: "Ver configuração do Google Workspace",
+    description:
+      "Ver o estado da conexão, conta Google conectada, escopo concedido e última verificação em /app/configuracoes/google.",
+  },
+  {
+    key: "google.manage",
+    domain: "google",
+    label: "Gerenciar a conexão com o Google Workspace",
+    description:
+      "Conectar, verificar, reautorizar e desconectar a conta Google da organização — restrita ao proprietário, por decisão explícita de Caio.",
+  },
+  // ---------------------------------------------------------------------
   // Conversas corporativas da AV
   // ---------------------------------------------------------------------
   {
@@ -477,6 +501,18 @@ export const SENSITIVE_ACTIONS = [
     label: "Sincronizar tarefa com o Trello",
     description:
       "Criar, mover ou arquivar o card do Trello vinculado a uma tarefa real da AV.",
+  },
+  {
+    key: "connect_google_workspace",
+    label: "Conectar ou reautorizar o Google Workspace",
+    description:
+      "Autorizar a AV a acessar a conta Google (drive.file) pela primeira vez ou renovar uma autorização existente.",
+  },
+  {
+    key: "disconnect_google_workspace",
+    label: "Desconectar o Google Workspace",
+    description:
+      "Encerrar a conexão OAuth ativa e remover a credencial cifrada armazenada.",
   },
 ] as const satisfies readonly SensitiveActionDefinition[];
 

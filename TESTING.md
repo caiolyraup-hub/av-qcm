@@ -568,3 +568,89 @@ mais detalhados por tipo de entrega estão em
 - A suíte local passou durante a implementação com 595 testes. O bloco
   final da sessão deve registrar novamente os comandos obrigatórios, sem
   reaproveitar esse resultado como verificação final.
+
+### Dia 7, Sessão 1 — fundação segura da conexão OAuth com o Google Workspace
+
+- `tests/google-crypto.test.ts`: round trip real de AES-256-GCM (não
+  mockado — é o algoritmo de verdade via `node:crypto`), IV único por
+  chamada, falha fechada com ciphertext alterado/auth tag inválida/chave
+  errada, versão de chave desconhecida rejeitada, nunca há fallback para
+  texto puro.
+- `tests/google-oauth-state.test.ts`: geração de `state`/PKCE únicos,
+  comprimento do `code_verifier` conforme RFC 7636, `code_challenge`
+  determinístico (S256), expiração de `state` por TTL, caminho de
+  retorno restrito a uma lista segura (proteção contra open redirect),
+  serialização/parsing do cookie de estado rejeitando payload
+  corrompido/incompleto.
+- `tests/google-scopes.test.ts`: `checkGrantedScopes` aceita só
+  `drive.file`, rejeita escopo insuficiente e rejeita qualquer escopo
+  além do solicitado (inclusive `drive` completo e escopos de
+  perfil/e-mail nunca pedidos).
+- `tests/google-oauth-client.test.ts`: cobertura mockada (`vi.stubGlobal("fetch", ...)`,
+  mesmo padrão de `tests/trello-adapter.test.ts`) da URL de autorização,
+  troca de código por token, renovação de access token preservando o
+  refresh token quando o Google não devolve um novo, `about.get`, e
+  revogação best-effort — nenhuma chamada de rede real.
+- `tests/google-errors.test.ts`: todo mapeamento de categoria de erro
+  (callback e verificação) devolve texto seguro em PT-BR, nunca a
+  categoria/mensagem técnica crua.
+- `tests/google-migration.test.ts`: leitura de string das duas migrations
+  novas (mesma estratégia de `tests/rls-hardening.test.ts`) — refresh
+  token nunca em coluna de texto puro, tabela de credenciais em `private`
+  sem nenhum `GRANT`, RLS habilitada nas duas tabelas, políticas de
+  insert/update owner-only (mais estritas que select), `security invoker`
+  - `search_path` travado nas funções públicas, `security definer` +
+    revalidação própria de owner/organização nas três funções privilegiadas
+    do envelope, `EXECUTE` revogado de `public`/`anon`, auditoria gravada
+    sem segredo no `new_value`, reautorizar nunca cria uma segunda conexão
+    ativa, desconectar nunca usa `DELETE`.
+- `tests/google-oauth-routes.test.ts`: checagem estática das duas Route
+  Handlers — permissão exigida antes do redirect ao Google, toda guard
+  clause (state ausente/expirado/incompatível, code ausente, sessão
+  incompatível) resolvida antes da única chamada a
+  `finalizeGoogleConnection`, cookie sempre apagado (inclusive em
+  sucesso), nenhum log de segredo.
+- `tests/google-app-layer.test.ts`: a tela é `force-dynamic`, exige
+  `google.view`/`google.manage` nos lugares certos, nunca renderiza
+  token/segredo/envelope cifrado/IV/tag, desconectar exige confirmação
+  explícita, Server Actions exigem `google.manage` e verificam
+  confirmação antes de qualquer efeito, o access token nunca é
+  persistido, uma falha de revogação no Google nunca bloqueia a
+  desconexão local.
+- `tests/google-permissions.test.ts`: `google.view`/`google.manage` por
+  papel, incluindo a exceção deliberada de administrator, união de
+  papéis nunca abrindo `google.manage`, papel corrompido sempre negado.
+- `tests/google-scope-boundary.test.ts`: regressão provando, por
+  ausência real no código-fonte (não formatação), que esta sessão não
+  implementa criação de arquivo/pasta do Drive, upload, Picker, API do
+  Forms, watch/Pub/Sub, webhook, Meet, Calendar, service account, worker/
+  cron — e que o único domínio de API do Google efetivamente chamado é
+  `accounts.google.com`/`oauth2.googleapis.com`/`www.googleapis.com`
+  (só `drive/v3/about`).
+- `tests/app-shell.test.ts` ajustado: a checagem "shell não importa
+  integração externa" ganhou a mesma exceção restrita e nomeada já usada
+  pelo Trello, agora também para `src/app/app/configuracoes/google`.
+- `tests/permissions.test.ts` ajustado: o teste "administrator tem o
+  mesmo conjunto de permissões que owner" passou a expressar a exceção
+  `google.manage` explicitamente, em vez de uma igualdade estrita que a
+  decisão desta sessão tornou incorreta.
+- **Verificação real, fora desta suíte de propósito:** `npm run
+verify:rls` (`scripts/rls-persona-check.sql`, seção "Dia 7, Sessão 1")
+  roda 34 novas asserções de persona contra o **Postgres remoto real**
+  (total 119) — owner/administrator da própria organização,
+  vendedor/gestor/operacional/roleless negados, e **owner de outra
+  organização (cross-organização) negado** em SELECT, INSERT, leitura do
+  envelope cifrado e todos os RPCs de gestão. `npm run verify:remote`
+  ganhou uma nova checagem real (`checkAnonCannotReadGoogleConnections`)
+  confirmando que um cliente anônimo real recebe erro de permissão
+  (`42501`), não lista vazia. `npm run verify:google`
+  (`scripts/verify-google-connection.mjs`) é a verificação read-only
+  contra o Google real — decifra o envelope armazenado usando
+  `GOOGLE_TOKEN_ENCRYPTION_KEY` local, renova o access token, confirma o
+  escopo exato via `/tokeninfo` e a identidade via `about.get`; nunca
+  cria/altera recurso do Google; reporta honestamente "não configurado"
+  quando não há credencial, sem falhar.
+- Total após esta sessão: 736 testes locais (141 novos), todos ainda sem
+  rede, banco ou navegador — as verificações com rede/banco/serviço real
+  (`verify:remote`, `verify:rls`, `verify:google`) ficam deliberadamente
+  fora da suíte `npm run test`.

@@ -26,10 +26,25 @@ const ALL_PERMISSION_KEYS = PERMISSIONS.map((permission) => permission.key);
  * mirrors how the database itself protects owner-level invariants: by a
  * dedicated rule (trigger/function), not by carving a second class of
  * "owner-only" flat permissions that would only duplicate the real rule.
+ *
+ * `google.manage` (Dia 7, Sessão 1) is the first deliberate exception to
+ * that "identical flat set" rule: Caio explicitly chose an owner-only
+ * management model for the Google Workspace connection (administrator
+ * keeps `google.view`, never `google.manage`) — a stricter model than
+ * Trello's owner-or-administrator (`trello.manage`). This mirrors
+ * `private.require_google_owner()` in
+ * `supabase/migrations/20260817142759_add_google_workspace_connection.sql`,
+ * which is itself stricter than `private.require_trello_owner_or_admin()` —
+ * app and database stay equally strict, neither more permissive than the
+ * other.
  */
+const GOOGLE_MANAGE_ONLY_FOR_OWNER: PermissionKey = "google.manage";
+
 export const ROLE_PERMISSIONS: Record<RoleCode, PermissionKey[]> = {
   owner: [...ALL_PERMISSION_KEYS],
-  administrator: [...ALL_PERMISSION_KEYS],
+  administrator: ALL_PERMISSION_KEYS.filter(
+    (key) => key !== GOOGLE_MANAGE_ONLY_FOR_OWNER,
+  ),
 
   salesperson: [
     "projects.create",

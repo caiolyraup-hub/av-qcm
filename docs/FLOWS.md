@@ -121,6 +121,10 @@ flowchart LR
 - **Dados gerados:** pesquisa de mercado; respostas do formulário de
   design.
 - **Sistemas envolvidos:** Google Forms; Google Drive (acessos/materiais).
+  A conexão OAuth segura com o Google Workspace (Dia 7, Sessão 1,
+  `docs/GOOGLE_WORKSPACE.md`) existe, mas este fluxo em si (criação real
+  de formulário, leitura de resposta, upload de material) continua sem
+  implementação — Dia 11 em diante.
 - **Aprovações:** nenhuma aprovação externa formal; validação interna de
   que a pesquisa está suficiente.
 - **Resultado esperado:** formulário de design respondido e pesquisa
