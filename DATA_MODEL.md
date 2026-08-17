@@ -689,3 +689,38 @@ Detalhe funcional completo em `docs/GOOGLE_WORKSPACE.md`; RLS em
   não são autorização; a diferença aqui é que o Google exige um segredo
   real persistido (refresh token), o que o par chave+token estático do
   Trello nunca precisou.
+
+## Modelo físico — mapeamento de pastas do Google Drive (Dia 7, Sessão 2)
+
+Schema completo em
+`supabase/migrations/20260817175843_add_google_drive_folder_mapping.sql`
+(mais duas correções aditivas:
+`20260817180544_fix_drive_folder_reserve_nullable_args.sql` e
+`20260817182140_fix_drive_folder_reserve_connection_ownership.sql`).
+Detalhe funcional completo em `docs/GOOGLE_DRIVE.md`. Resumo:
+
+- **`public.google_drive_folders`** — uma linha lógica por vaga de pasta
+  (raiz, coleção de clientes, raiz de projeto, ou uma das sete
+  subpastas), reutilizada para sempre — nunca duplicada, mesmo padrão de
+  `google_connections`. Colunas: `organization_id`,
+  `google_connection_id`, `project_id` (opcional — nulo para raiz/
+  coleção), `folder_kind`, `parent_mapping_id` (auto-referência),
+  `external_folder_id` (ID do Drive), `application_marker` (opaco, não
+  sensível), `expected_name`/`actual_last_known_name`,
+  `provisioning_state` (`reserved`/`provisioning`/`active`/`error`/
+  `ambiguous`/`missing`/`archived`), `last_verification_status`,
+  timestamps externos/de verificação, `last_error_category`,
+  `operation_id`/`reservation_expires_at` (lease de provisionamento,
+  mesmo padrão de `task_trello_outbox.claim_expires_at`), `created_by`,
+  timestamps próprios.
+- **Nenhuma coluna de segredo** — token, chave, conteúdo de arquivo e
+  corpo bruto de resposta do Google nunca são persistidos aqui.
+- Índices únicos parciais garantem, no banco: uma única raiz por conexão;
+  uma única coleção "Clientes" por raiz; uma única raiz de projeto por
+  projeto; uma única subpasta de cada tipo por raiz de projeto; um único
+  `external_folder_id`; um único `application_marker`.
+- Três RPCs (`reserve_google_drive_folder`/
+  `finalize_google_drive_folder_attempt`/
+  `record_google_drive_folder_verification`) implementam o
+  provisionamento idempotente em três passos — nunca fazem I/O de rede
+  em si, só gravam o que o TypeScript já decidiu/observou.

@@ -18,7 +18,8 @@
     "verify:remote": "node scripts/verify-remote-supabase.mjs",
     "verify:rls": "node scripts/verify-rls-remote.mjs",
     "verify:trello": "node scripts/verify-trello-connection.mjs",
-    "verify:google": "node scripts/verify-google-connection.mjs"
+    "verify:google": "node scripts/verify-google-connection.mjs",
+    "verify:drive": "node scripts/verify-drive.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

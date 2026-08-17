@@ -6,6 +6,22 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 7, Sessão 2
+
+Primeiro provisionamento real de recurso no Google Drive — só pastas,
+com estrutura aprovada por Caio (`AV QCM/Clientes/[código] — [empresa]` +
+sete subpastas). Provisionamento idempotente com ID pré-gerado
+(`files.generateIds`) como mecanismo central contra duplicação em
+retry, recuperação segura de falha ambígua de rede (verifica antes de
+criar, nunca cria uma segunda pasta), detecção de drift somente leitura,
+interface em `/app/configuracoes/google/drive` com prévia exata e
+confirmação explícita. Um bug real de posse cross-organização foi
+encontrado e corrigido durante a escrita dos testes, antes de qualquer
+dado real existir. Validado com 139 asserções de persona contra o
+Postgres remoto real. Ver [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md)
+para o detalhe completo, incluindo o que continua fora de escopo
+(arquivo, formulário, compartilhamento).
+
 ## Atualização — Dia 7, Sessão 1
 
 Fundação segura da conexão OAuth com o Google Workspace (Drive/Forms,
@@ -76,6 +92,11 @@ Novos documentos: [`docs/INFORMATION_ARCHITECTURE.md`](./docs/INFORMATION_ARCHIT
 e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
+
+**Dia 7, Sessão 2 concluída — provisionamento controlado de pastas no Google Drive.**
+
+Ver [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md) para o detalhe
+completo, incluindo se a ativação/mutação real aconteceu nesta sessão.
 
 **Dia 7, Sessão 1 concluída — fundação segura da conexão OAuth com o Google Workspace.**
 
@@ -156,20 +177,21 @@ Acesse `http://localhost:3000`.
 
 ## Comandos disponíveis
 
-| Comando                 | Descrição                                                                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                                             |
-| `npm run build`         | Gera o build de produção                                                                                                                                                                                       |
-| `npm run start`         | Roda o build de produção                                                                                                                                                                                       |
-| `npm run lint`          | Executa o ESLint                                                                                                                                                                                               |
-| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                               |
-| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                                             |
-| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                                           |
-| `npm run format`        | Formata o código com Prettier                                                                                                                                                                                  |
-| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                                       |
-| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                                          |
-| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6)               |
-| `npm run verify:google` | Verifica a conexão real com o Google Workspace (read-only): decifra a credencial armazenada, renova o access token, confirma escopo e identidade (requer Supabase CLI logado — ver `docs/GOOGLE_WORKSPACE.md`) |
+| Comando                 | Descrição                                                                                                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                                                         |
+| `npm run build`         | Gera o build de produção                                                                                                                                                                                                   |
+| `npm run start`         | Roda o build de produção                                                                                                                                                                                                   |
+| `npm run lint`          | Executa o ESLint                                                                                                                                                                                                           |
+| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                                           |
+| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                                                         |
+| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                                                       |
+| `npm run format`        | Formata o código com Prettier                                                                                                                                                                                              |
+| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                                                   |
+| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                                                      |
+| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6)                           |
+| `npm run verify:google` | Verifica a conexão real com o Google Workspace (read-only): decifra a credencial armazenada, renova o access token, confirma escopo e identidade (requer Supabase CLI logado — ver `docs/GOOGLE_WORKSPACE.md`)             |
+| `npm run verify:drive`  | Verifica as pastas reais mapeadas no Google Drive (read-only): confere ID, tipo, pai, marcador e nome de cada pasta mapeada, nunca cria/move/renomeia/apaga nada (requer Supabase CLI logado — ver `docs/GOOGLE_DRIVE.md`) |
 
 ## Shell interno (Dia 4, Sessão 1)
 
@@ -281,6 +303,9 @@ plano, webhook real, tunnel, deploy ou sincronização em massa.
 - [`docs/GOOGLE_WORKSPACE.md`](./docs/GOOGLE_WORKSPACE.md) — conexão OAuth
   segura com o Google Workspace, criptografia do refresh token, RLS e
   interface de configuração (Dia 7, Sessão 1)
+- [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md) — provisionamento
+  idempotente de pastas no Google Drive, estrutura aprovada, detecção de
+  drift e recuperação operacional (Dia 7, Sessão 2)
 
 ### Engenharia e processo
 

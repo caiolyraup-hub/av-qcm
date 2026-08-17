@@ -1,5 +1,55 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 7, Sessão 2
+
+Primeiro provisionamento real de recurso no Google Drive — só pastas.
+Estrutura aprovada por Caio antes de qualquer mutação
+(`AV QCM/Clientes/[código] — [empresa]` + sete subpastas, 10 pastas por
+árvore). App OAuth mantido em status Testing (decisão de Caio; refresh
+token expira em ~7 dias, `docs/RISKS.md` R-39).
+
+Implementado: `public.google_drive_folders` (uma linha lógica por vaga
+de pasta, reutilizada para sempre); três RPCs de provisionamento
+idempotente (`reserve_google_drive_folder`/
+`finalize_google_drive_folder_attempt`/
+`record_google_drive_folder_verification`) com ID pré-gerado
+(`files.generateIds`) como mecanismo central de segurança contra
+duplicação em retry; adapter Drive nativo com retry limitado (backoff +
+jitter, só para falhas transitórias); recuperação de falha ambígua por
+ID exato → busca por marcador opaco, nunca cria pasta duplicada; detecção
+de drift somente leitura (nunca corrige automaticamente); interface
+`/app/configuracoes/google/drive` com prévia exata e confirmação
+explícita; `npm run verify:drive`.
+
+**Bug real encontrado e corrigido nesta sessão, antes de qualquer dado
+real existir:** `reserve_google_drive_folder` não validava que a
+conexão/pasta-mãe/projeto referenciados pertenciam à organização de quem
+chama — corrigido por migration aditiva, validado com 3 asserções novas
+provando a rejeição específica contra o Postgres remoto real (ver
+`DECISIONS.md` e `docs/RLS.md` seção 18).
+
+825 testes locais passando (89 novos), suíte obrigatória completa verde.
+139/139 asserções de persona contra o Postgres remoto real (`npm run
+verify:rls`, 20 novas), incluindo a regressão direta do bug corrigido
+acima. Nenhuma sequência de código avançou; nenhuma fixture remanescente.
+Advisors: só o WARN já conhecido, nenhum achado novo.
+
+**Achado real ao início da sessão:** o banco não tinha nenhuma empresa
+nem projeto real cadastrado — nenhuma sessão anterior havia criado um
+cliente de fato pela interface, apesar do CRUD existir desde o Dia 5,
+Sessão 3. Caio criou um projeto real pela própria AV durante esta
+sessão para satisfazer o Gate 4 (selecionar exatamente um projeto real
+existente) sem inventar dado fictício.
+
+Não implementado nesta sessão (fora de escopo, por instrução explícita):
+upload de arquivo, Google Docs/Sheets/Slides, Google Form, pergunta,
+resposta de formulário, Pub/Sub, watch, Shared Drive, compartilhamento/
+Permissions API, exclusão/lixeira/renomeação/movimentação automática,
+provisionamento em massa para todos os projetos, worker/cron/webhook,
+deploy. Ativação OAuth real (se o app foi reautorizado nesta sessão) e
+provisionamento real de pastas ficam registrados em separado no
+relatório final da sessão.
+
 ## Atualização Dia 7, Sessão 1
 
 Fundação segura da conexão OAuth com o Google Workspace (Drive/Forms,

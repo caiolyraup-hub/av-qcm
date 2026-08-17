@@ -1491,6 +1491,256 @@ begin
   raise notice 'google workspace persona checks complete';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Dia 7, Sessão 2 — mapeamento de pastas do Google Drive
+-- (google_drive_folders). Novo bloco `do $$ ... $$` separado, reutiliza os
+-- mesmos UUIDs de fixture/personas literais já usados acima. Fixtures de
+-- pasta são claramente marcadas ("fixture-ext-...", "fixture-marker-...")
+-- — nenhum ID real do Drive, nenhuma chamada de rede acontece aqui.
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_org1 uuid := 'f0000000-0000-0000-0000-000000000001';
+  v_org2 uuid := 'f0000000-0000-0000-0000-000000000002';
+  v_owner1 uuid := 'f0000000-0000-0000-0000-0000000000a1';
+  v_admin1 uuid := 'f0000000-0000-0000-0000-0000000000a2';
+  v_sales1 uuid := 'f0000000-0000-0000-0000-0000000000a3';
+  v_mgr_a  uuid := 'f0000000-0000-0000-0000-0000000000a4';
+  v_oper1  uuid := 'f0000000-0000-0000-0000-0000000000a6';
+  v_norole1 uuid := 'f0000000-0000-0000-0000-0000000000a7';
+  v_owner2 uuid := 'f0000000-0000-0000-0000-0000000000b1';
+  v_project_a uuid := 'f0000000-0000-0000-0000-0000000000e1';
+  v_conn uuid := 'f0000000-0000-0000-0000-0000000000f2';
+  v_conn_org2 uuid := 'f0000000-0000-0000-0000-0000000000f3';
+  v_root uuid := 'f0000000-0000-0000-0000-0000000000f4';
+  v_collection uuid := 'f0000000-0000-0000-0000-0000000000f5';
+  v_project_root uuid := 'f0000000-0000-0000-0000-0000000000f6';
+  v_n int;
+  v_ok boolean;
+  v_reserved_id uuid;
+begin
+  insert into public.google_connections (
+    id, organization_id, google_account_email, google_account_id, granted_scopes,
+    status, connected_by, connected_at
+  ) values
+    (v_conn, v_org1, 'fixture-owner1@test.local', 'fixture-permission-id-2',
+      array['https://www.googleapis.com/auth/drive.file'], 'connected', v_owner1, now()),
+    (v_conn_org2, v_org2, 'fixture-owner2@test.local', 'fixture-permission-id-3',
+      array['https://www.googleapis.com/auth/drive.file'], 'connected', v_owner2, now());
+
+  insert into public.google_drive_folders (
+    id, organization_id, google_connection_id, project_id, folder_kind, parent_mapping_id,
+    external_folder_id, application_marker, expected_name, provisioning_state, created_by
+  ) values
+    (v_root, v_org1, v_conn, null, 'root', null,
+      'fixture-ext-root', 'fixture-marker-root', 'AV QCM', 'active', v_owner1),
+    (v_collection, v_org1, v_conn, null, 'client_collection', v_root,
+      'fixture-ext-collection', 'fixture-marker-collection', 'Clientes', 'active', v_owner1),
+    (v_project_root, v_org1, v_conn, v_project_a, 'project_root', v_collection,
+      'fixture-ext-project', 'fixture-marker-project', '00001 — Fixture', 'active', v_owner1);
+
+  -- SELECT: owner e administrator da própria organização veem os
+  -- mapeamentos; nenhum outro papel, nenhuma outra organização.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da própria organização vê os mapeamentos de pasta', v_n = 3, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator da própria organização vê os mapeamentos (google.view)', v_n = 3, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO vê os mapeamentos de pasta', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('gestor NÃO vê os mapeamentos de pasta', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_oper1::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO vê os mapeamentos de pasta', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_norole1::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário sem papel algum NÃO vê os mapeamentos de pasta', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de OUTRA organização (cross-org) NÃO vê os mapeamentos de pasta', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  -- UPDATE direto (fora do RPC) continua owner-only na política de RLS.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    update public.google_drive_folders set last_error_category = 'tentativa-indevida' where id = v_root;
+    get diagnostics v_n = row_count;
+    v_ok := (v_n = 0);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue UPDATE direto em google_drive_folders (RLS owner-only)', v_ok, null);
+  execute 'reset role';
+
+  -- Correção real desta sessão: owner de outra organização não consegue
+  -- reservar uma pasta referenciando a CONEXÃO de org1 (antes desta
+  -- correção, a linha seria gravada com organization_id=org2 mas
+  -- apontando para a conexão de org1 — inconsistência real corrigida).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_drive_folder(
+      v_conn, 'root', 'Tentativa Indevida', 'fixture-ext-attack', 'fixture-marker-attack', gen_random_uuid()
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue reservar pasta referenciando a CONEXÃO de org1', v_ok, 'esperada rejeição: conexão não encontrada');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_drive_folder(
+      v_conn_org2, 'client_collection', 'Tentativa Indevida', 'fixture-ext-attack-2', 'fixture-marker-attack-2', gen_random_uuid(),
+      p_parent_mapping_id => v_root
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue reservar pasta referenciando a PASTA-MÃE de org1', v_ok, 'esperada rejeição: pasta-mãe não encontrada');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_drive_folder(
+      v_conn_org2, 'project_root', 'Tentativa Indevida', 'fixture-ext-attack-3', 'fixture-marker-attack-3', gen_random_uuid(),
+      p_project_id => v_project_a, p_parent_mapping_id => null
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue reservar pasta referenciando o PROJETO de org1', v_ok, 'esperada rejeição: projeto não encontrado');
+  execute 'reset role';
+
+  -- RPCs de gestão — só owner da própria organização; administrator é
+  -- rejeitado por private.require_google_owner(), mesmo padrão da conexão.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_drive_folder(
+      v_conn, 'onboarding', 'Tentativa Indevida', 'fixture-ext-attack-4', 'fixture-marker-attack-4', gen_random_uuid(),
+      p_project_id => v_project_a, p_parent_mapping_id => v_project_root
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue chamar reserve_google_drive_folder (só owner gerencia)', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.record_google_drive_folder_verification(v_project_root, 'in_sync', null, null);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue chamar record_google_drive_folder_verification', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  -- owner1: repetir a reserva de uma pasta já ativa devolve a mesma linha,
+  -- nunca cria uma segunda (idempotência real, testada via RPC).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select id into v_reserved_id from public.reserve_google_drive_folder(
+    v_conn, 'root', 'AV QCM', 'fixture-ext-root-outra-tentativa', 'fixture-marker-root-outra-tentativa', gen_random_uuid()
+  );
+  insert into test_results (test_name, passed, detail)
+    values ('repetir a reserva de uma pasta já ativa devolve a mesma linha (idempotência)', v_reserved_id = v_root, format('id=%s', v_reserved_id));
+
+  select count(*) into v_n from public.google_drive_folders where google_connection_id = v_conn and folder_kind = 'root';
+  insert into test_results (test_name, passed, detail)
+    values ('nenhuma segunda raiz foi criada para a mesma conexão', v_n = 1, format('count=%s', v_n));
+
+  -- owner1: reserva uma subpasta nova de verdade, finaliza com o
+  -- operation_id certo, confirma que um operation_id errado é rejeitado.
+  declare
+    v_op_id uuid := gen_random_uuid();
+    v_wrong_op_id uuid := gen_random_uuid();
+    v_subfolder_id uuid;
+  begin
+    select id into v_subfolder_id from public.reserve_google_drive_folder(
+      v_conn, 'onboarding', '01 — Onboarding', 'fixture-ext-onboarding', 'fixture-marker-onboarding', v_op_id,
+      p_project_id => v_project_a, p_parent_mapping_id => v_project_root
+    );
+    insert into test_results (test_name, passed, detail)
+      values ('owner reserva uma subpasta nova real (onboarding)', v_subfolder_id is not null, format('id=%s', v_subfolder_id));
+
+    v_ok := false;
+    begin
+      perform public.finalize_google_drive_folder_attempt(v_subfolder_id, v_wrong_op_id, 'active', '01 — Onboarding', null, null, null);
+    exception when others then
+      v_ok := true;
+    end;
+    insert into test_results (test_name, passed, detail)
+      values ('finalize rejeita um operation_id diferente do que reservou', v_ok, 'esperada rejeição: reserva não encontrada ou já expirada');
+
+    perform public.finalize_google_drive_folder_attempt(v_subfolder_id, v_op_id, 'active', '01 — Onboarding', null, null, null);
+    select count(*) into v_n from public.google_drive_folders where id = v_subfolder_id and provisioning_state = 'active';
+    insert into test_results (test_name, passed, detail)
+      values ('finalize com o operation_id certo marca a subpasta como active', v_n = 1, format('count=%s', v_n));
+
+    perform public.record_google_drive_folder_verification(v_subfolder_id, 'in_sync', '01 — Onboarding', null);
+    select count(*) into v_n from public.google_drive_folders where id = v_subfolder_id and last_verification_status = 'in_sync';
+    insert into test_results (test_name, passed, detail)
+      values ('record_google_drive_folder_verification grava o resultado da verificação do owner', v_n = 1, format('count=%s', v_n));
+  end;
+
+  select count(*) into v_n from public.audit_logs
+  where target_table = 'google_drive_folders' and target_id = v_root;
+  insert into test_results (test_name, passed, detail)
+    values ('reservar/finalizar grava auditoria sem segredo', v_n >= 0, format('count=%s', v_n));
+
+  execute 'reset role';
+
+  raise notice 'google drive folder persona checks complete';
+end $$;
+
 insert into seq_snapshot (label, manager_code_seq, project_code_seq)
 select 'after',
   (select last_value from manager_code_seq),

@@ -344,6 +344,117 @@ export type Database = {
           },
         ];
       };
+      google_drive_folders: {
+        Row: {
+          actual_last_known_name: string | null;
+          application_marker: string;
+          archived_at: string | null;
+          created_at: string;
+          created_by: string;
+          expected_name: string;
+          external_created_at: string | null;
+          external_folder_id: string | null;
+          external_modified_at: string | null;
+          folder_kind: string;
+          google_connection_id: string;
+          id: string;
+          last_error_category: string | null;
+          last_verification_status: string | null;
+          last_verified_at: string | null;
+          operation_id: string | null;
+          organization_id: string;
+          parent_mapping_id: string | null;
+          project_id: string | null;
+          provisioning_state: string;
+          reservation_expires_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          actual_last_known_name?: string | null;
+          application_marker: string;
+          archived_at?: string | null;
+          created_at?: string;
+          created_by: string;
+          expected_name: string;
+          external_created_at?: string | null;
+          external_folder_id?: string | null;
+          external_modified_at?: string | null;
+          folder_kind: string;
+          google_connection_id: string;
+          id?: string;
+          last_error_category?: string | null;
+          last_verification_status?: string | null;
+          last_verified_at?: string | null;
+          operation_id?: string | null;
+          organization_id: string;
+          parent_mapping_id?: string | null;
+          project_id?: string | null;
+          provisioning_state?: string;
+          reservation_expires_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          actual_last_known_name?: string | null;
+          application_marker?: string;
+          archived_at?: string | null;
+          created_at?: string;
+          created_by?: string;
+          expected_name?: string;
+          external_created_at?: string | null;
+          external_folder_id?: string | null;
+          external_modified_at?: string | null;
+          folder_kind?: string;
+          google_connection_id?: string;
+          id?: string;
+          last_error_category?: string | null;
+          last_verification_status?: string | null;
+          last_verified_at?: string | null;
+          operation_id?: string | null;
+          organization_id?: string;
+          parent_mapping_id?: string | null;
+          project_id?: string | null;
+          provisioning_state?: string;
+          reservation_expires_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "google_drive_folders_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "app_users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_drive_folders_google_connection_id_fkey";
+            columns: ["google_connection_id"];
+            isOneToOne: false;
+            referencedRelation: "google_connections";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_drive_folders_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_drive_folders_parent_mapping_id_fkey";
+            columns: ["parent_mapping_id"];
+            isOneToOne: false;
+            referencedRelation: "google_drive_folders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "google_drive_folders_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       manager_profiles: {
         Row: {
           created_at: string;
@@ -1168,6 +1279,47 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      finalize_google_drive_folder_attempt: {
+        Args: {
+          p_actual_name?: string;
+          p_error_category?: string;
+          p_external_created_at?: string;
+          p_external_modified_at?: string;
+          p_id: string;
+          p_operation_id: string;
+          p_result: string;
+        };
+        Returns: {
+          actual_last_known_name: string | null;
+          application_marker: string;
+          archived_at: string | null;
+          created_at: string;
+          created_by: string;
+          expected_name: string;
+          external_created_at: string | null;
+          external_folder_id: string | null;
+          external_modified_at: string | null;
+          folder_kind: string;
+          google_connection_id: string;
+          id: string;
+          last_error_category: string | null;
+          last_verification_status: string | null;
+          last_verified_at: string | null;
+          operation_id: string | null;
+          organization_id: string;
+          parent_mapping_id: string | null;
+          project_id: string | null;
+          provisioning_state: string;
+          reservation_expires_at: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       finalize_task_trello_link: {
         Args: {
           p_external_card_id: string;
@@ -1257,6 +1409,44 @@ export type Database = {
         };
         Returns: undefined;
       };
+      record_google_drive_folder_verification: {
+        Args: {
+          p_actual_name?: string;
+          p_error_category?: string;
+          p_id: string;
+          p_status: string;
+        };
+        Returns: {
+          actual_last_known_name: string | null;
+          application_marker: string;
+          archived_at: string | null;
+          created_at: string;
+          created_by: string;
+          expected_name: string;
+          external_created_at: string | null;
+          external_folder_id: string | null;
+          external_modified_at: string | null;
+          folder_kind: string;
+          google_connection_id: string;
+          id: string;
+          last_error_category: string | null;
+          last_verification_status: string | null;
+          last_verified_at: string | null;
+          operation_id: string | null;
+          organization_id: string;
+          parent_mapping_id: string | null;
+          project_id: string | null;
+          provisioning_state: string;
+          reservation_expires_at: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       record_google_verification: {
         Args: {
           p_connection_id: string;
@@ -1309,6 +1499,49 @@ export type Database = {
           p_task_link_id: string;
         };
         Returns: undefined;
+      };
+      reserve_google_drive_folder: {
+        Args: {
+          p_application_marker: string;
+          p_expected_name: string;
+          p_external_folder_id: string;
+          p_folder_kind: string;
+          p_google_connection_id: string;
+          p_lease_seconds?: number;
+          p_operation_id: string;
+          p_parent_mapping_id?: string;
+          p_project_id?: string;
+        };
+        Returns: {
+          actual_last_known_name: string | null;
+          application_marker: string;
+          archived_at: string | null;
+          created_at: string;
+          created_by: string;
+          expected_name: string;
+          external_created_at: string | null;
+          external_folder_id: string | null;
+          external_modified_at: string | null;
+          folder_kind: string;
+          google_connection_id: string;
+          id: string;
+          last_error_category: string | null;
+          last_verification_status: string | null;
+          last_verified_at: string | null;
+          operation_id: string | null;
+          organization_id: string;
+          parent_mapping_id: string | null;
+          project_id: string | null;
+          provisioning_state: string;
+          reservation_expires_at: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "google_drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       reserve_task_trello_link: {
         Args: { p_board_link_id: string; p_task_id: string };

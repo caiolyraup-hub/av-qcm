@@ -784,3 +784,44 @@ permanece após o `rollback;` (`scripts/rls-persona-check-post.sql`).
 `npm run verify:remote` também confirma que um cliente anônimo real
 recebe erro de permissão (`42501`), não uma lista vazia, ao tentar ler
 `public.google_connections`.
+
+## 18. Mapeamento de pastas do Google Drive (Dia 7, Sessão 2)
+
+`supabase/migrations/20260817175843_add_google_drive_folder_mapping.sql`
+segue exatamente o mesmo modelo da seção 17: `public.google_drive_folders`
+tem RLS habilitada, `SELECT` para `owner`/`administrator` da própria
+organização, `INSERT`/`UPDATE` só para `owner`, nenhuma política de
+`DELETE`. As três RPCs (`reserve_google_drive_folder`/
+`finalize_google_drive_folder_attempt`/
+`record_google_drive_folder_verification`) são `security invoker`,
+`search_path` travado, e chamam `private.require_google_owner()` — a
+mesma exceção owner-only já usada pela conexão.
+
+**Bug real encontrado e corrigido durante a escrita dos testes de
+persona desta sessão** (`DECISIONS.md`, antes de qualquer dado real
+existir): a versão inicial de `reserve_google_drive_folder` gravava
+`organization_id` sempre igual ao da organização de quem chama, mas
+nunca validava que a conexão/pasta-mãe/projeto **referenciados**
+pertenciam a essa mesma organização — um owner de outra organização
+poderia gravar uma linha com `organization_id` correto (o dele) mas
+apontando para recursos de uma organização alheia (mesma classe de risco
+de `docs/THREAT_MODEL.md` T-15). Corrigido por migration aditiva
+(`20260817182140_fix_drive_folder_reserve_connection_ownership.sql`) que
+adiciona três checagens explícitas de posse antes de prosseguir — nunca
+editando a migration original.
+
+Validado contra o **Postgres remoto real** (`npm run verify:rls`, 20
+asserções novas, total 139): owner e administrator da própria
+organização veem os mapeamentos; vendedor, gestor, operacional, usuário
+sem papel e owner de outra organização não veem nada; administrator não
+consegue fazer `UPDATE` direto nem chamar nenhuma das três RPCs, mesmo
+tendo `google.view`; owner de outra organização é rejeitado
+especificamente ao tentar referenciar a **conexão**, a **pasta-mãe** ou
+o **projeto** de `org1` via `reserve_google_drive_folder` (a regressão
+direta do bug corrigido acima); repetir a reserva de uma pasta já
+`active` devolve a mesma linha sem criar uma segunda raiz; `finalize`
+rejeita um `operation_id` diferente do que reservou. Nenhuma sequência
+de código avançou; nenhuma fixture de mapeamento de pasta permanece após
+o `rollback;`. `npm run verify:remote` confirma que um cliente anônimo
+real recebe erro de permissão (`42501`) ao tentar ler
+`public.google_drive_folders`.

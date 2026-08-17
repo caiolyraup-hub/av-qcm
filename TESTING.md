@@ -654,3 +654,72 @@ verify:rls` (`scripts/rls-persona-check.sql`, seção "Dia 7, Sessão 1")
   rede, banco ou navegador — as verificações com rede/banco/serviço real
   (`verify:remote`, `verify:rls`, `verify:google`) ficam deliberadamente
   fora da suíte `npm run test`.
+
+### Dia 7, Sessão 2 — provisionamento controlado de pastas no Google Drive
+
+- `tests/google-drive-structure.test.ts`: normalização de nome de pasta
+  (espaço repetido, caractere de controle, nome vazio, acentos
+  preservados, comprimento seguro), a árvore aprovada tem exatamente 10
+  pastas na ordem certa, raiz sempre primeiro e pai sempre antes de
+  filho.
+- `tests/google-drive-adapter.test.ts`: cobertura mockada (mesmo padrão
+  de `tests/google-oauth-client.test.ts`) de `files.generateIds`
+  (espaço/tipo corretos), `files.create` (mimeType de pasta, ID pré-
+  gerado, um único parent, `appProperties` opacas,
+  `ignoreDefaultVisibility=true`, nunca corpo de mídia), `files.get`
+  (campos mínimos, 404 distinto de `trashed`), busca por marcador
+  (sintaxe `appProperties has {...}`, nunca escolhe automaticamente entre
+  múltiplos candidatos), e `withDriveRetry` (backoff limitado, nunca
+  repete erro não-retryable, nunca excede o limite de tentativas).
+- `tests/google-drive-errors.test.ts`: todo mapeamento de categoria de
+  erro de provisionamento/drift devolve texto seguro em PT-BR.
+- `tests/google-drive-migration.test.ts`: leitura de string das três
+  migrations novas — refresh/segredo nunca persistido, RLS habilitada
+  sem política de `delete`, `select` owner-ou-admin e `insert`/`update`
+  só owner, índices únicos parciais cobrindo as cinco vagas lógicas
+  (raiz/coleção/raiz de projeto/subpasta/ID externo/marcador), `reserve`
+  nunca insere uma segunda linha para a mesma vaga e rejeita reserva
+  concorrente/mapeamento ambíguo, `finalize` só aceita o mesmo
+  `operation_id` que reservou, `security invoker` + `search_path`
+  travado + sem `GRANT ALL` em toda função nova, e a correção real de
+  posse cross-organização (conexão/pasta-mãe/projeto) aplicada via
+  migration aditiva separada.
+- `tests/google-drive-drift.test.ts`: `checkFolderDrift` mockando só
+  `getDriveFolder` — `in_sync` quando tudo confere, `missing` para
+  lixeira/404, `drift_detected` para marcador/pai/nome divergentes,
+  `error` para outras falhas, nunca chama nada além de uma leitura.
+- `tests/google-drive-app-layer.test.ts`: a tela é `force-dynamic`, exige
+  `google.view`/`google.manage` nos lugares certos, a pré-visualização
+  (GET) nunca provisiona, o formulário de provisionar exige confirmação
+  nomeando conta/projeto/pastas, nunca oferece excluir/mover/renomear/
+  compartilhar/provisionar em massa, nunca renderiza segredo, Server
+  Actions exigem `google.manage` e checam confirmação antes de qualquer
+  efeito, e propriedades de segurança da orquestração (pasta ativa nunca
+  reprocessada, filho nunca antes do pai, recuperação de ambiguidade
+  sempre verifica antes de criar, toda chamada real passa por
+  `withDriveRetry`, access token nunca persistido).
+- `tests/google-scope-boundary.test.ts` (estendido): passou a provar,
+  por presença/ausência real no código, que a criação de pasta é a única
+  mutação nova (mimeType sempre de pasta, nunca mídia/upload), que só
+  `driveAdapter.ts` chama `POST /files`, que nunca há `PATCH`/`DELETE`
+  para o Drive, e que os únicos domínios/rotas do Google referenciados
+  continuam restritos a OAuth + `about.get` + o conjunto de pastas
+  (`generateIds`/`files`/`files/{id}`) + o link de exibição
+  `drive.google.com`.
+- **Verificação real, fora desta suíte de propósito:** `npm run
+verify:rls` (seção "Dia 7, Sessão 2" de `scripts/rls-persona-check.sql`)
+  roda 20 novas asserções contra o **Postgres remoto real** (total 139)
+  — inclui a regressão direta do bug real de posse cross-organização
+  encontrado e corrigido nesta sessão (owner de outra organização
+  rejeitado ao referenciar a conexão/pasta-mãe/projeto de `org1`
+  especificamente). `npm run verify:remote` ganhou uma nova checagem
+  real de negação anônima para `google_drive_folders`. `npm run
+verify:drive` (`scripts/verify-drive.mjs`) é a verificação read-only
+  contra o Drive real — decifra o envelope, renova o access token, e
+  confere cada pasta mapeada (`files.get`) sem criar/mover/renomear/
+  compartilhar/apagar nada; reporta honestamente "nada mapeado ainda"
+  quando aplicável.
+- Total após esta sessão: 825 testes locais (89 novos), todos ainda sem
+  rede, banco ou navegador — as verificações com rede/banco/serviço real
+  (`verify:remote`, `verify:rls`, `verify:google`, `verify:drive`) ficam
+  deliberadamente fora da suíte `npm run test`.

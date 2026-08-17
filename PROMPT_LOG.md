@@ -957,3 +957,54 @@ verify:google`; permissões `google.view`/`google.manage` (primeira
   autorização real — se não completada, a sessão fica honestamente
   titulada "fundação implementada, ativação real pendente".
 - **Commit final:** ver hash registrado no relatório final da sessão.
+
+## Dia 7, Sessão 2 (2026-08-17) — Provisionamento controlado de pastas no Google Drive
+
+- **Objetivo:** ativar a fundação OAuth do Dia 7, Sessão 1 com a conta
+  real de Caio e implementar o primeiro provisionamento real de recurso
+  no Google Drive — só pastas, para exatamente um projeto real
+  selecionado por Caio.
+- **Baseline verificado:** branch `d07-s02-google-drive-provisioning`
+  criada a partir de `6fb59c025d9eea86e02cb96527f1c21f60fd2b62`
+  (`d07-s01-google-workspace-foundation`), local/`origin` idênticos,
+  working tree limpo, 736/736 testes locais confirmados antes de
+  qualquer alteração. CLI do Supabase autenticado; 27/27 migrations
+  local/remoto idênticas.
+- **Achado real ao início da sessão:** o banco remoto real não tinha
+  nenhuma empresa nem projeto cadastrado — o Gate 4 (selecionar um
+  projeto real existente) não podia ser satisfeito. Perguntado a Caio:
+  ele criou um projeto real pela própria interface da AV durante a
+  sessão, em vez de inventar um dado fictício.
+- **Decisões confirmadas com Caio:** estrutura de pastas completa
+  aprovada como proposta (10 pastas por árvore); app OAuth mantido em
+  status Testing (refresh token expira em ~7 dias, decisão registrada em
+  `docs/RISKS.md` R-39).
+- **Implementado:** `public.google_drive_folders` e três migrations
+  aditivas (schema + duas correções — parâmetros opcionais e posse
+  cross-organização); adapter Drive nativo (`files.generateIds`/
+  `files.create`/`files.get`/busca por marcador) com retry limitado;
+  orquestração de provisionamento idempotente com recuperação segura de
+  falha ambígua; detecção de drift somente leitura; interface
+  `/app/configuracoes/google/drive`; `npm run verify:drive`.
+- **Bug real encontrado e corrigido, antes de qualquer dado real
+  existir:** `reserve_google_drive_folder` não validava que a conexão/
+  pasta-mãe/projeto referenciados pertenciam à organização de quem
+  chama — corrigido por migration aditiva, ver `DECISIONS.md` e
+  `docs/RLS.md` seção 18.
+- **Testado localmente:** 825 testes locais (89 novos), suíte
+  obrigatória completa verde.
+- **Testado contra o Postgres remoto real:** 139/139 asserções de
+  persona (`npm run verify:rls`, 20 novas), incluindo a regressão direta
+  do bug corrigido acima. Sequências inalteradas; zero fixture
+  remanescente. `npm run verify:remote` com nova checagem de negação
+  anônima para `google_drive_folders`.
+- **Ativação OAuth real e provisionamento real de pastas:** ver
+  relatório final da sessão — se não completados, a sessão fica
+  honestamente titulada "provisionamento implementado, ativação real e
+  mutação no Drive pendentes".
+- **Não implementado nesta sessão (fora de escopo, por instrução
+  explícita):** upload de arquivo, Google Docs/Sheets/Slides, Google
+  Form, Pub/Sub, watch, Shared Drive, compartilhamento/Permissions API,
+  exclusão/lixeira/renomeação/movimentação automática, provisionamento
+  em massa, worker/cron/webhook, deploy.
+- **Commit final:** ver hash registrado no relatório final da sessão.

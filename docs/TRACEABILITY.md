@@ -441,7 +441,11 @@
   contra o Postgres remoto real — `public.google_connections`/
   `private.google_connection_credentials`, escopo único `drive.file`,
   nenhum recurso real do Drive/Forms criado ainda — ver
-  `docs/GOOGLE_WORKSPACE.md`.
+  `docs/GOOGLE_WORKSPACE.md`. **Dia 7, Sessão 2:** primeiro
+  provisionamento real de recurso no Google Drive — só pastas, com
+  mapeamento idempotente (`public.google_drive_folders`), estrutura
+  aprovada por Caio, nenhum arquivo/formulário/compartilhamento ainda —
+  ver `docs/GOOGLE_DRIVE.md`.
 
 ### REQ-OPS-04 — Modelo de tarefa da AV como fonte da verdade (Dia 6, Sessão 1)
 

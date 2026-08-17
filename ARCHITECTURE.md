@@ -497,3 +497,38 @@ Fora de escopo desta sessão (nenhum implementado): criação real de
 pasta/arquivo/formulário do Drive/Forms, upload, Google Picker,
 ingestão de resposta, watch/Pub/Sub, webhook, Google Meet, Google
 Calendar, fluxo completo de onboarding.
+
+## Google Drive: provisionamento controlado de pastas (Dia 7, Sessão 2)
+
+Primeiro provisionamento real de recurso no Google Drive — só pastas.
+`public.google_drive_folders` guarda uma linha lógica por vaga de pasta
+(raiz, coleção de clientes, raiz de projeto, sete subpastas), reutilizada
+para sempre, mesmo princípio de `google_connections`. Provisionamento em
+três passos (`reserve_google_drive_folder`/
+`finalize_google_drive_folder_attempt`/
+`record_google_drive_folder_verification`), com `files.generateIds`
+gerando o ID da pasta **antes** de reservar no banco — o mesmo ID
+reservado é sempre reaproveitado em qualquer nova tentativa, o mecanismo
+central que torna `files.create` seguro de repetir sem duplicar pasta.
+
+Uma falha ambígua de rede durante a criação nunca cria uma segunda
+pasta: primeiro verifica o ID exato (`files.get`), depois busca por
+`appProperties` (marcador opaco, nunca nome de cliente), nunca escolhe
+automaticamente entre múltiplos candidatos (`ambiguous`, bloqueia
+automação). Detecção de drift é somente leitura — nunca renomeia, move,
+restaura ou recria automaticamente.
+
+**Bug real de posse cross-organização encontrado e corrigido nesta
+sessão**, antes de qualquer dado real existir: `reserve_google_drive_folder`
+não validava que a conexão/pasta-mãe/projeto referenciados pertenciam à
+organização de quem chama — corrigido por migration aditiva, validado
+com 20 asserções novas contra o Postgres remoto real (`docs/RLS.md`
+seção 18, `DECISIONS.md`).
+
+`/app/configuracoes/google/drive` mostra a prévia exata (conta, projeto,
+os 10 nomes de pasta, contagem total) e exige confirmação explícita
+antes de qualquer mutação real — nenhum botão de apagar, mover, renomear,
+compartilhar ou provisionar todos os projetos de uma vez. Nenhum modelo
+de compartilhamento existe ainda: a API de Permissions nunca é chamada,
+e o link direto da pasta só é mostrado a `owner`/`administrator`.
+Detalhe completo em [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md).

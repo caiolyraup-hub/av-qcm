@@ -276,10 +276,14 @@ físicos que a AV decidiu criar.
 
 ## 11. O que fica para sessões futuras (Drive/Forms)
 
-Fora de escopo desta sessão, listado explicitamente para não ser
-confundido com trabalho concluído:
+> **Atualizado no Dia 7, Sessão 2:** criação real de **pasta** no Drive
+> já existe — ver [`docs/GOOGLE_DRIVE.md`](./GOOGLE_DRIVE.md). O restante
+> desta lista continua fora de escopo.
 
-- criação real de pasta/arquivo no Drive, upload de arquivo;
+Fora de escopo até aqui, listado explicitamente para não ser confundido
+com trabalho concluído:
+
+- criação de arquivo real no Drive, upload de arquivo;
 - compartilhamento/gestão de permissão de arquivo, Google Picker;
 - criação real de formulário, perguntas, ingestão de resposta;
 - watches do Forms e infraestrutura Pub/Sub (seção 2 acima já documenta os

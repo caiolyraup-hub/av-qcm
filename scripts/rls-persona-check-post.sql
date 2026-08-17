@@ -37,4 +37,7 @@ select
   (select count(*) from google_connections where organization_id::text like 'f0000000-%') as leftover_google_connections,
   (select count(*) from private.google_connection_credentials where connection_id in (
     select id from google_connections where organization_id::text like 'f0000000-%'
-  )) as leftover_google_connection_credentials;
+  )) as leftover_google_connection_credentials,
+  -- Dia 7, Sessão 2: nenhum mapeamento de pasta do Google Drive de
+  -- fixture pode sobreviver ao rollback também.
+  (select count(*) from google_drive_folders where organization_id::text like 'f0000000-%') as leftover_google_drive_folders;

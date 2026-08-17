@@ -239,6 +239,25 @@ export default async function GoogleConfigPage({
           </div>
         ) : null}
       </Card>
+
+      {connection?.status === "connected" ? (
+        <Card>
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            Pastas do Google Drive
+          </h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Provisionamento controlado de pastas reais para um projeto por vez
+            (Dia 7, Sessão 2) — raiz, coleção de clientes e a árvore de sete
+            subpastas por projeto.
+          </p>
+          <a
+            href="/app/configuracoes/google/drive"
+            className="mt-3 inline-block rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 dark:border-zinc-700 dark:text-zinc-50"
+          >
+            Abrir provisionamento de pastas
+          </a>
+        </Card>
+      ) : null}
     </>
   );
 }

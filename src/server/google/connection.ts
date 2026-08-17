@@ -89,7 +89,7 @@ export type VerifyGoogleConnectionResult =
   | { outcome: "success" }
   | { outcome: "error"; category: GoogleVerificationErrorCategory };
 
-async function loadDecryptedRefreshToken(
+export async function loadDecryptedRefreshToken(
   supabase: Awaited<ReturnType<typeof createClient>>,
   connectionId: string,
 ): Promise<string | null> {
@@ -242,6 +242,80 @@ async function recordVerification(
     p_result: result,
     ...(errorCategory ? { p_error_category: errorCategory } : {}),
   });
+}
+
+export type ObtainDriveAccessTokenResult =
+  | { outcome: "success"; accessToken: string }
+  | { outcome: "error"; category: GoogleVerificationErrorCategory };
+
+/**
+ * Shared by the Drive folder provisioning flow (`driveProvisioning.ts`)
+ * and `scripts/verify-drive.mjs`'s app-layer counterpart: decrypts the
+ * stored refresh token, exchanges it for a short-lived access token kept
+ * only in the caller's memory, and persists a replacement refresh token
+ * atomically if Google issues one. Never records a verification event —
+ * callers that are actually verifying the connection do that themselves.
+ */
+export async function obtainDriveAccessToken(
+  connectionId: string,
+): Promise<ObtainDriveAccessTokenResult> {
+  const config = getGoogleOAuthConfig();
+  if (!config) {
+    return { outcome: "error", category: "not_configured" };
+  }
+
+  const supabase = await createClient();
+
+  let refreshToken: string | null;
+  try {
+    refreshToken = await loadDecryptedRefreshToken(supabase, connectionId);
+  } catch {
+    return { outcome: "error", category: "decryption_failed" };
+  }
+
+  if (!refreshToken) {
+    return { outcome: "error", category: "no_connection" };
+  }
+
+  try {
+    const refreshed = await refreshAccessToken(config, refreshToken);
+
+    if (refreshed.replacementRefreshToken) {
+      const { data: connectionRow } = await supabase
+        .from("google_connections")
+        .select("google_account_email, google_account_id, granted_scopes")
+        .eq("id", connectionId)
+        .maybeSingle();
+
+      if (connectionRow) {
+        const envelope = encryptGoogleRefreshToken(
+          refreshed.replacementRefreshToken,
+        );
+        await supabase.rpc("upsert_google_connection", {
+          p_google_account_email: connectionRow.google_account_email,
+          p_google_account_id: connectionRow.google_account_id,
+          p_granted_scopes: connectionRow.granted_scopes,
+          p_encrypted_refresh_token: envelope.encryptedRefreshToken,
+          p_iv: envelope.iv,
+          p_auth_tag: envelope.authTag,
+          p_key_version: envelope.keyVersion,
+        });
+      }
+    }
+
+    return { outcome: "success", accessToken: refreshed.accessToken };
+  } catch (error) {
+    const category: GoogleVerificationErrorCategory = isGoogleApiError(error)
+      ? error.category === "invalid_grant"
+        ? "revoked"
+        : error.category === "network"
+          ? "network_error"
+          : "provider_error"
+      : "provider_error";
+    return { outcome: "error", category };
+  } finally {
+    refreshToken = null;
+  }
 }
 
 export type DisconnectGoogleConnectionResult =

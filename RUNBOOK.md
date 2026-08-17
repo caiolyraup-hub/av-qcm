@@ -561,3 +561,33 @@ verify:google` é um diagnóstico de linha de comando independente, que
 9. Nunca cole `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, o
    código de autorização, o access token ou o refresh token em chat, log,
    print ou documentação — só em `.env.local`.
+
+## Como provisionar pastas reais no Google Drive (Dia 7, Sessão 2)
+
+1. Confirmar que a conexão está `Conectada` em `/app/configuracoes/google`
+   (ver seção anterior).
+2. Abrir `/app/configuracoes/google/drive`, digitar o código de 5 dígitos
+   de um projeto **real** já existente na AV e clicar "Pré-visualizar" —
+   nenhuma pasta é criada só por pré-visualizar.
+3. Conferir a prévia exata: conta Google, projeto, os 10 nomes de pasta
+   na ordem aprovada, total de pastas.
+4. Marcar a caixa de confirmação (nomeia conta, projeto, nomes e o fato
+   de que a ação é real) e clicar "Provisionar pastas reais" — só
+   `owner` vê esse formulário.
+5. Repetir o provisionamento a qualquer momento é seguro: pastas já
+   `active` são devolvidas como estão, nunca recriadas.
+6. "Verificar árvore no Drive real" roda uma checagem read-only
+   (`files.get` por pasta mapeada) e atualiza o estado de cada uma sem
+   corrigir nada automaticamente.
+7. `npm run verify:drive` é o diagnóstico de linha de comando
+   equivalente, independente da sessão do navegador — requer o Supabase
+   CLI logado/vinculado, mesmo pré-requisito de `verify:rls`/
+   `verify:google`.
+8. Se o app OAuth estiver em Testing (padrão desta sessão —
+   `docs/GOOGLE_DRIVE.md` seção 3), o refresh token expira em ~7 dias;
+   reautorizar em `/app/configuracoes/google` resolve sem perder nenhum
+   mapeamento já provisionado.
+9. Uma pasta marcada `missing`/`ambiguous`/`error` nunca é corrigida
+   automaticamente — resolver manualmente no Drive real antes de tentar
+   provisionar de novo (checklist completo em `docs/GOOGLE_DRIVE.md`
+   seção 10).

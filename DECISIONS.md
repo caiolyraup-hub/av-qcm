@@ -1664,3 +1664,112 @@ organization_id`), um owner/admin da organização B conseguiria fazer
   `authenticated`. Documentado em `docs/RLS.md` seção 17 e
   `RUNBOOK.md` para a próxima sessão que adicionar uma função
   privilegiada nova.
+
+---
+
+## Dia 7, Sessão 2 — Provisionamento controlado de pastas no Google Drive
+
+### Estrutura de pastas aprovada por Caio antes de qualquer mutação real
+
+- **Data:** 2026-08-17.
+- **Contexto:** o prompt exigia apresentar a estrutura proposta e obter
+  aprovação explícita antes de qualquer implementação de mutação real.
+- **Decisão:** Caio aprovou a estrutura completa como proposta: `AV QCM`
+  → `Clientes` → `[código] — [empresa]` → sete subpastas (`01 —
+Onboarding` a `07 — Documentos`), sem ajuste de nomes/ordem.
+- **Consequência:** os nomes vivem só em
+  `src/server/google/driveStructure.ts` — qualquer ajuste futuro
+  aprovado por Caio muda um único arquivo, nunca precisa varrer o
+  provisionamento inteiro.
+
+### App OAuth permanece em status Testing (não publicado)
+
+- **Data:** 2026-08-17.
+- **Contexto:** o prompt exigia perguntar a Caio entre manter o app em
+  Testing (refresh token expira em 7 dias) ou publicar para uso pessoal/
+  interno (evita a expiração, mas pode exigir revisar um aviso de app não
+  verificado).
+- **Decisão:** manter em Testing por enquanto.
+- **Consequência:** Caio precisa reautorizar a conexão aproximadamente a
+  cada 7 dias enquanto o app permanecer em Testing — documentado como
+  comportamento esperado, não uma falha (`docs/RISKS.md` R-39), nunca
+  descrito como configuração permanente de produção.
+
+### Nenhum projeto real existia no banco no início da sessão — Caio criou um pela própria AV
+
+- **Data:** 2026-08-17.
+- **Contexto:** o Gate 4 do prompt exigia selecionar exatamente um
+  projeto real já existente; uma consulta ao banco remoto real confirmou
+  zero empresas e zero projetos cadastrados até então (nenhuma sessão
+  anterior havia criado um cliente real de fato, apesar do CRUD de
+  projetos existir desde o Dia 5, Sessão 3).
+- **Decisão:** em vez de criar um projeto fictício (proibido
+  explicitamente pelo prompt) ou pular o provisionamento real, Caio
+  criou um projeto real através da própria interface da AV
+  (`/app/clientes/novo`) durante esta sessão.
+- **Consequência:** ver o relatório final da sessão para o código/empresa
+  do projeto real efetivamente usado, e se o provisionamento real chegou
+  a acontecer.
+
+### ID pré-gerado (`files.generateIds`) como mecanismo central de idempotência
+
+- **Data:** 2026-08-17.
+- **Contexto:** a documentação oficial confirma `429`/`5xx` como
+  retentáveis com backoff, mas não descreve explicitamente como evitar
+  duplicar uma pasta ao repetir `files.create` depois de uma falha
+  ambígua de rede.
+- **Decisão:** todo provisionamento gera o ID da pasta antes de criar
+  (`files.generateIds`), grava esse ID reservado no Supabase antes de
+  chamar `files.create`, e sempre usa o mesmo ID reservado em qualquer
+  nova tentativa — nunca gera um ID novo para a mesma vaga lógica
+  enquanto a reserva anterior não expirar/finalizar. Uma falha ambígua
+  primeiro verifica esse ID exato (`files.get`) antes de recorrer à busca
+  por marcador.
+- **Consequência:** repetir o provisionamento, mesmo depois de uma falha
+  de rede real, nunca cria uma segunda pasta para a mesma vaga —
+  validado com asserções reais contra o Postgres remoto
+  (`npm run verify:rls`) e, quando a ativação real acontecer, contra o
+  Drive real (ver relatório final da sessão).
+
+### Bug real encontrado e corrigido: `reserve_google_drive_folder` não validava a posse da conexão/pasta-mãe/projeto referenciados
+
+- **Data:** 2026-08-17.
+- **Contexto:** ao escrever os testes de persona cross-organização para
+  `google_drive_folders` (antes de qualquer dado real existir), foi
+  identificado que a versão inicial de `reserve_google_drive_folder`
+  gravava `organization_id` sempre igual ao da organização de quem
+  chama, mas nunca validava que `p_google_connection_id`/
+  `p_parent_mapping_id`/`p_project_id` (quando informados) realmente
+  pertencem a essa mesma organização — um owner de outra organização
+  poderia, em tese, gravar uma linha com `organization_id` correto (o
+  dele) mas referenciando a conexão/pasta-mãe/projeto de uma organização
+  alheia (mesma classe de risco já documentada em `docs/THREAT_MODEL.md`
+  T-15).
+- **Decisão:** migration aditiva
+  (`20260817182140_fix_drive_folder_reserve_connection_ownership.sql`)
+  adicionando três checagens explícitas de posse antes de prosseguir —
+  nunca editada a migration original, mesma disciplina de todas as
+  sessões anteriores.
+- **Consequência:** validado com 3 asserções novas contra o Postgres
+  remoto real, provando especificamente que um owner de outra
+  organização é rejeitado ao referenciar a conexão, a pasta-mãe ou o
+  projeto de `org1` (`npm run verify:rls`, ver `docs/RLS.md` seção 18).
+  Nenhuma sessão futura deve adicionar um parâmetro `uuid` referenciando
+  outra tabela a uma função `security invoker` sem a mesma checagem
+  explícita de organização — a checagem em `WHERE` de uma política de
+  RLS não é suficiente sozinha quando a função grava um
+  `organization_id` derivado do chamador, não da entidade referenciada.
+
+### Nenhum modelo de compartilhamento nesta sessão — link de pasta só para owner/administrator
+
+- **Data:** 2026-08-17.
+- **Contexto:** o prompt proibia explicitamente chamar a API de
+  Permissions ou compartilhar pastas nesta sessão.
+- **Decisão:** a interface mostra o link direto da pasta no Drive real
+  só para `owner`/`administrator` (mesmo escopo de `google.view`), nunca
+  para gestor/vendedor — não existe ainda uma decisão de produto sobre
+  quem mais deveria acessar essas pastas nem como conceder isso.
+- **Consequência:** uma sessão futura dedicada a compartilhamento precisa
+  decidir o modelo de ACL antes de expor qualquer link a papéis
+  operacionais — documentado como pendência explícita, não esquecida
+  (`docs/GOOGLE_DRIVE.md` seção 8).

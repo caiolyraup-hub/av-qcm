@@ -657,6 +657,152 @@ linha do schema físico.
 
 ---
 
+## Ameaças do provisionamento de pastas no Google Drive (Dia 7, Sessão 2)
+
+### T-25 — Conta Google errada, árvore duplicada ou colisão de nome
+
+- **Descrição:** a conexão aponta para a conta Google errada; um bug faz
+  o provisionamento criar uma segunda árvore para o mesmo projeto; ou uma
+  pasta manual com o mesmo nome esperado é confundida com a pasta
+  gerenciada pela AV.
+- **Impacto:** Médio — confusão operacional, arquivos no lugar errado;
+  nunca vazamento de dado de outra organização (isolado por RLS).
+- **Probabilidade inicial:** Baixa.
+- **Mitigação prevista no MVP:** identidade da conta confirmada por
+  `about.get` na conexão (Dia 7, Sessão 1); nome **nunca** é usado como
+  identidade de pasta — só `external_folder_id` + `application_marker`
+  opaco; índices únicos parciais (`uq_google_drive_folders_root_per_connection`/
+  `..._project_root_per_project`/`..._subfolder_per_project_kind`)
+  impedem duas linhas ativas para a mesma vaga lógica no banco; uma pasta
+  manual com o mesmo nome nunca é adotada (o marcador nunca confere).
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado.
+
+### T-26 — Adulteração de marcador, ID externo desatualizado ou ambiguidade de rede
+
+- **Descrição:** o `application_marker`/`external_folder_id` gravado
+  diverge do real (edição manual do banco, bug); ou uma falha de rede
+  durante `files.create` deixa o resultado real ambíguo (pode ou não ter
+  criado a pasta no Google).
+- **Impacto:** Médio — na pior hipótese, uma pasta duplicada seria criada
+  sem a proteção correta.
+- **Probabilidade inicial:** Baixa para adulteração (exige acesso direto
+  ao banco, já protegido por RLS); média para ambiguidade de rede (falha
+  transitória comum).
+- **Mitigação prevista no MVP:** toda finalização revalida ID, `mimeType`,
+  pai e marcador (`verifyCreatedFolder`) antes de marcar `active`; uma
+  falha ambígua nunca cria uma segunda pasta — sempre verifica pelo ID
+  pré-gerado, depois por marcador, antes de desistir
+  (`recoverAmbiguousCreate`, `src/server/google/driveProvisioning.ts`);
+  um marcador duplicado encontrado na busca vira `ambiguous`, nunca
+  resolvido automaticamente.
+- **O que deve ser testado depois:** nenhum item pendente — coberto por
+  `tests/google-drive-app-layer.test.ts` e validação real (seção
+  "Repetir o provisionamento" do relatório final).
+- **Status:** mitigado.
+
+### T-27 — Pasta movida, renomeada ou apagada manualmente no Drive real
+
+- **Descrição:** alguém com acesso à conta Google move, renomeia ou
+  apaga/envia para a lixeira uma pasta que a AV está gerenciando, fora do
+  controle da AV.
+- **Impacto:** Baixo a médio — a AV detecta a divergência (`drift_detected`/
+  `missing`), mas não corrige sozinha; o dado real da AV (banco) nunca é
+  afetado.
+- **Probabilidade inicial:** Média ao longo do tempo — Drive continua
+  editável diretamente por quem tem acesso à conta.
+- **Mitigação prevista no MVP:** `checkFolderDrift`
+  (`src/server/google/driveDrift.ts`) compara nome/pai/`mimeType`/
+  marcador/`trashed` contra o estado real a cada verificação
+  (`npm run verify:drive`, botão "Verificar árvore") e registra o
+  resultado — nunca renomeia, move, restaura ou recria automaticamente.
+- **O que deve ser testado depois:** um fluxo de recuperação explícito
+  (recriar pasta ausente, adotar pasta renomeada) fica para uma sessão
+  futura, fora de escopo aqui.
+- **Status:** detectado, correção manual por decisão (não uma lacuna —
+  é o comportamento pedido explicitamente pela sessão).
+
+### T-28 — Exposição herdada de compartilhamento
+
+- **Descrição:** a documentação oficial do Drive confirma que permissões
+  de uma pasta propagam para os filhos — uma pasta criada dentro de uma
+  hierarquia com compartilhamento amplo herdaria esse acesso, mesmo sem a
+  AV nunca chamar a API de Permissions.
+- **Impacto:** Médio a alto, dependendo de quem já tinha acesso à raiz
+  "Meu Drive" da conta conectada.
+- **Probabilidade inicial:** Baixa nesta sessão (conta pessoal de Caio,
+  sem compartilhamento amplo conhecido).
+- **Mitigação prevista no MVP:** `ignoreDefaultVisibility=true` em toda
+  chamada de criação (defesa contra um padrão de visibilidade de
+  organização); a AV nunca chama a API de Permissions, nunca compartilha
+  proativamente; nenhum link de pasta é mostrado a gestor/vendedor nesta
+  sessão (só owner/administrator, e só depois de `active`).
+- **O que deve ser testado depois:** quando um modelo de compartilhamento
+  real existir (sessão futura), revisar explicitamente o que cada pasta
+  herda antes de conceder acesso a mais alguém.
+- **Status:** mitigado parcialmente; dependente da configuração real da
+  conta Google conectada, fora do controle direto da AV.
+
+### T-29 — Provisionamento parcial (falha no meio da árvore)
+
+- **Descrição:** uma falha ocorre depois de criar algumas pastas da
+  árvore (ex.: raiz e coleção ativas, mas a pasta do projeto falha).
+- **Impacto:** Baixo — a árvore fica parcialmente provisionada, visível
+  como tal na interface, nunca um estado inconsistente escondido.
+- **Probabilidade inicial:** Baixa a média (depende da estabilidade da
+  rede/API durante o provisionamento).
+- **Mitigação prevista no MVP:** cada pasta só é tentada depois que sua
+  pasta-mãe está confirmada `active` (`parent_not_ready` bloqueia a
+  ordem errada); repetir o provisionamento retoma exatamente de onde
+  parou, sem recriar o que já está `active`.
+- **O que deve ser testado depois:** nenhum item pendente.
+- **Status:** mitigado.
+
+### T-30 — Credencial revogada ou refresh token expirado (Testing, 7 dias)
+
+- **Descrição:** o refresh token da conexão é revogado do lado do Google
+  ou expira (comportamento padrão de 7 dias enquanto o app estiver em
+  status Testing — ver `docs/RISKS.md` R-39).
+- **Impacto:** Baixo — operações de Drive ficam bloqueadas até
+  reautorizar; nenhum dado é perdido, nenhuma credencial antiga
+  reutilizada indevidamente.
+- **Probabilidade inicial:** Alta enquanto o app permanecer em Testing
+  (é o comportamento esperado do próprio Google).
+- **Mitigação prevista no MVP:** `obtainDriveAccessToken` classifica
+  `invalid_grant` como `revoked`, propagado como categoria segura de erro
+  na interface; reautorizar (`/app/configuracoes/google`) resolve sem
+  perder nenhum mapeamento já provisionado.
+- **O que deve ser testado depois:** nenhum item pendente — decisão de
+  publicar o app fica com Caio (`docs/RISKS.md` R-39).
+- **Status:** mitigado por UX; a causa raiz (status Testing) é uma
+  decisão de produto pendente, não um bug.
+
+### T-31 — Acesso cross-organização a mapeamento de pasta, vazamento de ID ou mutação indevida de administrador
+
+- **Descrição:** um owner de outra organização tenta ler/gerenciar
+  mapeamentos de pasta de uma organização alheia; um ID de pasta do Drive
+  vaza para fora do escopo esperado; ou um administrador tenta provisionar/
+  verificar pastas (ação restrita a `owner`).
+- **Impacto:** Alto se bem-sucedido.
+- **Probabilidade inicial:** Baixa — exige múltiplas camadas falhando.
+- **Mitigação prevista no MVP:** RLS escopada por `organization_id` em
+  toda política de `google_drive_folders`; `reserve_google_drive_folder`
+  valida explicitamente que a conexão, a pasta-mãe e o projeto
+  referenciados pertencem à mesma organização de quem chama — **bug real
+  encontrado e corrigido nesta sessão** (a versão inicial só gravava
+  `organization_id` do chamador, sem validar a conexão referenciada; ver
+  `DECISIONS.md` e `supabase/migrations/20260817182140_fix_drive_folder_reserve_connection_ownership.sql`);
+  `google.manage` continua exclusivo de `owner` (mesma exceção deliberada
+  do Dia 7, Sessão 1). O link de pasta no Drive só é mostrado a
+  owner/administrator da própria organização, nunca a outros papéis.
+- **O que deve ser testado depois:** nenhum item pendente — validado
+  contra o Postgres remoto real (`npm run verify:rls`, 20 asserções
+  novas, incluindo owner de outra organização rejeitado ao referenciar a
+  conexão/pasta-mãe/projeto de org1 especificamente).
+- **Status:** mitigado e validado contra o banco real.
+
+---
+
 ## Resumo de responsabilidade
 
 | Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                              |
@@ -674,3 +820,4 @@ linha do schema físico.
 | T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                              |
 | T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima)              |
 | T-18 a T-24 | Não existiam — conexão OAuth com o Google Workspace criada no Dia 7, Sessão 1                                                   | Mitigadas nesta sessão (vazamento de credencial, CSRF/redirect/phishing, escopo/conta errada, revogação/duplicação, cross-organização/admin comprometido, desconexão insegura); T-24 (dado do Google em prompt de IA) identificada preventivamente, sem funcionalidade a mitigar ainda |
+| T-25 a T-31 | Não existiam — provisionamento de pastas do Google Drive criado no Dia 7, Sessão 2                                              | Mitigadas nesta sessão (conta errada/árvore duplicada/colisão de nome, marcador/ID ambíguo, drift manual, compartilhamento herdado, provisionamento parcial, token expirado em Testing, cross-organização — inclui um bug real de posse cross-organização encontrado e corrigido)      |

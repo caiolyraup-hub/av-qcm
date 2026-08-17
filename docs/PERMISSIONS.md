@@ -196,6 +196,12 @@ sua própria conta Google (Drive/Forms, escopo `drive.file`). Espelha
 `private.require_trello_owner_or_admin()` — ver `docs/GOOGLE_WORKSPACE.md`
 e `docs/RLS.md` seção 17.
 
+**Dia 7, Sessão 2:** o provisionamento de pastas do Google Drive
+(`/app/configuracoes/google/drive`) reutiliza exatamente as mesmas duas
+permissões — nenhuma permissão nova foi criada. `google.view` mostra o
+estado das pastas; `google.manage` é exigido para pré-visualizar com
+mutação real, provisionar e verificar a árvore no Drive.
+
 ## 4. Helpers obrigatórios (testáveis sem Supabase)
 
 `src/server/auth/permissions.ts`:

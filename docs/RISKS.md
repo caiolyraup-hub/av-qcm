@@ -834,3 +834,36 @@ Caio.
   bug a corrigir), documentado para que a reautorização não seja
   confundida com uma falha do sistema.
 - **Status:** Aceito por design (fail closed é o comportamento correto).
+
+### R-39 — Refresh token expira em 7 dias enquanto o app OAuth ficar em Testing
+
+- **Categoria:** Segurança/Integrações
+- **Descrição:** com o app OAuth do Google Cloud em status Testing
+  (decisão do Dia 7, Sessão 2), o refresh token da conexão expira
+  automaticamente 7 dias após a autorização — comportamento documentado
+  do próprio Google para esse status, não um bug da AV.
+- **Causa:** Caio optou por manter o app em Testing por enquanto, em vez
+  de publicá-lo (o que evitaria a expiração, mas poderia exigir revisão
+  de um aviso de "app não verificado").
+- **Gatilho observável:** `npm run verify:google`/`npm run verify:drive`
+  ou a "Verificar conexão"/"Verificar árvore" passam a falhar com
+  `revoked`/`invalid_grant` cerca de uma semana depois da última
+  autorização.
+- **Probabilidade:** Alta (é o comportamento esperado, não uma falha) ·
+  **Impacto:** Baixo-Médio (interrompe operações de Drive até
+  reautorizar; nenhum dado é perdido) · **Severidade:** Média
+- **Mitigação:** o estado seguro `needs_reauth` já existe e é exibido em
+  `/app/configuracoes/google`; reautorizar é um fluxo de um clique
+  ("Reautorizar"), sem perda de mapeamentos já provisionados.
+- **Contingência:** reautorizar; se a cadência semanal for
+  operacionalmente inconveniente, avaliar publicar o app (decisão
+  exclusiva de Caio, revisada contra a política atual do Google antes de
+  aceitar).
+- **Responsável:** Proprietário (Caio).
+- **Dia em que será tratado:** decisão de publicar o app fica com Caio,
+  sem data definida.
+- **Evidência de resolução:** app publicado e refresh token confirmado
+  sem expiração de 7 dias, ou aceite explícito de Caio de conviver com a
+  reautorização semanal.
+- **Status:** Identificado, mitigado por UX de reautorização, não
+  eliminado (decisão de produto pendente com Caio).

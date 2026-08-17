@@ -97,6 +97,24 @@ async function checkAnonCannotReadGoogleConnections() {
   );
 }
 
+async function checkAnonCannotReadDriveFolderMappings() {
+  // Dia 7, Sessão 2: mesma prova que checkAnonCannotReadGoogleConnections,
+  // agora para os mapeamentos de pasta do Drive.
+  const response = await fetch(
+    `${url}/rest/v1/google_drive_folders?select=id&limit=1`,
+    {
+      headers: { apikey: publishableKey },
+    },
+  );
+  const body = await response.json().catch(() => null);
+  const deniedByGrant = response.status === 401 && body?.code === "42501";
+  report(
+    "Cliente anônimo não lê public.google_drive_folders",
+    deniedByGrant,
+    `HTTP ${response.status}, code=${body?.code ?? "?"}`,
+  );
+}
+
 async function checkNoPublicSignup() {
   const response = await fetch(`${url}/auth/v1/signup`, {
     method: "POST",
@@ -137,6 +155,7 @@ console.log(`Verificando projeto Supabase remoto: ${url}\n`);
 
 await checkAnonCannotReadOperationalData();
 await checkAnonCannotReadGoogleConnections();
+await checkAnonCannotReadDriveFolderMappings();
 await checkNoPublicSignup();
 await checkNoAnonymousSignIn();
 
