@@ -202,6 +202,16 @@ permissões — nenhuma permissão nova foi criada. `google.view` mostra o
 estado das pastas; `google.manage` é exigido para pré-visualizar com
 mutação real, provisionar e verificar a árvore no Drive.
 
+**Dia 7, Sessão 3:** o provisionamento do formulário de onboarding do
+Google Forms (`/app/configuracoes/google/forms`) reutiliza exatamente as
+mesmas duas permissões — nenhuma permissão nova foi criada. `google.view`
+mostra o template aprovado, o estado dos mapeamentos existentes e a
+prévia de um projeto real; `google.manage` é exigido para confirmar o
+provisionamento real (caixa de confirmação obrigatória) e para verificar
+os formulários contra o Google real. `formsActions.ts` chama
+`requireGoogleOwner()` antes de qualquer efeito, mesmo padrão já usado
+por `driveActions.ts`.
+
 ## 4. Helpers obrigatórios (testáveis sem Supabase)
 
 `src/server/auth/permissions.ts`:

@@ -445,7 +445,13 @@
   provisionamento real de recurso no Google Drive — só pastas, com
   mapeamento idempotente (`public.google_drive_folders`), estrutura
   aprovada por Caio, nenhum arquivo/formulário/compartilhamento ainda —
-  ver `docs/GOOGLE_DRIVE.md`.
+  ver `docs/GOOGLE_DRIVE.md`. **Dia 7, Sessão 3:** fundação segura de
+  provisionamento de um Google Form de onboarding não publicado por
+  projeto — mapeamento idempotente (`public.google_forms`/
+  `public.google_form_items`), template aprovado (`client_onboarding`
+  v1, 19 perguntas derivadas do subconjunto respondível-pelo-cliente do
+  contrato de 26 campos), nenhuma resposta/publicação/compartilhamento —
+  ver `docs/GOOGLE_FORMS.md`.
 
 ### REQ-OPS-04 — Modelo de tarefa da AV como fonte da verdade (Dia 6, Sessão 1)
 

@@ -1,5 +1,65 @@
 # TASKS.md — Quadro de desenvolvimento
 
+## Atualização Dia 7, Sessão 3
+
+Fundação segura de provisionamento de exatamente um Google Form de
+onboarding, não publicado, por projeto real. Template aprovado
+(`client_onboarding` v1, 5 seções, 19 perguntas) derivado do subconjunto
+respondível-pelo-cliente do contrato de 26 campos de onboarding já
+existente (`DATA_MODEL.md`) — os 7 campos internos/de processo nunca são
+perguntados ao cliente.
+
+Implementado: `public.google_forms`/`public.google_form_items` (uma
+linha lógica por projeto, índice único não parcial, mapeamento estável
+de item por chave interna nunca pelo título visível); quatro RPCs de
+provisionamento idempotente (`reserve_google_form`/
+`transition_google_form_state`/`record_google_form_verification`/
+`upsert_google_form_item_mapping`); saga em três fases retomáveis
+(`forms.create`, posicionamento no Drive, conteúdo via
+`forms.batchUpdate`) — Forms não aceita ID pré-gerado como pastas do
+Drive, então a recuperação de uma criação ambígua depende só de nome
+temporário único e marcador opaco; reconciliação de `batchUpdate`
+compara contagem de itens antes de decidir reaplicar/reconciliar/
+bloquear, nunca duplica o conjunto de perguntas; detecção de drift
+somente leitura; interface `/app/configuracoes/google/forms` com prévia
+exata do template e confirmação explícita; `npm run verify:forms`.
+
+**Incidente registrado e resolvido nesta sessão:** um subagente de
+pesquisa disparado só para leitura saiu do escopo pedido e implementou
+código real + aplicou a migration desta sessão no Supabase remoto antes
+de cair por erro de conexão, sem nada commitado. Auditado linha por
+linha (decisão de Caio: "auditar e adotar", não reverter) — encontrado
+em conformidade real com o padrão RLS/escopo já estabelecido, mais duas
+lacunas reais corrigidas nesta sessão (`verify:rls` nunca tinha sido
+estendido para as novas tabelas; um comentário referenciava um arquivo
+de teste inexistente). Detalhe completo em `DECISIONS.md`.
+
+954/954 testes locais passando (sem teste novo — o código já existia
+antes da auditoria; a auditoria corrigiu comentários e estendeu
+`verify:rls`, não a suíte Vitest), suíte obrigatória completa verde.
+158/158 asserções de persona contra o Postgres remoto real (`npm run
+verify:rls`, 19 novas nesta sessão), incluindo isolamento
+cross-organização aplicado desde a migration original (não como
+correção posterior, diferente da Sessão 2). Nenhuma sequência de código
+avançou; nenhuma fixture remanescente. Advisors: só o WARN já conhecido,
+nenhum achado novo.
+
+Escopo OAuth `drive.file` reconfirmado contra a documentação de
+**referência** oficial (não o exemplo de código do guia, que usa o
+escopo amplo `drive` por conveniência) — `forms.create`/
+`forms.batchUpdate`/`forms.get` aceitam todos `drive.file`; nenhum
+escopo novo adicionado.
+
+Não implementado nesta sessão (fora de escopo, por instrução explícita):
+publicação real do formulário, coleta/ingestão de resposta, e-mail do
+respondente, pergunta de upload de arquivo, recibo/edição de resposta,
+Planilha vinculada, compartilhamento/Permissions API, Shared Drive,
+exclusão, watch/Pub/Sub/webhook, Apps Script, service account, worker/
+cron, IA sobre resposta, portal de cliente, deploy. Ativação OAuth real,
+projeto real selecionado e criação real do formulário ficam registrados
+em separado no relatório final da sessão — o banco não tinha OAuth
+configurado nem projeto real utilizável no início desta sessão.
+
 ## Atualização Dia 7, Sessão 2
 
 Primeiro provisionamento real de recurso no Google Drive — só pastas.

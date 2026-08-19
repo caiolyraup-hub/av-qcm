@@ -591,3 +591,41 @@ verify:google` é um diagnóstico de linha de comando independente, que
    automaticamente — resolver manualmente no Drive real antes de tentar
    provisionar de novo (checklist completo em `docs/GOOGLE_DRIVE.md`
    seção 10).
+
+## Como provisionar o formulário real de onboarding no Google Forms (Dia 7, Sessão 3)
+
+1. Confirmar que a conexão está `Conectada` em `/app/configuracoes/google`
+   e que a árvore de pastas do projeto já está `active`, incluindo `01 —
+Onboarding` (`/app/configuracoes/google/drive`) — o provisionamento de
+   Form bloqueia se a pasta de destino não estiver pronta.
+2. Abrir `/app/configuracoes/google/forms`, digitar o código de 5 dígitos
+   de um projeto **real** já existente na AV e clicar "Pré-visualizar" —
+   nenhum Form é criado só por pré-visualizar.
+3. Conferir a prévia exata: conta Google, projeto, template aprovado
+   completo (seções, perguntas, contagens), título do Form, nome do
+   arquivo no Drive, pasta de destino, total de recursos reais criados
+   (sempre 1).
+4. Marcar a caixa de confirmação (nomeia conta, projeto real, template,
+   contagem de perguntas e o fato de que a ação cria um Form real não
+   publicado) e clicar "Provisionar formulário real" — só `owner` vê
+   esse formulário.
+5. Repetir o provisionamento a qualquer momento é seguro: um Form já
+   `active_unpublished` é devolvido como está, nunca recriado.
+6. "Verificar formulários no Google real" roda uma checagem read-only
+   (`forms.get` + Drive `files.get` por Form mapeado) e atualiza o estado
+   de cada um sem corrigir nada automaticamente.
+7. `npm run verify:forms` é o diagnóstico de linha de comando
+   equivalente, independente da sessão do navegador — requer o Supabase
+   CLI logado/vinculado, mesmo pré-requisito de `verify:rls`/
+   `verify:google`/`verify:drive`.
+8. Se o app OAuth estiver em Testing, o refresh token expira em ~7 dias;
+   reautorizar em `/app/configuracoes/google` resolve sem perder nenhum
+   mapeamento de Form já provisionado.
+9. Um Form marcado `missing`/`ambiguous`/`drifted`/`error` nunca é
+   corrigido automaticamente — resolver manualmente no Google Forms/Drive
+   real antes de tentar provisionar de novo (checklist completo em
+   `docs/GOOGLE_FORMS.md` seção 12).
+10. O formulário provisionado permanece **não publicado** — publicar
+    manualmente ou implementar ingestão de resposta exige a decisão
+    pendente `Q-GFM-01` (`docs/OPEN_QUESTIONS.md`), nunca uma
+    consequência automática deste fluxo.

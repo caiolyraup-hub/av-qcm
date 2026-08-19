@@ -532,3 +532,47 @@ compartilhar ou provisionar todos os projetos de uma vez. Nenhum modelo
 de compartilhamento existe ainda: a API de Permissions nunca é chamada,
 e o link direto da pasta só é mostrado a `owner`/`administrator`.
 Detalhe completo em [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md).
+
+## Google Forms: fundação de provisionamento do formulário de onboarding (Dia 7, Sessão 3)
+
+Fundação segura de provisionamento de exatamente um Google Form de
+onboarding, não publicado, por projeto real. `public.google_forms`
+guarda uma linha lógica por projeto (vaga única, índice único **não
+parcial** em `(project_id, form_kind)` — diferente de pastas do Drive,
+não existe estado equivalente a "disconnected" que libere a vaga);
+`public.google_form_items` mapeia a chave interna de cada pergunta do
+template aos IDs reais devolvidos pelo Google, nunca pelo título
+visível.
+
+Diferente da saga de pastas do Drive (um único `files.create` idempotente
+por ID pré-gerado), a saga de Forms (`src/server/google/formsProvisioning.ts`)
+é deliberadamente mais granular — três chamadas reais distintas
+(`forms.create`, Drive `files.update` para mover/renomear, `forms.batchUpdate`
+para o conteúdo), cada uma retomável separadamente — porque **Forms não
+aceita ID pré-gerado pela aplicação** (diferença estrutural central desta
+sessão, `docs/GOOGLE_FORMS.md` seção 5). A recuperação de uma criação
+ambígua depende só do nome temporário único do documento e do marcador
+opaco em `appProperties`, nunca de um ID conhecido de antemão; uma
+reconciliação de `batchUpdate` compara a contagem de itens já aplicados
+antes de decidir reenviar, reconciliar mapeamentos ou bloquear como
+conflito — nunca reaplica o conjunto de perguntas duas vezes.
+
+O template aprovado (`client_onboarding` v1, `src/server/google/formsStructure.ts`)
+deriva do subconjunto respondível-pelo-cliente do contrato de 26 campos
+de onboarding já existente (`DATA_MODEL.md`) — os 7 campos internos/de
+processo nunca são perguntados ao cliente. Detecção de drift é somente
+leitura, mesmo princípio da Sessão 2.
+
+A correção de isolamento cross-organização encontrada na Sessão 2
+(validar que conexão/projeto/pasta de destino referenciados pertencem à
+organização de quem chama) já nasce aplicada em `reserve_google_form`
+desde a migration original desta sessão, não como correção posterior —
+validado com 19 asserções novas (total 158) contra o Postgres remoto
+real (`docs/RLS.md` seção 19).
+
+`/app/configuracoes/google/forms` mostra a prévia exata do template
+(seções, perguntas, contagens, aviso de privacidade) e de um projeto
+real específico, exigindo confirmação explícita antes de qualquer
+mutação real — nenhum botão de publicar, apagar, mover, renomear,
+compartilhar ou editar pergunta diretamente. Detalhe completo em
+[`docs/GOOGLE_FORMS.md`](./docs/GOOGLE_FORMS.md).

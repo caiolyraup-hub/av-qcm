@@ -277,15 +277,23 @@ físicos que a AV decidiu criar.
 ## 11. O que fica para sessões futuras (Drive/Forms)
 
 > **Atualizado no Dia 7, Sessão 2:** criação real de **pasta** no Drive
-> já existe — ver [`docs/GOOGLE_DRIVE.md`](./GOOGLE_DRIVE.md). O restante
-> desta lista continua fora de escopo.
+> já existe — ver [`docs/GOOGLE_DRIVE.md`](./GOOGLE_DRIVE.md).
+>
+> **Atualizado no Dia 7, Sessão 3:** a fundação de provisionamento de
+> **um formulário de onboarding não publicado** por projeto já existe —
+> ver [`docs/GOOGLE_FORMS.md`](./GOOGLE_FORMS.md). Continua exatamente
+> um recurso (o Form em si); nenhuma resposta, publicação,
+> compartilhamento ou Planilha vinculada. O restante desta lista
+> continua fora de escopo.
 
 Fora de escopo até aqui, listado explicitamente para não ser confundido
 com trabalho concluído:
 
-- criação de arquivo real no Drive, upload de arquivo;
+- upload de arquivo/mídia no Drive além do que o próprio `forms.create`
+  gera para o Form;
 - compartilhamento/gestão de permissão de arquivo, Google Picker;
-- criação real de formulário, perguntas, ingestão de resposta;
+- publicação real do formulário, coleta/ingestão de resposta, e-mail do
+  respondente, pergunta de upload de arquivo, Planilha vinculada;
 - watches do Forms e infraestrutura Pub/Sub (seção 2 acima já documenta os
   limites oficiais para quando essa sessão existir);
 - Google Meet, Google Calendar, transcrição de reunião;

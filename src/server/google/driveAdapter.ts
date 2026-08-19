@@ -13,7 +13,7 @@
  * convention as the OAuth adapter.
  */
 
-const DRIVE_FILES_ENDPOINT = "https://www.googleapis.com/drive/v3/files";
+export const DRIVE_FILES_ENDPOINT = "https://www.googleapis.com/drive/v3/files";
 const DEFAULT_TIMEOUT_MS = 10_000;
 export const DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 

@@ -1,6 +1,6 @@
 # RISKS.md — Registro de riscos do MVP
 
-> IDs estáveis `R-01`…`R-35`. Nenhum risco aqui foi mitigado em código —
+> IDs estáveis `R-01`…`R-40`. Nenhum risco aqui foi mitigado em código —
 > esta é uma sessão de documentação (ver `PROMPT_LOG.md`). "Dia em que
 > será tratado" usa a convenção de fase definida em `MODULES.md`, pois não
 > existe cronograma dia-a-dia detalhado ainda.
@@ -867,3 +867,34 @@ Caio.
   reautorização semanal.
 - **Status:** Identificado, mitigado por UX de reautorização, não
   eliminado (decisão de produto pendente com Caio).
+
+### R-40 — Formulário de onboarding provisionado mas inutilizável até uma decisão de publicação/privacidade
+
+- **Categoria:** Produto/Integrações
+- **Descrição:** o Dia 7, Sessão 3 provisiona o formulário de onboarding
+  sempre não publicado, sem ingestão de resposta — ele existe no Drive,
+  mas não é usável para coletar dado real de cliente até `Q-GFM-01`
+  (`docs/OPEN_QUESTIONS.md`) ser decidida.
+- **Causa:** decisão deliberada da sessão — publicar sem plano de
+  ingestão/retenção/privacidade definido coletaria dado real de cliente
+  sem processo pronto (`docs/THREAT_MODEL.md` T-33, T-36).
+- **Gatilho observável:** um projeto real chega à etapa de onboarding e o
+  formulário provisionado continua `active_unpublished`, sem nenhum uso
+  real possível ainda.
+- **Probabilidade:** Alta (é o estado esperado enquanto `Q-GFM-01`
+  continuar aberta) · **Impacto:** Baixo (nenhum dado perdido ou
+  incorreto — só indisponibilidade funcional até a decisão) ·
+  **Severidade:** Baixa-Média
+- **Mitigação:** `/app/configuracoes/google/forms` mostra o estado real
+  (`active_unpublished`) sem ambiguidade; nenhuma funcionalidade finge
+  que o onboarding via Forms já está operacional.
+- **Contingência:** publicar manualmente pelo próprio Google Forms como
+  medida temporária (sem ingestão automática), ou aguardar a decisão e a
+  sessão futura de publicação/ingestão.
+- **Responsável:** Proprietário (Caio).
+- **Dia em que será tratado:** decisão de publicação/ingestão fica com
+  Caio, sem data definida (`Q-GFM-01`).
+- **Evidência de resolução:** `Q-GFM-01` decidida e, se aplicável,
+  sessão futura de publicação/ingestão implementada.
+- **Status:** Identificado, comportamento seguro por padrão, decisão de
+  produto pendente com Caio.

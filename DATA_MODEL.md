@@ -724,3 +724,56 @@ Detalhe funcional completo em `docs/GOOGLE_DRIVE.md`. Resumo:
   `record_google_drive_folder_verification`) implementam o
   provisionamento idempotente em três passos — nunca fazem I/O de rede
   em si, só gravam o que o TypeScript já decidiu/observou.
+
+## Modelo físico — mapeamento de formulários do Google Forms (Dia 7, Sessão 3)
+
+Schema completo em
+`supabase/migrations/20260818182812_add_google_forms_onboarding.sql`.
+Detalhe funcional completo em `docs/GOOGLE_FORMS.md`. Resumo:
+
+- **`public.google_forms`** — uma linha lógica por **projeto** (vaga
+  única de formulário de onboarding, `unique (project_id, form_kind)`,
+  índice **não parcial** — diferente de `google_connections`, não existe
+  aqui um estado equivalente a "disconnected" que libere a vaga para
+  reuso). Colunas: `organization_id`, `google_connection_id`,
+  `project_id`, `destination_folder_mapping_id` (FK para
+  `google_drive_folders`, deve ser `folder_kind='onboarding'` e
+  `provisioning_state='active'`), `form_kind` (`'onboarding'` — único
+  valor aceito nesta sessão), `template_key`/`template_version`/
+  `template_digest`, `approved_title`, `expected_drive_file_name`/
+  `actual_last_known_drive_file_name`, `external_form_id`/
+  `external_drive_file_id`, `application_marker` (opaco, não sensível),
+  `operation_id`/`reservation_expires_at` (lease, mesmo padrão de
+  `google_drive_folders`), `temporary_document_name`,
+  `provisioning_state` (`reserved`/`creating`/`created_unverified`/
+  `configuring`/`moving`/`active_unpublished`/`error`/`ambiguous`/
+  `drifted`/`missing`/`archived`), `publish_state` (`unpublished`/
+  `published` — sempre `unpublished` nesta sessão),
+  `last_known_revision_id`, `last_verification_status`,
+  `last_error_category`, timestamps externos/de verificação,
+  `created_by`, timestamps próprios.
+- **`public.google_form_items`** — mapeamento estável entre a **chave
+  interna do item do template** (`item_key`, nunca o título visível da
+  pergunta) e os IDs reais devolvidos pelo Google em `forms.batchUpdate`.
+  Colunas: `organization_id`, `google_form_mapping_id`, `item_key`,
+  `section_key`, `external_item_id`/`external_question_id`, `item_type`
+  (`short_answer`/`paragraph`/`multiple_choice`), `expected_index`,
+  `required`, `template_version`, `structural_digest`, timestamps
+  próprios. Único por `(google_form_mapping_id, item_key)` — repetir a
+  persistência do mesmo item nunca duplica a linha (upsert real).
+- **Nenhuma coluna de segredo, resposta, e-mail de respondente ou
+  arquivo enviado** — igual ao princípio já seguido por
+  `google_drive_folders`.
+- Índices únicos garantem, no banco: um único formulário de onboarding
+  ativo por projeto (não parcial); um único `external_form_id`; um único
+  `external_drive_file_id`; um único `application_marker`; um único
+  `operation_id`; uma única `item_key` por formulário.
+- Quatro RPCs (`reserve_google_form`/`transition_google_form_state`/
+  `record_google_form_verification`/`upsert_google_form_item_mapping`)
+  implementam o provisionamento idempotente em passos — nunca fazem I/O
+  de rede em si, só gravam o que o TypeScript já decidiu/observou.
+  `reserve_google_form` valida, na mesma checagem, que a conexão, o
+  projeto e a pasta de destino referenciados pertencem à organização de
+  quem chama — desde a migration original desta sessão, não como
+  correção posterior (diferente de `google_drive_folders`, cujo gap
+  equivalente foi corrigido depois, Dia 7 Sessão 2).

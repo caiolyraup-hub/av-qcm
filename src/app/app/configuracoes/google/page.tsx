@@ -258,6 +258,25 @@ export default async function GoogleConfigPage({
           </a>
         </Card>
       ) : null}
+
+      {connection?.status === "connected" ? (
+        <Card>
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            Formulário de onboarding (Google Forms)
+          </h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Provisionamento controlado de exatamente um formulário real, não
+            publicado, por projeto (Dia 7, Sessão 3) — template de onboarding
+            aprovado, movido para &quot;01 — Onboarding&quot; no Drive.
+          </p>
+          <a
+            href="/app/configuracoes/google/forms"
+            className="mt-3 inline-block rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 dark:border-zinc-700 dark:text-zinc-50"
+          >
+            Abrir provisionamento de formulário
+          </a>
+        </Card>
+      ) : null}
     </>
   );
 }

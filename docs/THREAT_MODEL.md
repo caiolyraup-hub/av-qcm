@@ -801,23 +801,196 @@ linha do schema físico.
   conexão/pasta-mãe/projeto de org1 especificamente).
 - **Status:** mitigado e validado contra o banco real.
 
+## Ameaças do provisionamento de formulários do Google Forms (Dia 7, Sessão 3)
+
+### T-32 — Formulário duplicado após criação ambígua, órfão temporário ou colisão de nome
+
+- **Descrição:** uma falha de rede durante `forms.create` deixa o
+  resultado real ambíguo (pode ou não ter criado o Form); diferente de
+  pastas do Drive, Forms não aceita ID pré-gerado, então não há como
+  verificar diretamente por ID — só por busca de marcador
+  (`docs/GOOGLE_FORMS.md` seção 5-6). Um Form "órfão" (criado mas nunca
+  finalizado, ex.: processo caiu entre `forms.create` e a reserva ser
+  atualizada) poderia ficar invisível; um Form manual com o mesmo nome
+  esperado poderia ser confundido com o gerenciado pela AV.
+- **Impacto:** Médio — confusão operacional, formulário real no lugar
+  errado ou duplicado; nunca vazamento entre organizações (isolado por
+  RLS).
+- **Probabilidade inicial:** Baixa para duplicação real (a reserva é
+  gravada **antes** de `forms.create`, então mesmo um processo que cai
+  deixa rastro retomável); baixa para colisão de nome (nome nunca é
+  identidade).
+- **Mitigação prevista no MVP:** nome não é identidade — só
+  `external_form_id`/`external_drive_file_id` + `application_marker`
+  opaco gravado em `appProperties`; uma criação ambígua nunca dispara um
+  segundo `forms.create` — busca por marcador único primeiro
+  (`recoverAmbiguousFormCreate`); zero candidatos mantém `ambiguous`
+  (retomável); mais de um candidato (marcador duplicado) também vira
+  `ambiguous`, nunca resolvido automaticamente nem apaga nenhum dos
+  dois; índice único `uq_google_forms_project_kind` (não parcial) impede
+  duas linhas ativas para o mesmo projeto no banco.
+- **O que deve ser testado depois:** nenhum item pendente — coberto por
+  `tests/google-forms-app-layer.test.ts` e, contra o banco real, pelas
+  asserções de idempotência de `scripts/rls-persona-check.sql`
+  (`docs/RLS.md` seção 19). Validação real completa (repetir
+  provisionamento contra o Google real e confirmar o mesmo ID) depende
+  da ativação real — ver relatório final da sessão.
+- **Status:** mitigado.
+
+### T-33 — Publicação acidental ou coleta de resposta antes da aprovação
+
+- **Descrição:** o Form criado por engano aceita respostas (publicação
+  acidental, coleta de e-mail habilitada, pergunta de upload de arquivo
+  criada) antes de qualquer decisão de produto/privacidade sobre
+  ingestão de resposta.
+- **Impacto:** Alto se uma resposta real (potencialmente com dado
+  sensível de cliente) fosse coletada sem que a AV tivesse qualquer
+  pipeline de ingestão, retenção ou revisão pronto.
+- **Probabilidade inicial:** Baixa — nenhum código desta sessão chama
+  `setPublishSettings`, define `emailCollectionType`, ou cria
+  `fileUploadQuestion`.
+- **Mitigação prevista no MVP:** `forms.create` sempre usa
+  `unpublished=true` (`tests/google-forms-scope-boundary.test.ts`
+  prova isso por ausência real, não por convenção); nenhuma configuração
+  de resposta é enviada em nenhuma chamada; detecção de drift marca
+  `unexpectedly_published` se um humano publicar manualmente pelo Google
+  Forms — nunca corrigido automaticamente (decisão fica com Caio); aviso
+  de minimização de dados na descrição do próprio Form
+  (`docs/GOOGLE_FORMS.md` seção 3) reduz o que um respondente humano
+  colocaria mesmo que o Form fosse publicado por engano.
+- **O que deve ser testado depois:** publicação real e ingestão de
+  resposta exigem decisão futura explícita de produto/privacidade
+  (`docs/OPEN_QUESTIONS.md`) — fora de escopo aqui por design, não uma
+  lacuna.
+- **Status:** mitigado por design (a capacidade simplesmente não existe
+  nesta sessão).
+
+### T-34 — Edição manual quebrando o mapeamento de item/pergunta
+
+- **Descrição:** alguém com acesso à conta Google edita, reordena ou
+  apaga uma pergunta diretamente no Google Forms, fora do controle da
+  AV — o `external_item_id`/`external_question_id` salvo pode não
+  corresponder mais ao que existe de verdade; títulos visíveis nunca são
+  uma identidade confiável (podem ser reutilizados/editados).
+- **Impacto:** Baixo a médio — a AV detecta a divergência (drift), mas
+  não corrige sozinha nem reescreve perguntas; o mapeamento interno
+  (`item_key`, nunca dependente do título) permanece consistente mesmo
+  que o Google mude a ordem/ID externo.
+- **Probabilidade inicial:** Média ao longo do tempo — o Form continua
+  editável diretamente por quem tem acesso à conta.
+- **Mitigação prevista no MVP:** `google_form_items` identifica cada
+  pergunta pela `item_key` interna do template, nunca pelo título
+  visível (`docs/GOOGLE_FORMS.md` seção 4); reconciliação de um
+  `batchUpdate` com resposta perdida compara a **contagem** de itens
+  contra o plano completo antes de reaplicar — uma estrutura
+  parcial/conflitante fica bloqueada (`conflict`/`ambiguous`), nunca
+  reescrita automaticamente; detecção de drift (`checkFormDrift`)
+  compara título/nome/pai/marcador/publicação a cada verificação, sem
+  corrigir.
+- **O que deve ser testado depois:** um fluxo de recuperação explícito
+  para reconciliar item/pergunta individualmente (não só o Form inteiro)
+  fica para uma sessão futura.
+- **Status:** detectado, correção manual por decisão (mesmo padrão da
+  T-27 do Drive).
+
+### T-35 — Exposição herdada de compartilhamento no arquivo do Form
+
+- **Descrição:** mesma classe de risco da T-28 (Drive) — o arquivo do
+  Form recém-criado poderia herdar visibilidade ampla se a raiz "Meu
+  Drive" da conta conectada já tivesse compartilhamento amplo, mesmo sem
+  a AV chamar a API de Permissions.
+- **Impacto:** Médio a alto, dependendo da configuração real da conta.
+- **Probabilidade inicial:** Baixa nesta sessão (conta pessoal de Caio,
+  sem compartilhamento amplo conhecido); mitigada adicionalmente porque
+  o Form é movido para dentro de `01 — Onboarding` (Drive, Sessão 2),
+  cuja política de compartilhamento já está sob a mesma disciplina.
+- **Mitigação prevista no MVP:** a AV nunca chama a API de Permissions
+  para o Form; nenhum compartilhamento proativo; nenhum link de Form é
+  mostrado a papel algum além de owner/administrator.
+- **O que deve ser testado depois:** mesmo item pendente da T-28 — só
+  quando um modelo de compartilhamento real existir.
+- **Status:** mitigado parcialmente; dependente da configuração real da
+  conta Google conectada.
+
+### T-36 — Segredo enviado por um respondente ou injeção de prompt em resposta livre futura
+
+- **Descrição:** um respondente humano (numa sessão futura, quando
+  publicação/resposta existir) poderia colar uma senha/token por engano
+  num campo de texto livre; um texto de resposta livre poderia conter
+  uma tentativa de injeção de prompt se um processamento por IA sobre
+  respostas existir no futuro.
+- **Impacto:** Alto se acontecesse sem mitigação — mas **nenhuma
+  resposta é coletada nesta sessão** (T-33), então o risco é
+  inteiramente preventivo aqui.
+- **Probabilidade inicial:** Não aplicável nesta sessão (capacidade não
+  existe); alta relevância para o design de uma sessão futura de
+  ingestão de resposta.
+- **Mitigação prevista no MVP:** o aviso de minimização de dados na
+  descrição do Form já instrui o respondente a não incluir senha, token,
+  dado bancário ou credencial (`docs/GOOGLE_FORMS.md` seção 3); nenhum
+  código desta sessão lê, processa ou envia resposta de formulário para
+  um LLM.
+- **O que deve ser testado depois:** quando ingestão de resposta e
+  processamento por IA existirem, tratar toda resposta livre como
+  entrada não confiável (mesma disciplina já aplicada a dados externos
+  em outras integrações) — decisão de produto/privacidade explícita
+  registrada em `docs/OPEN_QUESTIONS.md`.
+- **Status:** identificada preventivamente, sem funcionalidade real a
+  mitigar ainda (mesmo padrão da T-24 do Dia 7, Sessão 1).
+
+### T-37 — Credencial revogada ou refresh token expirado (Testing, 7 dias)
+
+- **Descrição:** mesma causa raiz da T-30 (Drive) — o refresh token da
+  conexão compartilhada é revogado ou expira (Testing, 7 dias).
+- **Impacto:** Baixo — operações de Forms ficam bloqueadas até
+  reautorizar; nenhum dado é perdido.
+- **Probabilidade inicial:** Alta enquanto o app permanecer em Testing.
+- **Mitigação prevista no MVP:** `obtainDriveAccessToken` (reutilizado
+  de Sessão 2) classifica `invalid_grant` como `revoked`, propagado como
+  categoria segura de erro; reautorizar resolve sem perder nenhum
+  mapeamento de Form já provisionado.
+- **O que deve ser testado depois:** nenhum item pendente — mesma
+  decisão pendente de publicar o app (`docs/RISKS.md` R-39).
+- **Status:** mitigado por UX; causa raiz é decisão de produto pendente.
+
+### T-38 — Acesso cross-organização a mapeamento de Form ou mutação indevida de administrador
+
+- **Descrição:** um owner de outra organização tenta ler/gerenciar
+  mapeamentos de Form de uma organização alheia; ou um administrador
+  tenta provisionar/verificar um Form (ação restrita a `owner`).
+- **Impacto:** Alto se bem-sucedido.
+- **Probabilidade inicial:** Baixa — exige múltiplas camadas falhando.
+- **Mitigação prevista no MVP:** RLS escopada por `organization_id` em
+  toda política de `google_forms`/`google_form_items`;
+  `reserve_google_form` valida explicitamente que a conexão, o projeto e
+  a pasta de destino referenciados pertencem à mesma organização de
+  quem chama — **desde a migration original desta sessão**, não como
+  correção posterior (diferente da T-31/Drive, onde esse gap foi
+  encontrado depois); `google.manage` continua exclusivo de `owner`.
+- **O que deve ser testado depois:** nenhum item pendente — validado
+  contra o Postgres remoto real (`npm run verify:rls`, 19 asserções
+  novas, incluindo owner de outra organização rejeitado ao referenciar a
+  conexão/projeto de org1 especificamente — `docs/RLS.md` seção 19).
+- **Status:** mitigado e validado contra o banco real.
+
 ---
 
 ## Resumo de responsabilidade
 
-| Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T-01        | Preparado (organization_id), RLS pendente                                                                                       | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                                           |
-| T-02        | Preparado (histórico com um único gestor atual), RLS pendente                                                                   | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                                  |
-| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes                                                                      | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                                           |
-| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente                                                          | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                                   |
-| T-05        | Corrigido (`project_assignments` agora append-only)                                                                             | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                             |
-| T-06        | Já mitigado desde a Sessão 1                                                                                                    | Sem mudança                                                                                                                                                                                                                                                                            |
-| T-07        | Revisado, sem achado; teste estático adicionado                                                                                 | Sem mudança                                                                                                                                                                                                                                                                            |
-| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                                                        | Sem mudança                                                                                                                                                                                                                                                                            |
-| T-14        | Regra de domínio já decidida; aguarda UI                                                                                        | Sem mudança                                                                                                                                                                                                                                                                            |
-| T-15        | Identificado, documentado, correção adiada                                                                                      | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                                          |
-| T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                              |
-| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima)              |
-| T-18 a T-24 | Não existiam — conexão OAuth com o Google Workspace criada no Dia 7, Sessão 1                                                   | Mitigadas nesta sessão (vazamento de credencial, CSRF/redirect/phishing, escopo/conta errada, revogação/duplicação, cross-organização/admin comprometido, desconexão insegura); T-24 (dado do Google em prompt de IA) identificada preventivamente, sem funcionalidade a mitigar ainda |
-| T-25 a T-31 | Não existiam — provisionamento de pastas do Google Drive criado no Dia 7, Sessão 2                                              | Mitigadas nesta sessão (conta errada/árvore duplicada/colisão de nome, marcador/ID ambíguo, drift manual, compartilhamento herdado, provisionamento parcial, token expirado em Testing, cross-organização — inclui um bug real de posse cross-organização encontrado e corrigido)      |
+| Ameaça      | Status (Sessão 2)                                                                                                               | Status (Sessão 3 — Dia 2)                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-01        | Preparado (organization_id), RLS pendente                                                                                       | Mitigado por política (`current_organization_id()` em toda tabela); validação real pendente de Postgres/auth                                                                                                                                                                                                                                                                                    |
+| T-02        | Preparado (histórico com um único gestor atual), RLS pendente                                                                   | Mitigado por política (`current_user_can_access_project()`); validação real pendente de Postgres/auth                                                                                                                                                                                                                                                                                           |
+| T-03        | Preparado (papéis N-para-N), políticas por papel pendentes                                                                      | Mitigado por política + trigger (`trg_projects_restrict_salesperson_fields`)                                                                                                                                                                                                                                                                                                                    |
+| T-04        | Preparado (auditoria append-only), obrigatoriedade de escrita pendente                                                          | Parcialmente mitigado — INSERT não pode forjar autor; obrigatoriedade continua na aplicação (Dia 3+)                                                                                                                                                                                                                                                                                            |
+| T-05        | Corrigido (`project_assignments` agora append-only)                                                                             | Sem mudança — RLS acrescenta política de escrita restrita a owner/admin sobre a mesma base                                                                                                                                                                                                                                                                                                      |
+| T-06        | Já mitigado desde a Sessão 1                                                                                                    | Sem mudança                                                                                                                                                                                                                                                                                                                                                                                     |
+| T-07        | Revisado, sem achado; teste estático adicionado                                                                                 | Sem mudança                                                                                                                                                                                                                                                                                                                                                                                     |
+| T-08 a T-13 | Documentado como requisito de design para a sessão do dia correspondente                                                        | Sem mudança                                                                                                                                                                                                                                                                                                                                                                                     |
+| T-14        | Regra de domínio já decidida; aguarda UI                                                                                        | Sem mudança                                                                                                                                                                                                                                                                                                                                                                                     |
+| T-15        | Identificado, documentado, correção adiada                                                                                      | Ainda não mitigado — RLS filtra pelo `organization_id` gravado na linha, não valida se ele bate com o da entidade pai (`docs/RLS.md` seção 6)                                                                                                                                                                                                                                                   |
+| T-16        | Resolvido (Dia 5, Sessão 3) — `current_manager_id` permanece opcional, atribuição é passo separado (`transfer_project_manager`) | `/app/carteira` mostra "Projetos sem gestor" a Proprietário/Administrador                                                                                                                                                                                                                                                                                                                       |
+| T-17        | Não existia — matriz de permissões da aplicação criada nesta sessão                                                             | Identificada e documentada (Dia 3, Sessão 2); mitigação por disciplina de revisão, sem checagem automática ainda. Parcialmente reforçada no Dia 3, Sessão 3 por testes de cenário cobrindo os pontos conhecidos onde a matriz é mais estrita que a RLS (ver ameaça acima)                                                                                                                       |
+| T-18 a T-24 | Não existiam — conexão OAuth com o Google Workspace criada no Dia 7, Sessão 1                                                   | Mitigadas nesta sessão (vazamento de credencial, CSRF/redirect/phishing, escopo/conta errada, revogação/duplicação, cross-organização/admin comprometido, desconexão insegura); T-24 (dado do Google em prompt de IA) identificada preventivamente, sem funcionalidade a mitigar ainda                                                                                                          |
+| T-25 a T-31 | Não existiam — provisionamento de pastas do Google Drive criado no Dia 7, Sessão 2                                              | Mitigadas nesta sessão (conta errada/árvore duplicada/colisão de nome, marcador/ID ambíguo, drift manual, compartilhamento herdado, provisionamento parcial, token expirado em Testing, cross-organização — inclui um bug real de posse cross-organização encontrado e corrigido)                                                                                                               |
+| T-32 a T-38 | Não existiam — fundação de provisionamento de formulários do Google Forms criada no Dia 7, Sessão 3                             | Mitigadas nesta sessão (Form duplicado/órfão/colisão de nome, publicação acidental/resposta antes da aprovação, edição manual quebrando mapeamento de item/pergunta, compartilhamento herdado, segredo/injeção de prompt em resposta futura — identificada preventivamente, token expirado em Testing, cross-organização — correção de posse já nasce aplicada, não é um bug encontrado depois) |

@@ -6,6 +6,29 @@ operacional em um único lugar. Uso exclusivamente interno — clientes da QCM
 não têm acesso a esta aplicação. Veja o produto em detalhe em
 [`PRODUCT.md`](./PRODUCT.md).
 
+## Atualização — Dia 7, Sessão 3
+
+Fundação segura de provisionamento de um Google Form de onboarding, não
+publicado, por projeto real — reaproveita a árvore de pastas do Google
+Drive já provisionada na Sessão 2 e a conexão OAuth já fundada na Sessão
+1 (mesmo escopo único `drive.file`, reconfirmado contra a documentação
+oficial de referência do Forms API). Template aprovado
+(`client_onboarding` v1, 5 seções, 19 perguntas) derivado do subconjunto
+respondível-pelo-cliente do contrato de 26 campos de onboarding já
+existente em `DATA_MODEL.md`. Saga de provisionamento em três fases
+(criação, posicionamento no Drive, conteúdo), cada uma retomável
+separadamente — Forms não suporta ID pré-gerado como pastas do Drive
+(diferença estrutural central desta sessão), então a recuperação de uma
+criação ambígua depende só de nome temporário único e marcador opaco.
+Detecção de drift somente leitura, interface em
+`/app/configuracoes/google/forms` com prévia exata do template e
+confirmação explícita. Validado com 19 novas asserções de persona (total 158) contra o Postgres remoto real, incluindo isolamento
+cross-organização aplicado desde a migration original (não como
+correção posterior). Ver [`docs/GOOGLE_FORMS.md`](./docs/GOOGLE_FORMS.md)
+para o detalhe completo, incluindo o que continua fora de escopo
+(publicação, resposta, compartilhamento, Planilha vinculada) e se a
+ativação/mutação real aconteceu nesta sessão.
+
 ## Atualização — Dia 7, Sessão 2
 
 Primeiro provisionamento real de recurso no Google Drive — só pastas,
@@ -93,9 +116,9 @@ e [`docs/USER_FLOWS.md`](./docs/USER_FLOWS.md).
 
 ## Estado atual do projeto
 
-**Dia 7, Sessão 2 concluída — provisionamento controlado de pastas no Google Drive.**
+**Dia 7, Sessão 3 concluída — fundação de provisionamento de formulário de onboarding no Google Forms.**
 
-Ver [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md) para o detalhe
+Ver [`docs/GOOGLE_FORMS.md`](./docs/GOOGLE_FORMS.md) para o detalhe
 completo, incluindo se a ativação/mutação real aconteceu nesta sessão.
 
 **Dia 7, Sessão 1 concluída — fundação segura da conexão OAuth com o Google Workspace.**
@@ -177,21 +200,22 @@ Acesse `http://localhost:3000`.
 
 ## Comandos disponíveis
 
-| Comando                 | Descrição                                                                                                                                                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                                                         |
-| `npm run build`         | Gera o build de produção                                                                                                                                                                                                   |
-| `npm run start`         | Roda o build de produção                                                                                                                                                                                                   |
-| `npm run lint`          | Executa o ESLint                                                                                                                                                                                                           |
-| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                                           |
-| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                                                         |
-| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                                                       |
-| `npm run format`        | Formata o código com Prettier                                                                                                                                                                                              |
-| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                                                   |
-| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                                                      |
-| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6)                           |
-| `npm run verify:google` | Verifica a conexão real com o Google Workspace (read-only): decifra a credencial armazenada, renova o access token, confirma escopo e identidade (requer Supabase CLI logado — ver `docs/GOOGLE_WORKSPACE.md`)             |
-| `npm run verify:drive`  | Verifica as pastas reais mapeadas no Google Drive (read-only): confere ID, tipo, pai, marcador e nome de cada pasta mapeada, nunca cria/move/renomeia/apaga nada (requer Supabase CLI logado — ver `docs/GOOGLE_DRIVE.md`) |
+| Comando                 | Descrição                                                                                                                                                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Sobe o servidor de desenvolvimento                                                                                                                                                                                                                                                      |
+| `npm run build`         | Gera o build de produção                                                                                                                                                                                                                                                                |
+| `npm run start`         | Roda o build de produção                                                                                                                                                                                                                                                                |
+| `npm run lint`          | Executa o ESLint                                                                                                                                                                                                                                                                        |
+| `npm run typecheck`     | Verifica os tipos com TypeScript                                                                                                                                                                                                                                                        |
+| `npm run test`          | Executa a suíte de testes (Vitest)                                                                                                                                                                                                                                                      |
+| `npm run test:watch`    | Executa os testes em modo observador                                                                                                                                                                                                                                                    |
+| `npm run format`        | Formata o código com Prettier                                                                                                                                                                                                                                                           |
+| `npm run format:check`  | Verifica formatação sem alterar arquivos                                                                                                                                                                                                                                                |
+| `npm run verify:remote` | Verifica o Supabase remoto real (requer `.env.local`)                                                                                                                                                                                                                                   |
+| `npm run verify:rls`    | Testa isolamento de RLS contra o Postgres remoto real, com fixtures/JWT simulada, sempre revertido (custo real e pequeno em sequências de código a cada execução — ver `docs/RLS.md` seção 12.6)                                                                                        |
+| `npm run verify:google` | Verifica a conexão real com o Google Workspace (read-only): decifra a credencial armazenada, renova o access token, confirma escopo e identidade (requer Supabase CLI logado — ver `docs/GOOGLE_WORKSPACE.md`)                                                                          |
+| `npm run verify:drive`  | Verifica as pastas reais mapeadas no Google Drive (read-only): confere ID, tipo, pai, marcador e nome de cada pasta mapeada, nunca cria/move/renomeia/apaga nada (requer Supabase CLI logado — ver `docs/GOOGLE_DRIVE.md`)                                                              |
+| `npm run verify:forms`  | Verifica os formulários reais mapeados no Google Forms (read-only): confere ID, template, digest, título, `mimeType`, pai, marcador, estado de publicação e estrutura de seções/perguntas, nunca cria/publica/move/apaga nada (requer Supabase CLI logado — ver `docs/GOOGLE_FORMS.md`) |
 
 ## Shell interno (Dia 4, Sessão 1)
 
@@ -282,7 +306,7 @@ plano, webhook real, tunnel, deploy ou sincronização em massa.
   ponta, com diagramas
 - [`docs/SCOPE.md`](./docs/SCOPE.md) — escopo do MVP, fora do MVP e
   evoluções futuras
-- [`docs/RISKS.md`](./docs/RISKS.md) — registro de riscos (R-01 a R-35)
+- [`docs/RISKS.md`](./docs/RISKS.md) — registro de riscos (R-01 a R-40)
 - [`docs/OPEN_QUESTIONS.md`](./docs/OPEN_QUESTIONS.md) — questões abertas
   e ambiguidades
 - [`docs/TRACEABILITY.md`](./docs/TRACEABILITY.md) — rastreabilidade de
@@ -306,6 +330,10 @@ plano, webhook real, tunnel, deploy ou sincronização em massa.
 - [`docs/GOOGLE_DRIVE.md`](./docs/GOOGLE_DRIVE.md) — provisionamento
   idempotente de pastas no Google Drive, estrutura aprovada, detecção de
   drift e recuperação operacional (Dia 7, Sessão 2)
+- [`docs/GOOGLE_FORMS.md`](./docs/GOOGLE_FORMS.md) — fundação de
+  provisionamento de um Google Form de onboarding não publicado por
+  projeto, template aprovado, recuperação de criação ambígua e detecção
+  de drift (Dia 7, Sessão 3)
 
 ### Engenharia e processo
 

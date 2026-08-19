@@ -122,9 +122,17 @@ flowchart LR
   design.
 - **Sistemas envolvidos:** Google Forms; Google Drive (acessos/materiais).
   A conexão OAuth segura com o Google Workspace (Dia 7, Sessão 1,
-  `docs/GOOGLE_WORKSPACE.md`) existe, mas este fluxo em si (criação real
-  de formulário, leitura de resposta, upload de material) continua sem
-  implementação — Dia 11 em diante.
+  `docs/GOOGLE_WORKSPACE.md`) e o provisionamento real de pastas (Dia 7,
+  Sessão 2, `docs/GOOGLE_DRIVE.md`) existem. **Atualizado no Dia 7,
+  Sessão 3:** a fundação de provisionamento de um Google Form real de
+  **onboarding** (não publicado, movido para `01 — Onboarding`) também
+  existe — `docs/GOOGLE_FORMS.md`. O formulário citado neste fluxo
+  ("formulário de design") é um contrato diferente (17 campos,
+  `DATA_MODEL.md`), ainda sem template Forms próprio; o fluxo completo
+  (criação automática por gatilho, leitura de resposta, upload de
+  material, publicação) continua sem implementação — Dia 11 em diante,
+  dependente também da decisão pendente `Q-GFM-01`
+  (`docs/OPEN_QUESTIONS.md`).
 - **Aprovações:** nenhuma aprovação externa formal; validação interna de
   que a pesquisa está suficiente.
 - **Resultado esperado:** formulário de design respondido e pesquisa

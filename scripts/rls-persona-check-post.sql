@@ -40,4 +40,8 @@ select
   )) as leftover_google_connection_credentials,
   -- Dia 7, Sessão 2: nenhum mapeamento de pasta do Google Drive de
   -- fixture pode sobreviver ao rollback também.
-  (select count(*) from google_drive_folders where organization_id::text like 'f0000000-%') as leftover_google_drive_folders;
+  (select count(*) from google_drive_folders where organization_id::text like 'f0000000-%') as leftover_google_drive_folders,
+  -- Dia 7, Sessão 3: nenhum mapeamento de formulário/item do Google Forms
+  -- de fixture pode sobreviver ao rollback também.
+  (select count(*) from google_forms where organization_id::text like 'f0000000-%') as leftover_google_forms,
+  (select count(*) from google_form_items where organization_id::text like 'f0000000-%') as leftover_google_form_items;

@@ -723,3 +723,105 @@ verify:drive` (`scripts/verify-drive.mjs`) é a verificação read-only
   rede, banco ou navegador — as verificações com rede/banco/serviço real
   (`verify:remote`, `verify:rls`, `verify:google`, `verify:drive`) ficam
   deliberadamente fora da suíte `npm run test`.
+
+### Dia 7, Sessão 3 — fundação de provisionamento de formulário de onboarding no Google Forms
+
+> A implementação e a suíte abaixo foram escritas por um subagente de
+> pesquisa que saiu do escopo pedido (deveria só ler o repositório) —
+> auditadas linha por linha nesta sessão antes de serem aceitas
+> (`DECISIONS.md`). O texto abaixo descreve o que a auditoria confirmou
+> como real, não uma implementação feita do zero por esta sessão.
+
+- `tests/google-forms-structure.test.ts`: template aprovado tem
+  exatamente 5 seções e 19 perguntas na ordem certa, digest determinístico
+  muda quando qualquer campo do template muda, normalização de nome
+  (mesmo padrão de `driveStructure.ts`), nomes de título/arquivo/
+  documento temporário seguem exatamente as regras aprovadas.
+- `tests/google-forms-adapter.test.ts`: cobertura mockada de
+  `forms.create` (`unpublished=true`, payload inicial só com
+  `info.title`/`info.documentTitle`, nunca item/setting), `forms.get`
+  (extrai itens/`publishSettings` com segurança), `forms.batchUpdate`
+  (descrição + itens numa única requisição, `requiredRevisionId` quando
+  conhecido, resposta alinhada 1:1 com `itemRequests`), Drive
+  `files.update` do arquivo do Form (`addParents`/`removeParents` numa
+  única chamada, `appProperties` opacas), busca por marcador (nunca
+  escolhe automaticamente entre múltiplos candidatos), e
+  `withFormsRetry` (backoff limitado, só para leitura). Token de acesso
+  nunca aparece na URL, só no cabeçalho.
+- `tests/google-forms-errors.test.ts`: todo mapeamento de categoria de
+  erro de provisionamento/drift devolve texto seguro em PT-BR.
+- `tests/google-forms-migration.test.ts`: leitura de string da migration
+  nova — nenhum segredo/token/e-mail de respondente/resposta persistido,
+  RLS habilitada sem política de `delete` nas duas tabelas, `select`
+  owner-ou-admin e `insert`/`update` só owner, índices únicos (vaga por
+  projeto não parcial, ID externo/marcador/`operation_id` parciais, item
+  único por `(form, item_key)`), `reserve_google_form` nunca insere uma
+  segunda linha para o mesmo projeto e valida posse de
+  conexão/projeto/pasta desde o início, `transition_google_form_state`
+  só aceita o mesmo `operation_id` que reservou, `security invoker` +
+  `search_path` travado + sem `GRANT ALL`/`GRANT` a `anon` em toda
+  função nova.
+- `tests/google-forms-drift.test.ts`: `checkFormDrift` mockando
+  `getForm`/`getDriveFormFile` — `in_sync` quando tudo confere,
+  `missing` para lixeira/404 (Form ou arquivo do Drive), `drift_detected`
+  com a lista exata de diferenças (`mimeType`, marcador, pai, nome,
+  título, publicado), `error` para outras falhas, **nunca chama nada
+  além de uma leitura de cada** (contagem de chamada travada em 1 —
+  propriedade que bloqueou uma tentativa de conectar retry automático
+  ali durante a auditoria desta sessão, revertida de propósito,
+  `DECISIONS.md`).
+- `tests/google-forms-app-layer.test.ts`: a tela é `force-dynamic`, exige
+  `google.view`/`google.manage` nos lugares certos, a pré-visualização
+  (GET) nunca provisiona, o formulário de provisionar exige confirmação
+  nomeando conta/projeto/template/contagem de perguntas, nunca oferece
+  publicar/excluir/mover/renomear/compartilhar/editar pergunta
+  diretamente, nunca renderiza segredo, Server Actions exigem
+  `google.manage` e checam confirmação antes de qualquer efeito, e
+  propriedades de segurança da orquestração (Form já ativo nunca
+  reprocessado, `forms.create` nunca repetido quando já há
+  `external_form_id`, criação ambígua nunca tenta um segundo
+  `forms.create`, conteúdo parcial/conflitante nunca sobrescrito,
+  estrutura já aplicada é reconciliada em vez de reenviada, Drive
+  `files.update` move e renomeia numa única chamada, access token nunca
+  persistido).
+- `tests/google-forms-oauth-scope.test.ts`: escopo obrigatório continua
+  só `drive.file`, nenhuma referência a `forms.body`/
+  `forms.body.readonly`/`forms.responses.readonly`/escopo amplo do
+  Drive, nenhuma autorização incremental, `checkGrantedScopes` nunca
+  enfraquecida pelo código de Forms.
+- `tests/google-forms-scope-boundary.test.ts`: prova, por
+  presença/ausência real no código, que a fundação desta sessão nunca
+  coleta/publica resposta, nunca implementa quiz/e-mail/upload de
+  arquivo/recibo/edição de resposta/Planilha vinculada/compartilhamento/
+  Shared Drive/watch/Pub/Sub/webhook/Docs/Sheets/Slides/Meet/Calendar/
+  Apps Script/service account/worker/cron/IA sobre resposta/portal de
+  cliente, que `forms.create` sempre usa `unpublished=true`, e que
+  `provisionOnboardingForm` cria no máximo um Form por chamada.
+- `tests/google-scope-boundary.test.ts` (estendido): as duas checagens
+  que bloqueariam qualquer chamada a `forms.googleapis.com` foram
+  atualizadas para permitir isso exclusivamente em
+  `src/server/google/formsAdapter.ts` — nenhum outro arquivo chama a API
+  do Forms diretamente; a checagem de ausência do fluxo completo de
+  onboarding (Dia 11+) passou a verificar uso real (query/RPC) de
+  `onboarding_records` pelo código do Google, não só a menção do nome da
+  tabela em comentário.
+- **Verificação real, fora desta suíte de propósito:** `npm run
+verify:rls` — nova seção "Dia 7, Sessão 3" de
+  `scripts/rls-persona-check.sql`, escrita nesta sessão (a única parte
+  desta funcionalidade que não veio do subagente auditado), roda 19
+  novas asserções contra o **Postgres remoto real** (total 158) —
+  inclui isolamento cross-organização de `reserve_google_form` aplicado
+  desde a migration original, restrição a `owner` nas quatro RPCs, e
+  idempotência real (repetir a reserva/o upsert de item nunca duplica
+  linha). `npm run verify:forms` (`scripts/verify-forms.mjs`) é a
+  verificação read-only contra o Google real — reporta honestamente
+  "não configurado" quando `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`
+  ausentes (confirmado nesta sessão: OAuth não configurado nesta
+  máquina).
+- Total após esta sessão: 954 testes locais (129 novos em relação à
+  Sessão 2 — todos já existentes quando a auditoria começou, nenhum
+  teste novo adicionado pela auditoria em si, só duas correções pontuais
+  de comentário/SQL fora da suíte Vitest), todos ainda sem rede, banco
+  ou navegador — as verificações com rede/banco/serviço real
+  (`verify:remote`, `verify:rls`, `verify:google`, `verify:drive`,
+  `verify:forms`) ficam deliberadamente fora da suíte `npm run test`.

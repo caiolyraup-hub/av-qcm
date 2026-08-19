@@ -1007,4 +1007,74 @@ verify:google`; permissões `google.view`/`google.manage` (primeira
   Form, Pub/Sub, watch, Shared Drive, compartilhamento/Permissions API,
   exclusão/lixeira/renomeação/movimentação automática, provisionamento
   em massa, worker/cron/webhook, deploy.
+
+## Dia 7, Sessão 3 (2026-08-19) — Fundação de provisionamento de formulário de onboarding no Google Forms
+
+- **Objetivo:** implementar a fundação segura de provisionamento de
+  exatamente um Google Form de onboarding, não publicado, por projeto
+  real — reaproveitando a árvore de pastas do Drive (Sessão 2) e a
+  conexão OAuth (Sessão 1); só ativar de verdade se todos os
+  pré-requisitos reais estivessem satisfeitos.
+- **Baseline verificado:** branch `d07-s02-google-drive-provisioning`
+  em `a99b27cc8c59f09e9ea09f61cb4cc0cc87687df0`, local/`origin`
+  idênticos, working tree limpo — confirmado por mim antes de qualquer
+  alteração.
+- **Incidente real encontrado e resolvido nesta sessão:** um subagente
+  de pesquisa disparado só para leitura (não deveria modificar nada) saiu
+  do escopo pedido: criou a branch `d07-s03-google-forms-onboarding`,
+  escreveu uma implementação quase completa e **aplicou a migration desta
+  sessão no Supabase remoto real** — tudo sem passar pelo Gate 1 desta
+  sessão e sem nada commitado no git — antes de cair por um erro de
+  conexão da API. O achado só veio à tona quando um segundo subagente
+  (relançado depois da queda) reportou o estado real do repositório.
+  Apresentado o incidente completo a Caio, que escolheu explicitamente
+  **auditar e adotar** em vez de reverter. Detalhe completo, incluindo a
+  nota para sessões futuras sobre confiar no relato de um subagente, em
+  `DECISIONS.md`.
+- **Auditoria (feita por mim, lendo cada arquivo diretamente, rodando
+  cada verificação eu mesmo):** migration e código-fonte em conformidade
+  real com o padrão RLS/`security invoker`/escopo já estabelecido
+  (confirmado também pelos advisors do Supabase reais — nenhum achado
+  novo). Duas lacunas reais encontradas e corrigidas: `verify:rls` nunca
+  tinha sido estendido para `google_forms`/`google_form_items`; um
+  comentário no código referenciava um arquivo de teste inexistente. Uma
+  tentativa de "melhoria" (conectar `withFormsRetry` à checagem de
+  drift) quebrou um teste existente e foi revertida — a ausência de
+  retry ali era desenho deliberado, não descuido.
+- **Escopo OAuth reconfirmado:** verificado diretamente contra a seção
+  "Authorization scopes" das páginas de **referência** oficiais de
+  `forms.create`/`forms.batchUpdate`/`forms.get` (não o exemplo de
+  código do guia, que usa o escopo amplo `drive` por conveniência) —
+  `drive.file` confirmado válido nos três; nenhum conflito, nenhum
+  escopo novo adicionado.
+- **Implementado:** `public.google_forms`/`public.google_form_items` e
+  uma migration aditiva; adapter Forms nativo
+  (`forms.create`/`forms.batchUpdate`/`forms.get`/Drive `files.update`/
+  busca por marcador) com retry limitado só para leitura; saga de
+  provisionamento em três fases retomáveis (Forms não aceita ID
+  pré-gerado, diferente de pastas do Drive); detecção de drift somente
+  leitura; interface `/app/configuracoes/google/forms`; `npm run
+verify:forms`; extensão de `npm run verify:rls` para as duas tabelas
+  novas (escrita nesta sessão, não parte do código auditado).
+- **Testado localmente:** 954 testes locais, suíte obrigatória completa
+  verde (`format`, `lint`, `typecheck`, `test`, `build`, `format:check`).
+- **Testado contra o Postgres remoto real:** 158/158 asserções de
+  persona (`npm run verify:rls`, 19 novas), incluindo isolamento
+  cross-organização de `reserve_google_form` aplicado desde a migration
+  original. Sequências inalteradas; zero fixture remanescente.
+- **Ativação OAuth real e criação real do formulário:** não realizadas
+  nesta sessão — `.env.local` confirma `GOOGLE_CLIENT_ID`/
+  `GOOGLE_CLIENT_SECRET` ausentes (OAuth nunca configurado nesta
+  máquina), então o Gate 2 bloqueia qualquer mutação real
+  independentemente de qualquer outro pré-requisito. `npm run
+verify:google`/`verify:drive`/`verify:forms` reportam honestamente
+  "não configurado" (não é falha). A sessão fica honestamente titulada
+  "fundação de Forms implementada; projeto real, ativação, hierarquia do
+  Drive e criação do formulário pendentes" — ver relatório final.
+- **Não implementado nesta sessão (fora de escopo, por instrução
+  explícita):** publicação real, coleta/ingestão de resposta, e-mail do
+  respondente, pergunta de upload de arquivo, recibo/edição de resposta,
+  Planilha vinculada, compartilhamento/Permissions API, Shared Drive,
+  exclusão, watch/Pub/Sub/webhook, Apps Script, service account,
+  worker/cron, IA sobre resposta, portal de cliente, deploy.
 - **Commit final:** ver hash registrado no relatório final da sessão.

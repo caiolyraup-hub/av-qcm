@@ -1741,6 +1741,267 @@ begin
   raise notice 'google drive folder persona checks complete';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Dia 7, Sessão 3 — mapeamento de formulários de onboarding do Google Forms
+-- (google_forms, google_form_items). Novo bloco `do $$ ... $$` separado,
+-- reutiliza os mesmos UUIDs de fixture/personas literais já usados acima
+-- (owner1/admin1/sales1/mgr_a/oper1/norole1/owner2/org1/org2/project_a), a
+-- conexão de org1 já fixada pelo bloco da Sessão 2 (v_conn = f2), e a
+-- própria subpasta real "01 — Onboarding" (folder_kind='onboarding',
+-- active) já criada dentro do bloco da Sessão 2 — uma segunda fixture
+-- própria para essa subpasta violaria o índice único
+-- (parent_mapping_id, folder_kind), então este bloco localiza a subpasta
+-- já existente em vez de inserir uma nova. Nenhum ID real do Google
+-- Forms/Drive, nenhuma chamada de rede acontece aqui — só fixtures
+-- claramente marcadas ("fixture-digest...", "av-qcm-forms:fixture-...").
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_org1 uuid := 'f0000000-0000-0000-0000-000000000001';
+  v_owner1 uuid := 'f0000000-0000-0000-0000-0000000000a1';
+  v_admin1 uuid := 'f0000000-0000-0000-0000-0000000000a2';
+  v_sales1 uuid := 'f0000000-0000-0000-0000-0000000000a3';
+  v_mgr_a  uuid := 'f0000000-0000-0000-0000-0000000000a4';
+  v_oper1  uuid := 'f0000000-0000-0000-0000-0000000000a6';
+  v_norole1 uuid := 'f0000000-0000-0000-0000-0000000000a7';
+  v_owner2 uuid := 'f0000000-0000-0000-0000-0000000000b1';
+  v_project_a uuid := 'f0000000-0000-0000-0000-0000000000e1';
+  v_conn uuid := 'f0000000-0000-0000-0000-0000000000f2';
+  v_conn_org2 uuid := 'f0000000-0000-0000-0000-0000000000f3';
+  v_onboarding_folder uuid;
+  v_form uuid := 'f0000000-0000-0000-0000-0000000000f8';
+  v_item uuid := 'f0000000-0000-0000-0000-0000000000f9';
+  v_n int;
+  v_ok boolean;
+  v_reserved_id uuid;
+begin
+  select id into v_onboarding_folder
+  from public.google_drive_folders
+  where project_id = v_project_a and folder_kind = 'onboarding' and provisioning_state = 'active'
+  limit 1;
+
+  if v_onboarding_folder is null then
+    raise exception 'fixture da Sessão 2 não encontrada: subpasta "01 — Onboarding" ativa esperada antes deste bloco';
+  end if;
+
+  insert into public.google_forms (
+    id, organization_id, google_connection_id, project_id, destination_folder_mapping_id,
+    form_kind, template_key, template_version, template_digest, approved_title,
+    expected_drive_file_name, application_marker, temporary_document_name,
+    provisioning_state, created_by
+  ) values (
+    v_form, v_org1, v_conn, v_project_a, v_onboarding_folder,
+    'onboarding', 'client_onboarding', 1, 'fixture-digest', 'Onboarding QCM — 00001 — Fixture',
+    '00001 — Fixture — Onboarding', 'av-qcm-forms:fixture-marker', 'AV QCM — provisório — fixture',
+    'active_unpublished', v_owner1
+  );
+
+  insert into public.google_form_items (
+    id, organization_id, google_form_mapping_id, item_key, section_key, item_type,
+    expected_index, required, template_version, structural_digest
+  ) values (
+    v_item, v_org1, v_form, 'company_name', 'company', 'short_answer', 0, true, 1, 'fixture-digest-item'
+  );
+
+  -- SELECT: owner e administrator da própria organização veem os
+  -- mapeamentos; nenhum outro papel, nenhuma outra organização.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da própria organização vê o mapeamento de formulário', v_n = 1, format('count=%s', v_n));
+  select count(*) into v_n from public.google_form_items where google_form_mapping_id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('owner da própria organização vê os itens do formulário', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator da própria organização vê o mapeamento (google.view)', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO vê o mapeamento de formulário', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_mgr_a::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('gestor NÃO vê o mapeamento de formulário', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_oper1::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO vê o mapeamento de formulário', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_norole1::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('usuário sem papel algum NÃO vê o mapeamento de formulário', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  select count(*) into v_n from public.google_forms where id = v_form;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de OUTRA organização (cross-org) NÃO vê o mapeamento de formulário', v_n = 0, format('count=%s', v_n));
+  execute 'reset role';
+
+  -- UPDATE direto (fora do RPC) continua owner-only na política de RLS.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    update public.google_forms set last_error_category = 'tentativa-indevida' where id = v_form;
+    get diagnostics v_n = row_count;
+    v_ok := (v_n = 0);
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue UPDATE direto em google_forms (RLS owner-only)', v_ok, null);
+  execute 'reset role';
+
+  -- Isolamento cross-org: owner de org2 não consegue reservar um formulário
+  -- referenciando a CONEXÃO/PROJETO de org1 (mesma correção de
+  -- cross-organização do Drive, Dia 7 Sessão 2, aplicada aqui desde o
+  -- início, não como correção posterior).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_form(
+      v_conn, v_project_a, v_onboarding_folder, 'client_onboarding', 1, 'fixture-digest-attack',
+      'Tentativa Indevida', 'Tentativa Indevida', 'av-qcm-forms:fixture-attack', 'AV QCM — provisório — fixture-attack',
+      gen_random_uuid()
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue reservar formulário referenciando a CONEXÃO de org1', v_ok, 'esperada rejeição: conexão do Google Workspace não encontrada');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner2::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_form(
+      v_conn_org2, v_project_a, v_onboarding_folder, 'client_onboarding', 1, 'fixture-digest-attack-2',
+      'Tentativa Indevida', 'Tentativa Indevida', 'av-qcm-forms:fixture-attack-2', 'AV QCM — provisório — fixture-attack-2',
+      gen_random_uuid()
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('owner de outra organização NÃO consegue reservar formulário referenciando o PROJETO de org1', v_ok, 'esperada rejeição: projeto não encontrado');
+  execute 'reset role';
+
+  -- RPCs de gestão — só owner da própria organização; administrator/outros
+  -- papéis são rejeitados por private.require_google_owner(), mesmo padrão
+  -- da conexão/pasta.
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.reserve_google_form(
+      v_conn, v_project_a, v_onboarding_folder, 'client_onboarding', 1, 'fixture-digest-attack-3',
+      'Tentativa Indevida', 'Tentativa Indevida', 'av-qcm-forms:fixture-attack-3', 'AV QCM — provisório — fixture-attack-3',
+      gen_random_uuid()
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue chamar reserve_google_form (só owner gerencia)', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_admin1::text, true);
+  v_ok := false;
+  begin
+    perform public.transition_google_form_state(v_form, gen_random_uuid(), 'error');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('administrator NÃO consegue chamar transition_google_form_state', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_sales1::text, true);
+  v_ok := false;
+  begin
+    perform public.record_google_form_verification(v_form, 'in_sync');
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('vendedor NÃO consegue chamar record_google_form_verification', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_oper1::text, true);
+  v_ok := false;
+  begin
+    perform public.upsert_google_form_item_mapping(
+      v_form, 'company_name', 'company', 'short_answer', 0, true, 1, 'fixture-digest-attack-item'
+    );
+  exception when others then
+    v_ok := true;
+  end;
+  insert into test_results (test_name, passed, detail)
+    values ('operacional NÃO consegue chamar upsert_google_form_item_mapping', v_ok, 'esperada rejeição: não autorizado');
+  execute 'reset role';
+
+  -- owner1: repetir a reserva de um formulário já active_unpublished
+  -- devolve a mesma linha, nunca cria uma segunda (idempotência real,
+  -- testada via RPC — nenhuma chamada de rede acontece aqui).
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.sub', v_owner1::text, true);
+  select id into v_reserved_id from public.reserve_google_form(
+    v_conn, v_project_a, v_onboarding_folder, 'client_onboarding', 1, 'fixture-digest',
+    'Onboarding QCM — 00001 — Fixture', '00001 — Fixture — Onboarding', 'av-qcm-forms:fixture-outra-tentativa',
+    'AV QCM — provisório — fixture-outra-tentativa', gen_random_uuid()
+  );
+  insert into test_results (test_name, passed, detail)
+    values ('repetir a reserva de um formulário já ativo devolve a mesma linha (idempotência)', v_reserved_id = v_form, format('id=%s', v_reserved_id));
+
+  select count(*) into v_n from public.google_forms where project_id = v_project_a and form_kind = 'onboarding';
+  insert into test_results (test_name, passed, detail)
+    values ('nenhum segundo formulário de onboarding foi criado para o mesmo projeto', v_n = 1, format('count=%s', v_n));
+
+  -- owner1: um segundo upsert com a mesma item_key (repetição de
+  -- persistência de mapeamento) nunca duplica a linha do item.
+  perform public.upsert_google_form_item_mapping(
+    v_form, 'company_name', 'company', 'short_answer', 0, true, 1, 'fixture-digest-item-v2',
+    'fixture-external-item-id', 'fixture-external-question-id'
+  );
+  select count(*) into v_n from public.google_form_items where google_form_mapping_id = v_form and item_key = 'company_name';
+  insert into test_results (test_name, passed, detail)
+    values ('upsert do mesmo item_key nunca duplica a linha do item (upsert real)', v_n = 1, format('count=%s', v_n));
+
+  perform public.record_google_form_verification(v_form, 'in_sync', '00001 — Fixture — Onboarding', 'unpublished');
+  select count(*) into v_n from public.google_forms where id = v_form and last_verification_status = 'in_sync';
+  insert into test_results (test_name, passed, detail)
+    values ('record_google_form_verification grava o resultado da verificação do owner', v_n = 1, format('count=%s', v_n));
+  execute 'reset role';
+
+  raise notice 'google forms persona checks complete';
+end $$;
+
 insert into seq_snapshot (label, manager_code_seq, project_code_seq)
 select 'after',
   (select last_value from manager_code_seq),

@@ -176,7 +176,7 @@ corrige automaticamente** — renomear, mover, restaurar da lixeira ou
 recriar uma pasta ausente são sempre decisões humanas futuras, fora do
 escopo desta sessão.
 
-## 8. O que ainda não existe (compartilhamento, Forms, etc.)
+## 8. O que ainda não existe (compartilhamento, etc.)
 
 - **Nenhum modelo de compartilhamento ainda.** A API de Permissions nunca
   é chamada. Uma pasta recém-criada herda a visibilidade padrão da conta
@@ -184,10 +184,15 @@ escopo desta sessão.
   seção 1) — gestores e vendedores não recebem link de pasta nesta
   sessão, porque não existe modelo de ACL/compartilhamento decidido
   ainda.
-- Nenhum arquivo é criado, nenhum upload, nenhum Google Docs/Sheets/
-  Slides, nenhum Google Form, nenhuma pergunta, nenhuma ingestão de
-  resposta, nenhum Pub/Sub, nenhum watch, nenhum Shared Drive, nenhum
-  provisionamento em massa para todos os projetos de uma vez.
+- Nenhum arquivo é criado por esta sessão, nenhum upload, nenhum Google
+  Docs/Sheets/Slides, nenhum Pub/Sub, nenhum watch, nenhum Shared Drive,
+  nenhum provisionamento em massa para todos os projetos de uma vez.
+- **Atualizado no Dia 7, Sessão 3:** a fundação de provisionamento de um
+  Google Form de onboarding **dentro** da pasta `01 — Onboarding` já
+  existe — ver [`docs/GOOGLE_FORMS.md`](./GOOGLE_FORMS.md). Continua sem
+  nenhuma pergunta/resposta/ingestão pertencendo a este documento (Drive)
+  — o conteúdo do Form é responsabilidade de `GOOGLE_FORMS.md`, este
+  documento continua descrevendo só a árvore de pastas.
 
 ## 9. Retenção e arquivamento
 

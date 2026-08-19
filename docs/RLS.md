@@ -825,3 +825,35 @@ de código avançou; nenhuma fixture de mapeamento de pasta permanece após
 o `rollback;`. `npm run verify:remote` confirma que um cliente anônimo
 real recebe erro de permissão (`42501`) ao tentar ler
 `public.google_drive_folders`.
+
+## 19. Mapeamento de formulários do Google Forms (Dia 7, Sessão 3)
+
+`supabase/migrations/20260818182812_add_google_forms_onboarding.sql`
+segue exatamente o mesmo modelo das seções 17-18:
+`public.google_forms`/`public.google_form_items` têm RLS habilitada,
+`SELECT` para `owner`/`administrator` da própria organização,
+`INSERT`/`UPDATE` só para `owner`, nenhuma política de `DELETE`. As
+quatro RPCs (`reserve_google_form`/`transition_google_form_state`/
+`record_google_form_verification`/`upsert_google_form_item_mapping`) são
+`security invoker`, `search_path` travado, e chamam
+`private.require_google_owner()` — a mesma exceção owner-only já usada
+pela conexão e pelas pastas. Diferente da seção 18, a correção de
+isolamento cross-organização (validar que conexão/projeto/pasta de
+destino referenciados pertencem à organização de quem chama) já nasce
+aplicada em `reserve_google_form` desde a migration original desta
+sessão, não como correção posterior.
+
+Validado contra o **Postgres remoto real** (`npm run verify:rls`, 19
+asserções novas, total 158): owner e administrator da própria
+organização veem o mapeamento de formulário e seus itens; vendedor,
+gestor, operacional, usuário sem papel e owner de outra organização não
+veem nada; administrator não consegue fazer `UPDATE` direto nem chamar
+nenhuma das quatro RPCs, mesmo tendo `google.view`; owner de outra
+organização é rejeitado especificamente ao tentar referenciar a
+**conexão** ou o **projeto** de `org1` via `reserve_google_form`; repetir
+a reserva de um formulário já `active_unpublished` devolve a mesma linha
+sem criar um segundo (nenhum segundo formulário de onboarding para o
+mesmo projeto); repetir `upsert_google_form_item_mapping` com a mesma
+`item_key` nunca duplica a linha do item (upsert real, não um segundo
+`INSERT`). Nenhuma sequência de código avançou; nenhuma fixture de
+formulário/item permanece após o `rollback;`.

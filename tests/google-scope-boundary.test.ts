@@ -46,10 +46,17 @@ const driveAdapterText = readFileSync(
 /**
  * Regression coverage proving the Google integration stays exactly where
  * Dia 7 left it after each session: Sessão 1 was connection-only;
- * Sessão 2 adds folder creation/verification (never file content) — every
- * check below is a real absence/presence check across the actual `src/`
- * tree, not a formatting assertion (AGENTS.md: avoid tests that only
- * assert arbitrary source text when behavior can be tested directly).
+ * Sessão 2 added folder creation/verification (never file content) —
+ * every check below is a real absence/presence check across the actual
+ * `src/` tree, not a formatting assertion (AGENTS.md: avoid tests that
+ * only assert arbitrary source text when behavior can be tested
+ * directly). Sessão 3 legitimately adds real `forms.googleapis.com`
+ * calls (form creation/content) and a Drive `PATCH /files/{id}` call
+ * scoped to the one file a Form provisions (rename/move/appProperties) —
+ * the two checks that would have blocked those are updated below rather
+ * than removed outright, and `tests/google-forms-scope-boundary.test.ts`
+ * carries the Sessão 3 boundary (no responses, no publish, no watches,
+ * no Pub/Sub, no Sheets, etc.) the same way this file carries Sessão 2's.
  */
 
 describe("fronteira de escopo — o que esta sessão implementa (só pastas) e o que continua fora", () => {
@@ -97,13 +104,19 @@ describe("fronteira de escopo — o que esta sessão implementa (só pastas) e o
     expect(sourceText).not.toMatch(/google\.picker|picker\.google/i);
   });
 
-  it("nunca chama a API do Google Forms (forms.googleapis.com)", () => {
-    expect(sourceText).not.toMatch(/forms\.googleapis\.com/);
+  it("chamadas ao Google Forms existem só em src/server/google/formsAdapter.ts (Sessão 3) — nenhum outro arquivo chama forms.googleapis.com diretamente", () => {
+    const otherFiles = sourceFiles.filter(
+      (file) => !file.endsWith("formsAdapter.ts"),
+    );
+    const otherSourceText = otherFiles
+      .map((file) => readFileSync(file, "utf-8"))
+      .join("\n");
+    expect(otherSourceText).not.toMatch(/forms\.googleapis\.com/);
   });
 
-  it("nunca cria formulário, pergunta ou ingere resposta de formulário", () => {
-    expect(sourceText).not.toMatch(/forms\/v1\/forms/);
+  it("nunca ingere, lista ou lê resposta de formulário (forms.responses)", () => {
     expect(sourceText).not.toMatch(/\.responses\.list/);
+    expect(sourceText).not.toMatch(/forms\/v1\/forms\/[^"'`\s]*\/responses/);
   });
 
   it("nunca implementa watch do Forms nem Pub/Sub", () => {
@@ -138,8 +151,18 @@ describe("fronteira de escopo — o que esta sessão implementa (só pastas) e o
     expect(cronOrWorkerFiles).toEqual([]);
   });
 
-  it("o fluxo de onboarding completo (Dia 11+) não existe nesta sessão", () => {
-    expect(sourceText).not.toMatch(/onboarding.*google|google.*onboarding/i);
+  it("o fluxo completo de onboarding (Dia 11+) não existe: o código do Google (não os tipos gerados do banco) nunca escreve em onboarding_records, nunca dispara produção, nunca ingere resposta do Form", () => {
+    // Verifica ausência de uso real (query Supabase), não a mera menção do
+    // nome da tabela em comentário explicando por que os campos internos
+    // do contrato de 26 campos ficam de fora do Form (formsStructure.ts).
+    expect(googleSourceText).not.toMatch(/from\(\s*["'`]onboarding_records/);
+    expect(googleSourceText).not.toMatch(/\.rpc\([^)]*onboarding_records/);
+    expect(googleSourceText).not.toMatch(
+      /gatilho.*produ[cç][aã]o|producao.*trigger|production.*trigger/i,
+    );
+    expect(googleSourceText).not.toMatch(
+      /\.responses\.list|forms.*ingest|ingest.*forms/i,
+    );
   });
 
   it("os únicos domínios do Google referenciados são os endpoints OAuth/Drive, o link de pasta no navegador e links de documentação", () => {
@@ -152,9 +175,11 @@ describe("fronteira de escopo — o que esta sessão implementa (só pastas) e o
       "accounts.google.com",
       "oauth2.googleapis.com",
       "www.googleapis.com",
+      // Sessão 3: forms.create/forms.get/forms.batchUpdate — só em formsAdapter.ts (ver checagem dedicada acima).
+      "forms.googleapis.com",
       // Link só de exibição no navegador para o proprietário/administrador abrir a pasta real — nunca uma chamada de API.
       "drive.google.com",
-      // Citações de documentação oficial em comentários (access date registrada em docs/GOOGLE_DRIVE.md), nunca chamadas reais.
+      // Citações de documentação oficial em comentários (access date registrada em docs/GOOGLE_DRIVE.md, docs/GOOGLE_FORMS.md), nunca chamadas reais.
       "developers.google.com",
     ];
     for (const host of googleHosts) {

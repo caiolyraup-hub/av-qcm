@@ -584,29 +584,63 @@ create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
 
 ---
 
+### Q-GFM-01 — Quando e como habilitar publicação e ingestão de resposta do formulário de onboarding do Google Forms?
+
+- **Por que importa:** o Dia 7, Sessão 3 provisiona o formulário de
+  onboarding sempre **não publicado**, sem nenhuma coleta de resposta,
+  compartilhamento ou Planilha vinculada (`docs/GOOGLE_FORMS.md`). O
+  formulário existe, mas é inútil para o cliente até essa decisão ser
+  tomada — publicar sem um plano de ingestão/retenção/privacidade
+  definido coletaria dado real de cliente sem processo pronto para
+  tratá-lo (`docs/THREAT_MODEL.md` T-33, T-36).
+- **Opções possíveis:** (a) publicar manualmente pelo próprio Google
+  Forms quando o onboarding real de um projeto começar, sem nenhuma
+  ingestão automática na AV (resposta fica só no Google, gestor lê
+  manualmente); (b) implementar publicação + ingestão automática de
+  resposta para `onboarding_records` numa sessão futura dedicada, com
+  revisão de privacidade explícita antes (nunca resposta bruta enviada a
+  um LLM sem necessidade, `docs/THREAT_MODEL.md` T-36); (c) manter o
+  formulário só como validação de estrutura por enquanto, sem uso real
+  no onboarding até o fluxo completo (Dia 11+) existir.
+- **Recomendação preliminar:** nenhuma — decisão de produto e privacidade
+  explícita, fora do escopo desta sessão (a sessão foi desenhada
+  deliberadamente para não decidir isso silenciosamente).
+- **Decisão necessária até:** antes do primeiro uso real do formulário
+  de onboarding com um cliente.
+- **Quem deve decidir:** Proprietário (Caio).
+- **Impacto se não for decidida:** o formulário permanece provisionado,
+  mas não publicado e não utilizável para coletar dado real de cliente —
+  comportamento seguro por padrão, nunca resposta coletada sem decisão.
+- **Classificação:** Bloqueia um dia futuro (uso real do onboarding via
+  Forms; não bloqueia a fundação já entregue nesta sessão).
+- **Status:** Aberta.
+
+---
+
 ## Resumo de classificação (questões ainda abertas)
 
-| ID       | Classificação                            | Dia relevante                   |
-| -------- | ---------------------------------------- | ------------------------------- |
-| Q-EDT-01 | Bloqueia um dia futuro                   | Revisão de meio de MVP / Dia 19 |
-| Q-MTG-01 | Bloqueia um dia futuro                   | Dia 10                          |
-| Q-MEM-01 | Bloqueia um dia futuro                   | Dia 19                          |
-| Q-MEM-02 | Bloqueia um dia futuro                   | Dia 19                          |
-| Q-MEM-03 | Bloqueia um dia futuro                   | Dia 19                          |
-| Q-INT-01 | Bloqueia um dia futuro                   | Dia 5                           |
-| Q-CMP-01 | Bloqueia um dia futuro                   | Dia 17 / pós-MVP                |
-| Q-CMP-02 | Bloqueia um dia futuro                   | Dia 17                          |
-| Q-CMP-03 | Bloqueia um dia futuro                   | Dia 16                          |
-| Q-OPS-02 | Bloqueia um dia futuro (feriados apenas) | Dia 6                           |
-| Q-OPS-03 | Bloqueia um dia futuro                   | Dia 14                          |
-| Q-AI-01  | Bloqueia um dia futuro                   | Dia 8                           |
-| Q-AI-02  | Decisão configurável pela Rosa           | Dia 19                          |
-| Q-AI-03  | Bloqueia um dia futuro                   | Dia 19                          |
-| Q-CNT-01 | Bloqueia um dia futuro                   | Dia 18                          |
-| Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                          |
-| Q-SEC-02 | Não bloqueadora                          | Antes de UI de gestão de papéis |
-| Q-PRJ-01 | Não bloqueadora                          | Quando houver caso real         |
-| Q-TRL-01 | Bloqueia um dia futuro (parcial)         | Dia 6, Sessão 2/3               |
+| ID       | Classificação                            | Dia relevante                    |
+| -------- | ---------------------------------------- | -------------------------------- |
+| Q-EDT-01 | Bloqueia um dia futuro                   | Revisão de meio de MVP / Dia 19  |
+| Q-MTG-01 | Bloqueia um dia futuro                   | Dia 10                           |
+| Q-MEM-01 | Bloqueia um dia futuro                   | Dia 19                           |
+| Q-MEM-02 | Bloqueia um dia futuro                   | Dia 19                           |
+| Q-MEM-03 | Bloqueia um dia futuro                   | Dia 19                           |
+| Q-INT-01 | Bloqueia um dia futuro                   | Dia 5                            |
+| Q-CMP-01 | Bloqueia um dia futuro                   | Dia 17 / pós-MVP                 |
+| Q-CMP-02 | Bloqueia um dia futuro                   | Dia 17                           |
+| Q-CMP-03 | Bloqueia um dia futuro                   | Dia 16                           |
+| Q-OPS-02 | Bloqueia um dia futuro (feriados apenas) | Dia 6                            |
+| Q-OPS-03 | Bloqueia um dia futuro                   | Dia 14                           |
+| Q-AI-01  | Bloqueia um dia futuro                   | Dia 8                            |
+| Q-AI-02  | Decisão configurável pela Rosa           | Dia 19                           |
+| Q-AI-03  | Bloqueia um dia futuro                   | Dia 19                           |
+| Q-CNT-01 | Bloqueia um dia futuro                   | Dia 18                           |
+| Q-CML-01 | Bloqueia um dia futuro                   | Dia 19                           |
+| Q-SEC-02 | Não bloqueadora                          | Antes de UI de gestão de papéis  |
+| Q-PRJ-01 | Não bloqueadora                          | Quando houver caso real          |
+| Q-TRL-01 | Bloqueia um dia futuro (parcial)         | Dia 6, Sessão 2/3                |
+| Q-GFM-01 | Bloqueia um dia futuro                   | Uso real do onboarding via Forms |
 
 **Nenhuma questão está classificada como "Bloqueia o Dia 2".**
 
@@ -616,3 +650,11 @@ create_client_project` cobrindo apenas o fluxo "novo cliente" (empresa +
 `TRELLO_DATE_ONLY_DUE_POLICY=none` para a validação real segura, mas Caio
 ainda não confirmou se esse valor é a decisão permanente de produto.
 Não fechar essa questão sem confirmação explícita.
+
+## Atualização Dia 7, Sessão 3
+
+Nova questão `Q-GFM-01` aberta: publicação e ingestão de resposta do
+formulário de onboarding do Google Forms continuam decisões futuras
+explícitas, fora do escopo desta sessão por desenho — não fechar sem
+decisão explícita de Caio. `Q-TRL-01` permanece aberta e não relacionada,
+sem alteração nesta sessão.
